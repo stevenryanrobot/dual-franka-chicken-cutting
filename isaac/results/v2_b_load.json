@@ -1,0 +1,460 @@
+{
+  "stage": "v2_b_load",
+  "provenance": {
+    "isaac_sim": "5.1.0-rc.19+release.26219.9c81211b.gl",
+    "python": "3.11.13",
+    "git_head": "b86c9f7b52aaa27d702ab73312aba71a2338e32a",
+    "argv": [
+      "v2_stage_b_load.py"
+    ],
+    "utc": "2026-12-03T03:30:14Z",
+    "config": {
+      "dt": 0.001,
+      "control_hz": 100,
+      "camera_hz": 10,
+      "nx": 7,
+      "ny_half": 3,
+      "nz": 3,
+      "length": 0.12,
+      "width": 0.08,
+      "height": 0.03,
+      "mass": 0.2,
+      "node_radius": 0.0035,
+      "spring_k": 65.0,
+      "spring_c": 0.08,
+      "seam_k": 100.0,
+      "fracture_gc": 12.0,
+      "process_length": 0.006,
+      "cut_band": 0.008,
+      "seam_tolerance": 0.005,
+      "slice_factor": 0.15,
+      "process_stiffness": 1000.0,
+      "table_z": 0.12,
+      "center_x": 0.45,
+      "center_y": 0.0,
+      "tissue_friction": 0.8,
+      "knife_half_length": 0.085,
+      "target_force": 2.0,
+      "hold_force": 1.0,
+      "force_gain": 0.004,
+      "hold_gain": 0.006,
+      "feed_limit": 0.008,
+      "retract_limit": 0.004,
+      "max_force": 12.0,
+      "max_hold_force": 12.0,
+      "filter_tau": 0.04,
+      "saw_amplitude": 0.006,
+      "saw_hz": 1.0,
+      "cut_timeout": 30.0,
+      "cut_bottom_clearance": 0.002,
+      "max_episode_time": 120.0,
+      "max_agent_steps": 24,
+      "max_recoveries": 2,
+      "max_lateral_error": 0.008,
+      "verify_probe_force": 3.0,
+      "verify_probe_distance": 0.01,
+      "verify_follow_ratio": 0.03,
+      "recover_observe_attempts": 6,
+      "dist_occlusion_start": 0.0,
+      "dist_occlusion_duration": 0.0,
+      "dist_push_start": 0.0,
+      "dist_push_duration": 0.0,
+      "dist_push_force": 0.0,
+      "dist_knife_push_start": 0.0,
+      "dist_knife_push_duration": 0.0,
+      "dist_knife_push_force": 0.0,
+      "image_width": 640,
+      "image_height": 480,
+      "seed": 0,
+      "position_jitter": 0.0,
+      "tissue_yaw": 0.0,
+      "yaw_jitter": 0.0,
+      "align_yaw": 1,
+      "force_noise": 0.0,
+      "tissue_model": "fillet",
+      "fl_density": 1050.0,
+      "fl_node_radius": 0.003,
+      "fl_k": 25.0,
+      "fl_k_ratio": 2.0,
+      "fl_c": 0.01,
+      "fl_bulk": 3000.0,
+      "fl_gc": 15.0,
+      "fl_gc_ratio": 3.0,
+      "fl_band": 0.004,
+      "fl_contact_k": 200.0,
+      "fl_contact_c": 0.02,
+      "fl_contact_margin": 0.0015,
+      "fl_blade_mu": 0.1,
+      "fl_fiber_fan": 0.25,
+      "fl_sep_mass_fraction": 0.15,
+      "fl_pad_offset": 0.04,
+      "fillet_skin": 0,
+      "knife_model": "knife6"
+    },
+    "config_sha256": "5bed55f3675f0e58362bdeed453198a65c879672ff5b1140ad5711c04312a7f0"
+  },
+  "checks": {
+    "fk_tcp_matches_mujoco_lt_10um": true,
+    "right_bias_is_tool_weight_1pct": true,
+    "left_bias_is_tool_weight_1pct": true,
+    "force_sign_all": true,
+    "force_rel_err_lt_3pct": true,
+    "moment_err_lt_max(5pct,1mNm)": true,
+    "returns_to_zero_after_unload": true
+  },
+  "sensor_api": "ArticulationView.get_link_incoming_joint_force() row \"tool\" (fixed mount joint, child frame at MuJoCo <side>_wrist site, tool orientation) -> world; contact = bias - measured",
+  "load_api": "ArticulationView.apply_forces_and_torques_at_position(is_global=True) on the tool link",
+  "fk_err_vs_mujoco": {
+    "left_link0": 7.0288636585952974e-09,
+    "left_link1": 6.230310080454653e-08,
+    "left_link2": 6.301899792629729e-08,
+    "left_link3": 1.089172690910772e-07,
+    "left_link4": 1.1647545027750199e-07,
+    "left_link5": 1.6756581520897832e-07,
+    "left_link6": 1.6126792554376752e-07,
+    "left_link7": 1.7887542624232266e-07,
+    "left_hand": 2.615402090833392e-07,
+    "left_tool": 4.0916113441906693e-07,
+    "left_tcp_pos": 4.0916113441906693e-07,
+    "left_tcp_rot_fro": 1.0898549453596882e-06,
+    "right_link0": 7.0288636585952974e-09,
+    "right_link1": 1.3840231102877235e-07,
+    "right_link2": 1.421127502502542e-07,
+    "right_link3": 2.453244037802904e-07,
+    "right_link4": 3.019547670189613e-07,
+    "right_link5": 4.510715908572599e-07,
+    "right_link6": 4.510715908572599e-07,
+    "right_link7": 4.719163113857424e-07,
+    "right_hand": 4.770794899965065e-07,
+    "right_tool": 5.03208867139218e-07,
+    "right_tcp_pos": 5.03208867139218e-07,
+    "right_tcp_rot_fro": 9.127808030146472e-07
+  },
+  "tool_mass_kg": {
+    "left": 0.22999999999999998,
+    "right": 0.37
+  },
+  "static_bias_force_world_N": {
+    "left_": [
+      -4.66548762746546e-08,
+      1.709941404996568e-08,
+      2.2563011646957243
+    ],
+    "right_": [
+      -2.441941055661218e-07,
+      -9.627316392943597e-08,
+      3.6297001841359764
+    ]
+  },
+  "static_bias_torque_world_Nm": {
+    "left_": [
+      0.24720938498651399,
+      5.017106981451921e-06,
+      5.317756188303373e-09
+    ],
+    "right_": [
+      4.019636243775416e-06,
+      -0.0059498366752566145,
+      -4.530683527304895e-10
+    ]
+  },
+  "unloaded_contact_force_mean_N": [
+    0.0,
+    0.0,
+    0.0,
+    -1.9320282374371636e-08,
+    3.532239771231476e-09,
+    -2.860674660117487e-14
+  ],
+  "unloaded_contact_force_std_N": [
+    0.0,
+    0.0,
+    0.0,
+    1.9042705865825292e-08,
+    3.046728636116977e-09,
+    2.3960563199278135e-14
+  ],
+  "cases": [
+    {
+      "arm": "right",
+      "name": "tcp_up_3N",
+      "applied_world_N": [
+        0.0,
+        0.0,
+        3.0
+      ],
+      "offset_tool_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "measured_world_N": [
+        1.1309279898266938e-06,
+        -8.890018065632354e-07,
+        3.000002521960701
+      ],
+      "rel_err": 9.67792913366164e-07,
+      "sign_ok": true,
+      "expected_torque_about_wrist_Nm": [
+        -0.000103619749403705,
+        -0.144952092400996,
+        0.0
+      ],
+      "measured_torque_Nm": [
+        -1.7408469304239598e-05,
+        -0.14483057267391183,
+        -2.1399207999564687e-08
+      ],
+      "torque_abs_err_Nm": 0.0001489947292521539,
+      "torque_ok": true,
+      "tool_deflection_m": 0.0002031484700054744
+    },
+    {
+      "arm": "right",
+      "name": "tcp_down_2N",
+      "applied_world_N": [
+        0.0,
+        0.0,
+        -2.0
+      ],
+      "offset_tool_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "measured_world_N": [
+        3.801039133171122e-07,
+        -3.316865915899523e-07,
+        -2.0000061681691967
+      ],
+      "rel_err": 3.094382257397326e-06,
+      "sign_ok": true,
+      "expected_torque_about_wrist_Nm": [
+        -3.82828192665996e-05,
+        0.09648972939760025,
+        0.0
+      ],
+      "measured_torque_Nm": [
+        -7.905981375165951e-05,
+        0.09644000234591937,
+        1.6063588733017466e-09
+      ],
+      "torque_abs_err_Nm": 6.430818727571183e-05,
+      "torque_ok": true,
+      "tool_deflection_m": 0.00012120887091584303
+    },
+    {
+      "arm": "right",
+      "name": "tcp_x_2N",
+      "applied_world_N": [
+        2.0,
+        0.0,
+        0.0
+      ],
+      "offset_tool_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "measured_world_N": [
+        1.9999998950442683,
+        -5.176810072876556e-07,
+        -4.072083925379388e-07
+      ],
+      "rel_err": 3.334771378476499e-07,
+      "sign_ok": true,
+      "expected_torque_about_wrist_Nm": [
+        0.0,
+        -0.3199655123375691,
+        4.2237852032056544e-06
+      ],
+      "measured_torque_Nm": [
+        2.554587379830379e-05,
+        -0.3198324591720712,
+        4.225382830574753e-06
+      ],
+      "torque_abs_err_Nm": 0.00013548334406737774,
+      "torque_ok": true,
+      "tool_deflection_m": 0.0001384414761145752
+    },
+    {
+      "arm": "right",
+      "name": "tcp_y_-2N",
+      "applied_world_N": [
+        0.0,
+        -2.0,
+        0.0
+      ],
+      "offset_tool_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "measured_world_N": [
+        -1.6593397875706284e-07,
+        -2.0000014425181623,
+        -1.8682791865893834e-06
+      ],
+      "rel_err": 1.1830955004542563e-06,
+      "sign_ok": true,
+      "expected_torque_about_wrist_Nm": [
+        -0.3199833640820242,
+        -0.0,
+        -0.09658499811342636
+      ],
+      "measured_torque_Nm": [
+        -0.3198701297090353,
+        6.298060104525057e-05,
+        -0.09658515859731316
+      ],
+      "torque_abs_err_Nm": 0.00012957084968964362,
+      "torque_ok": true,
+      "tool_deflection_m": 0.0002761382085908685
+    },
+    {
+      "arm": "right",
+      "name": "tip_up_3N",
+      "applied_world_N": [
+        0.0,
+        0.0,
+        3.0
+      ],
+      "offset_tool_m": [
+        0.12,
+        0.0,
+        0.009
+      ],
+      "measured_world_N": [
+        1.1258810409134953e-06,
+        -1.6490643963243347e-06,
+        3.0000069693266904
+      ],
+      "rel_err": 2.4165755389558405e-06,
+      "sign_ok": true,
+      "expected_torque_about_wrist_Nm": [
+        -0.00022182041518895024,
+        -0.5051076954020772,
+        0.0
+      ],
+      "measured_torque_Nm": [
+        -8.656139699197108e-05,
+        -0.504848763788285,
+        -3.657194967277892e-08
+      ],
+      "torque_abs_err_Nm": 0.0002921311074879772,
+      "torque_ok": true,
+      "tool_deflection_m": 0.0002536248187094919
+    },
+    {
+      "arm": "right",
+      "name": "heel_y_2N",
+      "applied_world_N": [
+        0.0,
+        2.0,
+        0.0
+      ],
+      "offset_tool_m": [
+        -0.05,
+        0.0,
+        0.001
+      ],
+      "measured_world_N": [
+        7.091374418113896e-07,
+        2.0000001488922825,
+        -1.0694330646687788e-06
+      ],
+      "rel_err": 6.458970318430577e-07,
+      "sign_ok": true,
+      "expected_torque_about_wrist_Nm": [
+        0.318000748955224,
+        0.0,
+        -0.0034004506140649093
+      ],
+      "measured_torque_Nm": [
+        0.31795020317913064,
+        8.063460969133758e-05,
+        -0.003400443429125833
+      ],
+      "torque_abs_err_Nm": 9.5167304325481e-05,
+      "torque_ok": true,
+      "tool_deflection_m": 0.00027030329109548035
+    },
+    {
+      "arm": "left",
+      "name": "pad_up_2N",
+      "applied_world_N": [
+        0.0,
+        0.0,
+        2.0
+      ],
+      "offset_tool_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "measured_world_N": [
+        8.627840971831927e-07,
+        1.8455974008982558e-06,
+        2.0000010634083645
+      ],
+      "rel_err": 1.1490717464755687e-06,
+      "sign_ok": true,
+      "expected_torque_about_wrist_Nm": [
+        0.3600940878119898,
+        -8.85780734527497e-05,
+        0.0
+      ],
+      "measured_torque_Nm": [
+        0.3600260674512376,
+        -2.19674689612123e-05,
+        -8.956440621663603e-08
+      ],
+      "torque_abs_err_Nm": 9.520372959801199e-05,
+      "torque_ok": true,
+      "tool_deflection_m": 0.00011922627659555775
+    },
+    {
+      "arm": "left",
+      "name": "pad_corner_up_2N",
+      "applied_world_N": [
+        0.0,
+        0.0,
+        2.0
+      ],
+      "offset_tool_m": [
+        0.04,
+        0.015,
+        0.0
+      ],
+      "measured_world_N": [
+        5.950329218663097e-07,
+        1.9730093004936867e-06,
+        2.000001053133173
+      ],
+      "rel_err": 1.1571429641847304e-06,
+      "sign_ok": true,
+      "expected_torque_about_wrist_Nm": [
+        0.3300914632179657,
+        0.07992256880245141,
+        -0.0
+      ],
+      "measured_torque_Nm": [
+        0.33002758404478166,
+        0.07998222223206573,
+        -1.3669119720510664e-07
+      ],
+      "torque_abs_err_Nm": 8.740194000082227e-05,
+      "torque_ok": true,
+      "tool_deflection_m": 8.952342956695044e-05
+    }
+  ],
+  "after_unload_residual_N": [
+    -7.733416841561482e-08,
+    -8.935292052904004e-07,
+    -4.2469972797813206e-08,
+    -1.472147837371566e-07,
+    2.3474990808392244e-08,
+    9.516780556199459e-07
+  ],
+  "status": "PASS"
+}

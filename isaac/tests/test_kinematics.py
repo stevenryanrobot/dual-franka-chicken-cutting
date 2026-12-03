@@ -11,7 +11,7 @@ from dualcut.isaac.mjcf_arm import build_arm_mjcf
 from dualcut.isaac.kinematics import PandaKinematics
 
 def test_fk_and_jacobian_match_mujoco():
-    cfg = Config(); model = mj.MjModel.from_xml_string(build_scene(cfg, Tissue(cfg))); data = mj.MjData(model)
+    cfg = Config(tissue_model='box', knife_model='box'); model = mj.MjModel.from_xml_string(build_scene(cfg, Tissue(cfg))); data = mj.MjData(model)
     rng = np.random.default_rng(0)
     for side, base_y in (('left', -.40), ('right', .40)):
         kin = PandaKinematics(build_arm_mjcf(side, cfg), base_pos=(0, base_y, 0))
