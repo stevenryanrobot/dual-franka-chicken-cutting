@@ -278,6 +278,12 @@ class SkillExecutor:
                                 'graph_truth_separated':truth,'graph_truth_broken_fraction':truth_fraction})
         msg=(f"vision_probe: support half dragged {1000*abs(info['pad_dy_m']):.1f} mm, worst free-half marker segment followed "
              f"{1000*abs(info['marker_dy_m']):.1f} mm (|ratio| {info['follow_ratio']:.2f}, threshold {self.c.verify_follow_ratio:.2f})")
+        if 'min_kerf_m' in info:
+            msg=(f"vision_probe: pad dragged {1000*abs(info['pad_dy_m']):.1f} mm, free half followed {1000*abs(info['marker_dy_m']):.1f} mm "
+                 f"(|ratio| {info['follow_ratio']:.2f} < {self.c.verify_follow_ratio:.2f}?), narrowest open kerf {1000*info['min_kerf_m']:.1f} mm "
+                 f"(>= {1000*self.c.fl_verify_min_kerf:.1f}?)")
+            if decision:self.state='VERIFIED';return msg+' -> free half independent and kerf open: separated'
+            self.state='RETRACTED';return msg+' -> still connected: NOT separated'
         if decision:self.state='VERIFIED';return msg+' -> halves move independently: separated'
         self.state='RETRACTED';return msg+' -> halves still coupled: NOT separated'
 
