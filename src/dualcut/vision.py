@@ -3,6 +3,8 @@ import numpy as np
 
 class ObservationError(RuntimeError):pass
 
+MAX_SEAM_YAW_SIN=.45
+
 @dataclass
 class Observation:
     center: list
@@ -49,7 +51,9 @@ def estimate_marker(rgb,depth,fovy,cam_pos,cam_R,timestamp,workspace=None,marker
     _,_,vh=np.linalg.svd(centered,full_matrices=False);direction=vh[0];direction[2]=0
     direction/=np.linalg.norm(direction)
     if direction[0]<0:direction=-direction
-    if abs(direction[1])>.2:raise ObservationError('UNSUPPORTED_SEAM_ORIENTATION')
+    # Knife and support align to the observed seam yaw; beyond ~27 deg the
+    # fixed-base arms are not validated, so stop instead of guessing.
+    if abs(direction[1])>MAX_SEAM_YAW_SIN:raise ObservationError('UNSUPPORTED_SEAM_ORIENTATION')
     # Visible fiducial line is parallel to, and offset from, the blade path
     # along the in-plane seam normal. The offset is a declared fixture
     # calibration, not a simulator pose query.

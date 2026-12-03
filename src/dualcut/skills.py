@@ -297,7 +297,7 @@ class SkillExecutor:
         # Park the knife higher and toward its own (+y) side so that the
         # support arm can re-grasp a displaced tissue without crossing it.
         # move() preflights IK and collisions for the whole path.
-        self.move(s.right,target+np.array([0.,.06,.05]),duration=1.5);log['knife_parked']=True
+        self.move(s.right,target+np.array([0.,.12,.08]),duration=2.);log["knife_parked"]=True
         observation=None
         for attempt in range(self.c.recover_observe_attempts):
             try:
