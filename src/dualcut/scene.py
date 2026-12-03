@@ -51,19 +51,48 @@ def build_scene(cfg,tissue):
             for k in ('body1','body2'):
                 if ex.get(k):ex.set(k,prefix+ex.get(k))
             contact.append(ex)
+    if getattr(cfg,'tissue_model','box')=='fillet':
+        add_fillet(cfg,tissue,world,asset)
+    else:
+        for i,p in enumerate(tissue.rest):
+            b=ET.SubElement(world,'body',name=f'node_{i}',pos=fmt(p))
+            ET.SubElement(b,'inertial',mass=str(cfg.mass/tissue.n),pos='0 0 0',diaginertia='1e-7 1e-7 1e-7')
+            for k,axis in enumerate(np.eye(3)):
+                ET.SubElement(b,'joint',name=f'node_{i}_{k}',type='slide',axis=fmt(axis),limited='false',damping='.001')
+            ET.SubElement(b,'geom',name=f'tissue_{i}',type='sphere',size=str(cfg.node_radius),rgba='.9 .48 .47 1',group='3',contype='2',conaffinity='20',mass='0')
+        for ix in range(cfg.nx):
+            i=tissue.index[1,ix,cfg.ny_half//2,cfg.nz-1]
+            b=next(e for e in world.findall('body') if e.get('name')==f'node_{i}')
+            ET.SubElement(b,'geom',name=f'cut_marker_{ix}',type='sphere',pos='0 0 .0045',size='.003',rgba='0 .95 1 1',contype='0',conaffinity='0',mass='0')
+        for side in (0,1):
+            ids,faces=tissue.surface(side)
+            skin=ET.SubElement(asset,'skin',name=f'tissue_skin_{side}',vertex=fmt(tissue.rest[ids]),face=' '.join(map(str,faces.ravel())),rgba='.93 .57 .52 1',inflate='.001',group='1')
+            for k,i in enumerate(ids):
+                ET.SubElement(skin,'bone',body=f'node_{i}',bindpos=fmt(tissue.rest[i]),bindquat='1 0 0 0',vertid=str(k),vertweight='1')
+    return ET.tostring(root,encoding='unicode')
+
+
+def add_fillet(cfg,tissue,world,asset):
+    """Fillet nodes: point masses (lumped tet volume x density) with 3 slide
+    joints and a small contact sphere for board/pad contact. Blade-node
+    contact is NOT a MuJoCo contact (handled by the tissue model's one-sided
+    blade-face penalty with equal/opposite reaction on the knife)."""
     for i,p in enumerate(tissue.rest):
         b=ET.SubElement(world,'body',name=f'node_{i}',pos=fmt(p))
-        ET.SubElement(b,'inertial',mass=str(cfg.mass/tissue.n),pos='0 0 0',diaginertia='1e-7 1e-7 1e-7')
+        ET.SubElement(b,'inertial',mass=f'{tissue.node_mass[i]:.9g}',pos='0 0 0',diaginertia='1e-8 1e-8 1e-8')
         for k,axis in enumerate(np.eye(3)):
-            ET.SubElement(b,'joint',name=f'node_{i}_{k}',type='slide',axis=fmt(axis),limited='false',damping='.001')
-        ET.SubElement(b,'geom',name=f'tissue_{i}',type='sphere',size=str(cfg.node_radius),rgba='.9 .48 .47 1',group='3',contype='2',conaffinity='20',mass='0')
-    for ix in range(cfg.nx):
-        i=tissue.index[1,ix,cfg.ny_half//2,cfg.nz-1]
-        b=next(e for e in world.findall('body') if e.get('name')==f'node_{i}')
-        ET.SubElement(b,'geom',name=f'cut_marker_{ix}',type='sphere',pos='0 0 .0045',size='.003',rgba='0 .95 1 1',contype='0',conaffinity='0',mass='0')
-    for side in (0,1):
-        ids,faces=tissue.surface(side)
-        skin=ET.SubElement(asset,'skin',name=f'tissue_skin_{side}',vertex=fmt(tissue.rest[ids]),face=' '.join(map(str,faces.ravel())),rgba='.93 .57 .52 1',inflate='.001',group='1')
-        for k,i in enumerate(ids):
-            ET.SubElement(skin,'bone',body=f'node_{i}',bindpos=fmt(tissue.rest[i]),bindquat='1 0 0 0',vertid=str(k),vertweight='1')
-    return ET.tostring(root,encoding='unicode')
+            ET.SubElement(b,'joint',name=f'node_{i}_{k}',type='slide',axis=fmt(axis),limited='false',damping='.0005')
+        ET.SubElement(b,'geom',name=f'tissue_{i}',type='sphere',size=str(cfg.fl_node_radius),rgba='.9 .48 .47 1',group='3',contype='2',conaffinity='20',mass='0')
+    # Preview skin: hi-res surface bound to the 4 nodes of its embedding tet
+    # (barycentric weights; negative extrapolation weights clamped). Fixed
+    # topology -> stretches across a cut; replaced by meatrender when present.
+    if getattr(cfg,'fillet_skin',1):
+        W=np.clip(tissue.embed_w,0,None);W/=W.sum(1,keepdims=True)
+        skin=ET.SubElement(asset,'skin',name='fillet_skin',vertex=fmt(tissue.surf_v_rest),face=' '.join(map(str,tissue.surf_f.ravel())),rgba='.96 .74 .70 1',inflate='0',group='1')
+        verts={}
+        for v,(t,w) in enumerate(zip(tissue.embed_tet,W)):
+            for node,wt in zip(tissue.tets[t],w):
+                if wt>1e-6:verts.setdefault(int(node),[]).append((v,wt))
+        for node,lst in sorted(verts.items()):
+            ET.SubElement(skin,'bone',body=f'node_{node}',bindpos=fmt(tissue.rest[node]),bindquat='1 0 0 0',
+                          vertid=' '.join(str(v) for v,_ in lst),vertweight=' '.join(f'{w:.6g}' for _,w in lst))

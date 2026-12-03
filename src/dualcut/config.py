@@ -72,6 +72,24 @@ class Config:
     force_noise: float = 0.0
     # Model selection (strings). 'box' = legacy first-round models.
     tissue_model: str = 'box'
+    # Fillet (path A) tissue parameters: ALL SYNTHETIC, not chicken-calibrated.
+    fl_density: float = 1050.0      # kg/m^3
+    fl_node_radius: float = 0.003   # contact sphere radius of each node (board/pad)
+    fl_k: float = 25.0              # link stiffness across fibre (N/m)
+    fl_k_ratio: float = 2.0         # along-fibre / across-fibre stiffness
+    fl_c: float = 0.01              # link damping (N s/m)
+    fl_bulk: float = 3000.0         # tet volume-preservation modulus (Pa)
+    fl_gc: float = 15.0             # fracture energy per area, links across fibre (J/m^2)
+    fl_gc_ratio: float = 3.0        # along-fibre / across-fibre fracture energy
+    fl_band: float = 0.006          # process-zone ramp half-length b (ramp 2b below the edge)
+    fl_contact_k: float = 200.0     # blade side-face penalty (N/m)
+    fl_contact_c: float = 0.02      # blade side-face damping (N s/m)
+    fl_contact_margin: float = 0.0015
+    fl_blade_mu: float = 0.1        # blade face friction (regularized)
+    fl_fiber_fan: float = 0.25      # fibre fan-out across the width
+    fl_sep_mass_fraction: float = 0.15
+    fl_pad_offset: float = 0.040    # support pad centre distance from the cut line (fillet)
+    fillet_skin: int = 1            # fixed-topology preview skin (0 when meatrender is used)
     knife_model: str = 'box'
 
     def validate(self):
@@ -84,7 +102,7 @@ class Config:
                 raise ValueError(f'{key} must be finite and numeric')
         for key in ('control_hz','camera_hz','nx','ny_half','nz','image_width','image_height','max_agent_steps','recover_observe_attempts'):
             if not isinstance(getattr(self,key),int) or getattr(self,key)<=0:raise ValueError(f'{key} must be a positive integer')
-        for key in ('length','width','height','node_radius','spring_c','process_stiffness','seam_k','cut_band','seam_tolerance','filter_tau','feed_limit','cut_timeout','max_episode_time','verify_probe_force','verify_probe_distance','verify_follow_ratio'):
+        for key in ('length','width','height','node_radius','spring_c','process_stiffness','seam_k','cut_band','seam_tolerance','filter_tau','feed_limit','cut_timeout','max_episode_time','verify_probe_force','verify_probe_distance','verify_follow_ratio','fl_density','fl_node_radius','fl_k','fl_k_ratio','fl_c','fl_bulk','fl_gc','fl_gc_ratio','fl_band','fl_contact_k','fl_contact_margin','fl_sep_mass_fraction'):
             if getattr(self,key)<=0:raise ValueError(f'{key} must be positive')
         if min(self.force_noise,self.position_jitter,self.max_recoveries,self.yaw_jitter)<0:raise ValueError('noise, jitter and recoveries cannot be negative')
         if self.align_yaw not in (0,1):raise ValueError('align_yaw must be 0 or 1')

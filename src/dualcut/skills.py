@@ -141,7 +141,7 @@ class SkillExecutor:
 
     def do_stabilize(self):
         o=self.observation;_,n,yaw=seam_frame(o,self.c.align_yaw)
-        xy=np.array(o.center)-.027*n;target=np.array([xy[0],xy[1],o.surface_z+.015])
+        xy=np.array(o.center)-o.support_offset*n;target=np.array([xy[0],xy[1],(o.surface_z if o.support_z is None else o.support_z)+.015])
         self.hold_rot=rot_z(yaw)@PAD_R
         self.move(self.sim.left,target,rotation=self.hold_rot);self.hold_ref=target.copy();self.holding=True
         for _ in range(round(4/self.dt)):self.tick('stabilize')
@@ -310,8 +310,8 @@ class SkillExecutor:
         # Re-grasp: lift the pad, then press again at the re-observed pose.
         self.holding=False;lp,_=s.left.pose()
         self.move(s.left,[lp[0],lp[1],lp[2]+.02],duration=1.)
-        o=observation;_,n,yaw=seam_frame(o,self.c.align_yaw);xy=np.array(o.center)-.027*n
-        target=np.array([xy[0],xy[1],o.surface_z+.015]);self.hold_rot=rot_z(yaw)@PAD_R
+        o=observation;_,n,yaw=seam_frame(o,self.c.align_yaw);xy=np.array(o.center)-o.support_offset*n
+        target=np.array([xy[0],xy[1],(o.surface_z if o.support_z is None else o.support_z)+.015]);self.hold_rot=rot_z(yaw)@PAD_R
         self.move(s.left,target,rotation=self.hold_rot);self.hold_ref=target.copy();self.holding=True
         self.hold.filtered=0.;self.hold.velocity=0.
         for _ in range(round(4.5/self.dt)):self.tick('recover_stabilize')

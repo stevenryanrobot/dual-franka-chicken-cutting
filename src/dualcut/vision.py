@@ -13,6 +13,10 @@ class Observation:
     confidence: float
     mode: str
     timestamp: float
+    # Support pad placement: centre offset along -n from the cut line, and the
+    # observed top-surface height under the pad (None -> surface_z).
+    support_offset: float = .027
+    support_z: float = None
     def dump(self):return asdict(self)
 
 def unproject(pixels,depth,fovy,cam_pos,cam_R):
@@ -70,7 +74,51 @@ def observe_marker_points(sim):
     rgb,depth,fovy,pos,R,workspace=camera_inputs(sim)
     return robust_line_points(marker_points(rgb,depth,fovy,pos,R,workspace))
 
+def meat_points(rgb,depth,fovy,cam_pos,cam_R,workspace,table_z):
+    """Markerless segmentation: pink, saturated pixels whose unprojected
+    point is above the board (camera output + calibration only)."""
+    a=rgb.astype(float);r,g,b=a[:,:,0],a[:,:,1],a[:,:,2]
+    mask=(r>90)&(r-b>18)&(b>.45*r)&(g>.45*r)&(g<.97*r)
+    y,x=np.nonzero(mask&np.isfinite(depth)&(depth>0)&(depth<3))
+    if len(x)<200:raise ObservationError('OBSERVATION_UNCERTAIN: chicken not visible')
+    pts=unproject(np.c_[x,y],depth,fovy,cam_pos,cam_R)
+    low,high=workspace;pts=pts[np.all((pts>=low)&(pts<=high),axis=1)]
+    pts=pts[pts[:,2]>table_z+.003]
+    if len(pts)<200:raise ObservationError('OBSERVATION_UNCERTAIN: no chicken surface inside calibrated workspace')
+    return pts
+
+def fillet_frame(pts):
+    """Cut line across the long axis through the centroid of the visible
+    top surface (PCA in the board plane)."""
+    xy=pts[:,:2];c=xy.mean(0);_,_,vh=np.linalg.svd(xy-c,full_matrices=False)
+    long=vh[0];d=np.array([-long[1],long[0]])
+    if d[0]<0:d=-d
+    return c,d,np.array([-d[1],d[0]])
+
+def estimate_fillet(pts,timestamp,mode,support_offset,pad_half=.02):
+    c,d,n=fillet_frame(pts)
+    if abs(d[1])>MAX_SEAM_YAW_SIN:raise ObservationError('UNSUPPORTED_SEAM_ORIENTATION')
+    u=(pts[:,:2]-c)@n
+    band=np.abs(u)<.01
+    if band.sum()<20:raise ObservationError('OBSERVATION_UNCERTAIN: cut line region not visible')
+    surface=float(np.percentile(pts[band,2],90))
+    pad=(u<-(support_offset-pad_half))&(u>-(support_offset+pad_half))
+    support=float(np.percentile(pts[pad,2],90)) if pad.sum()>=20 else surface
+    return Observation(c.tolist(),surface,[float(d[0]),float(d[1]),0.],min(1.,len(pts)/2000),mode,timestamp,
+                       float(support_offset),support)
+
+def observe_meat_points(sim):
+    rgb,depth,fovy,pos,R,workspace=camera_inputs(sim)
+    return meat_points(rgb,depth,fovy,pos,R,workspace,sim.cfg.table_z)
+
 def observe(sim,mode):
+    if sim.cfg.tissue_model=='fillet':
+        if mode=='oracle':
+            # Development mode: simulator truth (node positions), labelled 'oracle'.
+            p,_=sim.nodes();top=p[:,2]>np.percentile(p[:,2],40)
+            return estimate_fillet(p[top],float(sim.data.time),'oracle',sim.cfg.fl_pad_offset)
+        if mode!='rgbd':raise ValueError('Unknown vision mode')
+        return estimate_fillet(observe_meat_points(sim),float(sim.data.time),'rgbd',sim.cfg.fl_pad_offset)
     if mode=='oracle':
         # Development mode: reads simulator truth (labelled 'oracle').
         p,_=sim.nodes();c=p.mean(axis=0);t=sim.tissue

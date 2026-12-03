@@ -3,13 +3,14 @@ import numpy as np
 import mujoco as mj
 from .scene import build_scene
 from .tissue import Tissue
+from .fillet_tissue import FilletTissue
 from .control import Arm
 
 class SimulationError(RuntimeError):pass
 
 class Simulation:
     def __init__(self,cfg):
-        self.cfg=cfg;self.tissue=Tissue(cfg);self.xml=build_scene(cfg,self.tissue)
+        self.cfg=cfg;self.tissue=FilletTissue(cfg) if cfg.tissue_model=='fillet' else Tissue(cfg);self.meat=None;self.xml=build_scene(cfg,self.tissue)
         self.model=mj.MjModel.from_xml_string(self.xml);self.data=mj.MjData(self.model)
         self.ids=np.array([self.model.body(f'node_{i}').id for i in range(self.tissue.n)])
         self.node_dof=np.array([self.model.jnt_dofadr[self.model.joint(f'node_{i}_0').id] for i in range(self.tissue.n)])
@@ -18,7 +19,7 @@ class Simulation:
         self.last_knife=np.zeros(3);self.cut_enabled=False;self.rows=[];self.force_bias={};self.torque_bias={}
         self.peak_force=0.;self.peak_hold_force=0.;self.peak_abs_z=0.;self.physics_samples=0
         self.max_lateral_error=0.;self.contact_faults=0
-        self.marker_geoms=np.array([self.model.geom(f'cut_marker_{i}').id for i in range(cfg.nx)])
+        self.marker_geoms=np.array([self.model.geom(f'cut_marker_{i}').id for i in range(cfg.nx)] if cfg.tissue_model=='box' else [],dtype=int)
         self.marker_rgba=self.model.geom_rgba[self.marker_geoms].copy();self.occluded=False
         names=[mj.mj_id2name(self.model,mj.mjtObj.mjOBJ_BODY,int(b)) or '' for b in self.model.geom_bodyid]
         self.robot_geom=np.array([name.startswith(('left_','right_')) for name in names])
@@ -152,7 +153,8 @@ class Simulation:
         return self.forbidden_contacts(d)
 
     def record(self,phase):
-        kp,_=self.right.pose();lp,_=self.left.pose();p,_=self.nodes()
+        kp,kR=self.right.pose();lp,_=self.left.pose();p,_=self.nodes()
+        if hasattr(self.tissue,'update_progress'):self.tissue.update_progress(p,kp,kR)
         row={'t':float(self.data.time),'phase':phase,'knife_x':kp[0],'knife_y':kp[1],'knife_z':kp[2],
              'pad_z':lp[2],'force_z':self.contact_force(self.right,False)[2],
              'hold_force_z':self.contact_force(self.left,False)[2],
@@ -168,6 +170,7 @@ class Simulation:
         if depth:self.renderer.enable_depth_rendering()
         else:self.renderer.disable_depth_rendering()
         self.renderer.update_scene(self.data,camera=camera)
+        if self.meat is not None:self.meat.draw(self.renderer,self.nodes()[0])
         return self.renderer.render().copy()
 
     def close(self):
