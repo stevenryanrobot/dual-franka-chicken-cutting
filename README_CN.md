@@ -13,6 +13,18 @@
 - **显式 recover 技能**：视觉丢失/滑移/偏线时停刀、预检撤离路径、撤刀、重新观察、重新压持；碰撞/超载只允许 abort。
 - 规模实验：`python scripts/formal_experiment.py`；视觉判定混淆矩阵：`scripts/verify_confusion.py`；恢复扰动：`scripts/recover_scenarios.py`；演示视频：`scripts/make_video.py`。
 
+
+## v2（2026-12-02 起的默认）：真实菜刀 knife_6 + 鸡胸肉组织（路径 A）
+
+默认配置已是 `tissue_model="fillet"`、`knife_model="knife6"`；第一轮方块组织 + 扁平刀用 `configs/legacy_box.json` 或各脚本的 `--legacy`。
+
+- **刀**：RoboCasa `knife_6`（CC BY 4.0）×0.30 只做显示；ISO 9409-1-A50 法兰 + 斜支架 + 夹块刚性装在右臂（无夹爪）；碰撞 = 3 段 2.8 mm 薄刃盒 + 刀柄/支架盒；TCP = 刃口工作直段中点（`src/dualcut/tools.py`）。
+- **鸡胸**：程序化泪滴形 16.5×8.0×2.3 cm（UTA 数据集下载被拒，见 THIRD_PARTY_NOTICES），334 节点/1618 四面体。所有四面体边都是可损伤弹簧+阻尼连接，体积保持项，沿长轴纤维各向异性（刚度×2、Gc×3，合成值）；只有被刀刃面实际扫过的连接进入过程区，Ecrit = Gc(θ)·A，没有预设切面；刀两侧面单侧罚函数把两半推开；分离 = 未断连接图的连通分量（≥2 个且各 ≥15% 质量）（`src/dualcut/fillet_tissue.py`）。**所有参数是合成值，不是鸡肉标定。**
+- **步长**：鸡胸默认 dt = 0.5 ms（1 ms 对过程区刚度过粗，见 VALIDATION v2）；旧方块仍 1 ms。
+- **感知**：无标记 RGB-D——颜色 + 高于砧板深度分割鸡肉 → PCA 长轴 → 切线垂直长轴、过质心；切线取压板接触前的无遮挡观测。完成判定 vision_probe：压板拖动后自由半块不跟随 **且** 整条切线上切缝张开 ≥2.5 mm。
+- **外观**：`src/dualcut/meatrender.py`：高精度表面重心嵌入四面体，按已断连接拆分，切面用内部肉色，木纹砧板。
+- 入口：`python scripts/make_video_v2.py --out v.mp4 [--scenario slip_recover]`；`scripts/acceptance.py --full`、`scripts/verify_confusion.py`、`scripts/recover_scenarios.py`（都可加 `--legacy`）。结果见 `evidence/v2/` 与 VALIDATION.md 的 v2 节。
+
 ## 1. 安装
 
 推荐 Linux + Python 3.12。MuJoCo 动力学使用 CPU；图像需要 EGL、GLFW 或 OSMesa 环境。
@@ -93,7 +105,10 @@ dualcut report runs/my_batch
 | `VALIDATION.md` | 此次实际验证结果与尚未完成的阶段 |
 | `configs/default.json` | 明确记录全部默认参数 |
 | `src/dualcut/scene.py` | 两台 Panda、工具、碰撞、相机、材料装配 |
-| `src/dualcut/tissue.py` | 弹簧、阻力、断裂功和损伤 |
+| `src/dualcut/tissue.py` | 第一轮方块组织（legacy） |
+| `src/dualcut/fillet.py` / `fillet_tissue.py` | v2 鸡胸几何与四面体连接组织模型 |
+| `src/dualcut/tools.py` | knife_6 法兰支架、压板、木纹砧板 |
+| `src/dualcut/meatrender.py` | 鸡胸动态网格渲染（切开拆分、切面） |
 | `src/dualcut/simulation.py` | 力注入、传感器、动力学、日志 |
 | `src/dualcut/control.py` | IK、关节伺服与导纳 |
 | `src/dualcut/vision.py` | RGB-D 反投影和切线估计 |
@@ -104,6 +119,9 @@ dualcut report runs/my_batch
 | `evidence/` | 本次实际产生的代表性结果 |
 
 ## 7. 当前边界
+
+（下面两段是第一轮方块模型的边界；v2 鸡胸模型已经没有预设切面、有刀面接触和体积项，但仍没有组织自接触，参数仍是合成值。）
+
 
 刀刃与组织之间使用预设切面上的自定义过程区阻力；没有任意位置的完整刀面—软体碰撞、组织自接触或材料体积约束。表面由两个独立 skin 构成，断裂发生在连接刚度/拓扑层；可能看不到夸张的两块分开动画。没有隐藏位置固定约束，也不通过改 mesh 或计时器伪造断裂。
 

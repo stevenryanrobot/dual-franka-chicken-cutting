@@ -2,6 +2,10 @@
 
 你正在接手一个已经实现的机器人仿真工程，不要重新搭一个只会打印流程的 scaffold。
 
+## v2 状态（2026-12-02）
+
+默认已切到 v2：knife_6 法兰安装 + 鸡胸肉四面体连接组织（路径 A），见 README_CN「v2」节、VALIDATION.md v2 节和 `~/Documents/chicken_cutting/STATUS_v2.md`（含问题记录）。改物理后要重跑 `evidence/v2/` 的全部评测，旧结果移到 `superseded_*`/`INVALID_*` 目录并写说明，不要删。鸡胸默认 dt 0.5 ms；`tests/test_fillet.py` 里的动态"刀静止不做断裂功"测试是 1 ms 稳定性问题的回归测试。
+
 ## 任务和优先级
 
 在 Linux 上复现双 Franka 切割：右臂固定刀具，左臂固定压板；合成可变形鸡肉；RGB-D 切线跟踪；虚拟腕部力反馈；本地导纳控制；可选 GPT 技能规划。没有 Pi 0.5，也没有模仿学习。
