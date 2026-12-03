@@ -3,7 +3,7 @@ import time
 import numpy as np
 from .control import Admittance
 from .simulation import SimulationError
-from .vision import observe,observe_marker_points,ObservationError
+from .vision import observe,observe_marker_points,observe_meat_points,ObservationError
 
 def rot_z(a):
     c,s=np.cos(a),np.sin(a);return np.array([[c,-s,0.],[s,c,0.],[0.,0.,1.]])
@@ -236,7 +236,14 @@ class SkillExecutor:
         s=self.sim
         if not self.holding or self.hold_ref is None:raise SimulationError('VERIFY_REQUIRES_SUPPORT_CONTACT')
         o=observe(s,'rgbd');d,n,_=seam_frame(o)
-        before=observe_marker_points(s);pad0=s.left.pose()[0];old_target=self.hold.target
+        if self.c.tissue_model=='fillet':
+            # Markerless: segmented chicken surface on the free (+n) side of
+            # the observed cut line, beyond the kerf.
+            def track():
+                pts=observe_meat_points(s);return pts[((pts[:,:2]-np.array(o.center))@n)>.008]
+        else:
+            track=lambda:observe_marker_points(s)
+        before=track();pad0=s.left.pose()[0];old_target=self.hold.target
         self.hold.target=self.c.verify_probe_force
         try:
             for _ in range(round(1./self.dt)):self.tick('probe_press')
@@ -244,7 +251,7 @@ class SkillExecutor:
             for j in range(m):
                 self.hold_ref[:2]=base-self.c.verify_probe_distance*min(1.,(j+1)/(.7*m))*n;self.tick('probe_drag')
             for _ in range(round(.3/self.dt)):self.tick('probe_settle')
-            after=observe_marker_points(s);pad1=s.left.pose()[0]
+            after=track();pad1=s.left.pose()[0]
             for j in range(m):
                 self.hold_ref[:2]=base-self.c.verify_probe_distance*(1-min(1.,(j+1)/(.7*m)))*n;self.tick('probe_return')
         finally:

@@ -273,7 +273,7 @@ class FilletTissue:
         nb=int(np.count_nonzero(self.damage>=1))
         if nb==0: return 0.
         if self.separated: return 1.
-        return nb/(nb+self._straddle) if getattr(self,'_straddle',0) else 0.
+        return nb/(nb+getattr(self,'_straddle',0))
 
     def update_progress(self,p,knife_pos,knife_rotation):
         loc=(p-knife_pos)@knife_rotation;a,b=self.edges.T
