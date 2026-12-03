@@ -129,6 +129,11 @@ class IsaacCuttingSim:
         # nodes up to 0.76 mm/s; that bias does fracture work with no motion.
         assert velocity_source in ('physx', 'displacement')
         self.velocity_source = velocity_source
+        import carb
+        # RTX default here is DLSS (aa/op=3) with temporal accumulation: a
+        # changed scene converges over ~20 frames (isaac/probe/probe_occl*.log).
+        # Disable AA; perception captures additionally render until converged.
+        carb.settings.get_settings().set_int('/rtx/post/aa/op', 0)
         self.world = World(stage_units_in_meters=1.0, physics_dt=cfg.dt, rendering_dt=cfg.dt, backend='numpy', device='cpu')
         pc = self.world.get_physics_context()
         pc.enable_gpu_dynamics(False); pc.set_broadphase_type('MBP'); pc.set_solver_type('TGS')
@@ -139,12 +144,12 @@ class IsaacCuttingSim:
                     'pad': ub.physics_material(stage, '/World/PhysMats/pad', 1.3)}
         ub.build_env(stage, cfg, mats, groups, phys_mat); ub.build_lights(stage)
         self.tissue = Tissue(cfg)
-        self.kin = {}; self.mjcf = {}
+        self.kin = {}; self.mjcf = {}; self._skins = []
         for side in self.arms_built:
             _, kin, text = ub.build_arm(stage, side, cfg, mats, groups, phys_mat)
             self.kin[side] = kin; self.mjcf[side] = text
         if with_tissue:
-            ub.build_tissue(stage, cfg, self.tissue, mats, groups, phys_mat)
+            _, self._skins = ub.build_tissue(stage, cfg, self.tissue, mats, groups, phys_mat)
         # contact reporting on robot links for the collision watchdog
         from pxr import PhysxSchema, UsdPhysics
         self._robot_link_paths = []
@@ -219,17 +224,37 @@ class IsaacCuttingSim:
             c['init'] = True
         return c
 
-    def render(self, camera='top', depth=False, warmup=2):
+    PERCEPTION_WARMUP = 12
+
+    def render(self, camera='top', depth=False, warmup=None):
         """RGB (uint8 HxWx3) or z-depth in metres from an Isaac RTX camera.
-        world.render() does not advance physics."""
+        world.render() does not advance physics.  A new physics state is
+        rendered `warmup` times (default 12 for perception cameras) so the
+        temporally accumulated RTX output converges; a second fetch at the
+        same physics step (e.g. depth after rgb) reuses that frame.  The first
+        frames after Camera.initialize() are empty, so poll (bounded)."""
         c = self._camera_ready(camera)
+        w, h = c['size']
+        if warmup is None:
+            warmup = 0 if c.get('last_step') == self.step_count else (3 if camera == 'video' else self.PERCEPTION_WARMUP)
+        c['last_step'] = self.step_count
+        if self._skins:
+            from pxr import Vt
+            for mesh, ids in self._skins:
+                mesh.GetPointsAttr().Set(Vt.Vec3fArray.FromNumpy(self._np[ids].astype(np.float32)))
         for _ in range(warmup):
             self.world.render()
+        for tries in range(200):
+            data = c['cam'].get_depth() if depth else c['cam'].get_rgba()
+            if data is not None and np.asarray(data).size >= w * h:
+                break
+            self.world.render()
+        else:
+            raise RuntimeError(f'camera {camera} produced no frame')
+        c['warm_frames'] = c.get('warm_frames', tries)
         if depth:
-            d = c['cam'].get_depth()
-            return np.asarray(d, dtype=np.float32)
-        rgba = c['cam'].get_rgba()
-        return np.asarray(rgba)[:, :, :3].astype(np.uint8).copy()
+            return np.asarray(data, dtype=np.float32).reshape(h, w)
+        return np.asarray(data)[..., :3].reshape(h, w, 3).astype(np.uint8).copy()
 
     def camera_info(self, camera='top'):
         c = self.cameras[camera]

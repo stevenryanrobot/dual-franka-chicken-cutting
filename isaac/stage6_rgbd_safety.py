@@ -42,6 +42,7 @@ try:
         res['board_pixels'] = int(inside.sum())
         res['board_plane_z_median_err_m'] = float(np.median(pts[inside, 2]) - cfg.table_z)
         res['board_plane_z_p95_abs_err_m'] = float(np.percentile(np.abs(pts[inside, 2] - cfg.table_z), 95))
+        res['board_plane_note'] = 'colour mask also catches tissue/skin-side pixels; median is the plane error'
     # marker points vs truth
     p, _ = s.nodes()
     mk = np.array([p[T.index[1, ix, cfg.ny_half // 2, cfg.nz - 1]] + [0, 0, .0045] for ix in range(cfg.nx)])
@@ -50,7 +51,9 @@ try:
         d = np.linalg.norm(mp[:, None, :] - mk[None], axis=2); near = d.min(1)
         res['marker_pixels'] = len(mp); res['marker_point_to_sphere_centre_median_m'] = float(np.median(near))
         res['marker_point_dist_minus_radius_median_m'] = float(np.median(near - .003))
-        res['marker_point_dist_minus_radius_p95_abs_m'] = float(np.percentile(np.abs(near - .003), 95))
+        close = near < .01
+        res['marker_points_within_1cm'] = int(close.sum())
+        res['marker_point_dist_minus_radius_p95_abs_m_within_1cm'] = float(np.percentile(np.abs(near[close] - .003), 95))
     o_rgbd = observe(s, 'rgbd'); o_or = observe(s, 'oracle')
     # seam truth: mean of seam mid-points (offline evaluation only)
     mids = (p[T.seams[:, 0]] + p[T.seams[:, 1]]) / 2
@@ -66,15 +69,18 @@ try:
     from pxr import UsdGeom
     markers = [s.stage.GetPrimAtPath(f'/World/tissue/node_{T.index[1, ix, cfg.ny_half // 2, cfg.nz - 1]}/marker') for ix in range(cfg.nx)]
     for m in markers: UsdGeom.Imageable(m).MakeInvisible()
+    s.step()  # new physics step -> fresh converged capture
     try:
         observe(s, 'rgbd'); res['occlusion_result'] = 'NOT_DETECTED'
     except ObservationError as e:
         res['occlusion_result'] = str(e)
     for m in markers: UsdGeom.Imageable(m).MakeVisible()
+    s.step()
     try:
         observe(s, 'rgbd'); res['after_unocclude'] = 'OK'
     except ObservationError as e:
         res['after_unocclude'] = str(e)
+    res['rtx_temporal_accumulation_evidence'] = 'isaac/probe/probe_occl_aa0.log: hidden markers fade 178->147 px after 2 frames, 18 after 5, 0 after 20 (AA off)'
     res['checks']['occlusion_detected'] = res['occlusion_result'].startswith('OBSERVATION_UNCERTAIN')
     res['checks']['recovers_after_unocclude'] = res['after_unocclude'] == 'OK'
     # (b) overload during cut via the real executor

@@ -330,7 +330,19 @@ def build_tissue(stage, cfg, tissue, mats, groups, phys_mat, root='/World/tissue
             UsdGeom.Xformable(mk).AddTranslateOp().Set(Gf.Vec3d(0, 0, .0045))
             mats.bind(mk.GetPrim(), [0, .95, 1, 1], roughness=.9)
         paths.append(path)
-    return paths
+    # Visual-only skin per lobe (same triangulation as the MuJoCo skin);
+    # vertices are moved to the particle positions before each render.
+    skins = []
+    for side in (0, 1):
+        ids, faces = tissue.surface(side)
+        m = UsdGeom.Mesh.Define(stage, f'{root}_skin_{side}')
+        m.CreatePointsAttr(Vt.Vec3fArray.FromNumpy(tissue.rest[ids].astype(np.float32)))
+        m.CreateFaceVertexCountsAttr(Vt.IntArray.FromNumpy(np.full(len(faces), 3, np.int32)))
+        m.CreateFaceVertexIndicesAttr(Vt.IntArray.FromNumpy(faces.reshape(-1).astype(np.int32)))
+        m.CreateSubdivisionSchemeAttr('none'); m.CreateDoubleSidedAttr(True)
+        mats.bind(m.GetPrim(), [.93, .58, .53, 1] if side == 0 else [.88, .50, .48, 1], roughness=.55)
+        skins.append((m, np.asarray(ids)))
+    return paths, skins
 
 
 def build_env(stage, cfg, mats, groups, phys_mat):
@@ -348,9 +360,9 @@ def build_env(stage, cfg, mats, groups, phys_mat):
 
 def build_lights(stage):
     from pxr import UsdLux
-    d = UsdLux.DistantLight.Define(stage, '/World/sun'); d.CreateIntensityAttr(2500); d.CreateAngleAttr(1.0)
+    d = UsdLux.DistantLight.Define(stage, '/World/sun'); d.CreateIntensityAttr(1600); d.CreateAngleAttr(1.0)
     UsdGeom.Xformable(d).AddRotateXYZOp().Set(Gf.Vec3f(-35, 20, 0))
-    dome = UsdLux.DomeLight.Define(stage, '/World/dome'); dome.CreateIntensityAttr(700)
+    dome = UsdLux.DomeLight.Define(stage, '/World/dome'); dome.CreateIntensityAttr(350)
 
 
 def camera_pose(name, cfg):
@@ -361,7 +373,7 @@ def camera_pose(name, cfg):
     elif name == 'overview':
         cp = np.array([1.35, -1.3, 1.15]); cz = cp - np.array([cfg.center_x, 0, .22]); fovy = 46.
     elif name == 'oblique':  # presentation camera for the video, closer to the cut
-        cp = np.array([.95, -.55, .55]); cz = cp - np.array([cfg.center_x, 0, cfg.table_z + .03]); fovy = 40.
+        cp = np.array([.84, -.40, .47]); cz = cp - np.array([cfg.center_x, 0, cfg.table_z + .06]); fovy = 40.
     else:
         raise KeyError(name)
     cz = cz / np.linalg.norm(cz)
