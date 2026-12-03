@@ -34,12 +34,36 @@ def _xyzw_to_R(q):
     return quat_wxyz_to_mat([w, x, y, z])
 
 
+def _tf_displacement_velocity(prev, cur, dt):
+    """Linear (frame origin) and angular velocity from two poses (..., 7 xyzw)."""
+    out = np.zeros(cur.shape[:-1] + (6,))
+    out[..., :3] = (cur[..., :3].astype(float) - prev[..., :3].astype(float)) / dt
+    for idx in np.ndindex(cur.shape[:-1]):
+        R0 = _xyzw_to_R(prev[idx][3:].astype(float)); R1 = _xyzw_to_R(cur[idx][3:].astype(float))
+        D = R1 @ R0.T; c = np.clip((np.trace(D) - 1) / 2, -1, 1); th = np.arccos(c)
+        w = np.array([D[2, 1] - D[1, 2], D[0, 2] - D[2, 0], D[1, 0] - D[0, 1]]) / 2
+        out[idx][3:] = (w if th < 1e-9 else w * th / np.sin(th)) / dt
+    return out
+
+
 class _Data:
     """Minimal MjData look-alike for SkillExecutor/vision."""
     def __init__(self):
         self.time = 0.0
         self.qpos = np.zeros(14)
         self.qvel = np.zeros(14)
+        self.cam_xpos = np.zeros((0, 3)); self.cam_xmat = np.zeros((0, 9))
+
+
+class _Model:
+    """Camera lookup look-alike (model.camera(name).id, model.cam_fovy) so
+    dualcut.vision runs unchanged on Isaac camera output + calibration."""
+    def __init__(self, names, fovy):
+        self._names = list(names); self.cam_fovy = np.asarray(fovy, float)
+
+    def camera(self, name):
+        from types import SimpleNamespace
+        return SimpleNamespace(id=self._names.index(name))
 
 
 class IsaacArm:
@@ -59,6 +83,9 @@ class IsaacArm:
     def tcp_velocity(self):
         """Linear velocity at the TCP and angular velocity (world), from the
         link's COM velocity reported by PhysX: v_tcp = v_com + w x (p_tcp - p_com)."""
+        if self.sim.velocity_source == 'displacement':
+            vel = self.sim._link_vel_fd[self.i, self.tool_link]
+            return vel[:3].copy(), vel[3:].copy()  # already at the link origin (= TCP)
         vel = self.sim._link_vel[self.i, self.tool_link].astype(float)
         p, R = self.pose(); com = p + R @ self.com_local
         return vel[:3] + np.cross(vel[3:], p - com), vel[3:].copy()
@@ -87,12 +114,21 @@ class IsaacCuttingSim:
     HOME = np.array([0., 0., 0., -1.57079, 0., 1.57079, -.7853])
 
     def __init__(self, cfg, arms=('left', 'right'), with_tissue=True, cameras=('top',),
-                 video_camera=None, video_size=(960, 540), settle=True, init_poses=True, gravity_comp=True):
+                 video_camera=None, video_size=(960, 540), settle=True, init_poses=True, gravity_comp=True,
+                 velocity_source='displacement'):
         from isaacsim.core.api import World
         import omni.usd
         import omni.physics.tensors as tensors
         self.cfg = cfg; self.arms_built = tuple(arms); self.with_tissue = with_tissue
         self.gravity_comp = gravity_comp
+        # 'physx': velocities reported by PhysX after the solve.
+        # 'displacement': (x_{n+1}-x_n)/dt over the step just taken, i.e. the
+        #   velocity PhysX actually integrated (semi-implicit Euler v_{n+1}).
+        # Evidence (isaac/results/probe_velocity.json): a statically loaded
+        # tool with zero displacement reports ~0.7 mm/s from PhysX, resting
+        # nodes up to 0.76 mm/s; that bias does fracture work with no motion.
+        assert velocity_source in ('physx', 'displacement')
+        self.velocity_source = velocity_source
         self.world = World(stage_units_in_meters=1.0, physics_dt=cfg.dt, rendering_dt=cfg.dt, backend='numpy', device='cpu')
         pc = self.world.get_physics_context()
         pc.enable_gpu_dynamics(False); pc.set_broadphase_type('MBP'); pc.set_solver_type('TGS')
@@ -144,13 +180,18 @@ class IsaacCuttingSim:
             assert np.array_equal(order[self._node_perm], np.arange(self.tissue.n))
             self._node_idx = np.arange(self.tissue.n, dtype=np.int32)
         self.contact_view = None
-        self.data = _Data(); self.model = None
+        self.data = _Data()
+        cam_names = [k for k in self.cameras]
+        self.model = _Model(cam_names, [self.cameras[k]['fovy'] for k in cam_names])
+        self.data.cam_xpos = np.array([self.cameras[k]['pos'] for k in cam_names]).reshape(-1, 3)
+        self.data.cam_xmat = np.array([self.cameras[k]['R'].reshape(-1) for k in cam_names]).reshape(-1, 9)
+        self.step_hooks = []
         self.rng = np.random.default_rng(cfg.seed)
         self.cut_enabled = False; self.rows = []; self.force_bias = {}; self.torque_bias = {}
         self.peak_force = 0.; self.peak_hold_force = 0.; self.peak_abs_z = 0.; self.physics_samples = 0
         self.max_lateral_error = 0.; self.contact_faults = 0; self.knife_velocity = np.zeros(3)
         self.step_count = 0; self._contacts_cache = None
-        self.extra_wrench = None
+        self.extra_wrench = None; self._reset_fd = True
         self._refresh()
         if init_poses and self.arms_built:
             self._init_arms(settle)
@@ -201,14 +242,25 @@ class IsaacCuttingSim:
             self._qd = self.art.get_dof_velocities().reshape(self.n_arm, -1).astype(float)
             self._link_tf = self.art.get_link_transforms().reshape(self.n_arm, -1, 7).copy()
             self._link_vel = self.art.get_link_velocities().reshape(self.n_arm, -1, 6).copy()
+            prev = getattr(self, '_link_tf_prev', None)
+            if prev is None or self._reset_fd:
+                self._link_vel_fd = np.zeros((self.n_arm, self._link_tf.shape[1], 6))
+            else:
+                self._link_vel_fd = _tf_displacement_velocity(prev, self._link_tf, self.cfg.dt)
+            self._link_tf_prev = self._link_tf.copy()
             self._jf = self.art.get_link_incoming_joint_force().reshape(self.n_arm, -1, 6).copy()
             for side, arm in self.arm.items():
                 self.data.qpos[arm.qidx] = self._q[arm.i]; self.data.qvel[arm.qidx] = self._qd[arm.i]
         if self.with_tissue:
             tf = self.nodes_view.get_transforms().reshape(-1, 7)
             vel = self.nodes_view.get_velocities().reshape(-1, 6)
-            self._np = tf[self._node_perm, :3].astype(float); self._nv = vel[self._node_perm, :3].astype(float)
-        self._contacts_cache = None
+            newp = tf[self._node_perm, :3].astype(float)
+            self._nv_physx = vel[self._node_perm, :3].astype(float)
+            prev = getattr(self, '_np', None)
+            self._nv_fd = np.zeros_like(newp) if (prev is None or self._reset_fd) else (newp - prev) / self.cfg.dt
+            self._np = newp
+            self._nv = self._nv_physx if self.velocity_source == 'physx' else self._nv_fd
+        self._contacts_cache = None; self._reset_fd = False
 
     def nodes(self):
         return self._np.copy(), self._nv.copy()
@@ -219,7 +271,7 @@ class IsaacCuttingSim:
         q_all = self.art.get_dof_positions().reshape(self.n_arm, -1).copy(); q_all[arm.i] = q
         self.art.set_dof_positions(q_all.astype(np.float32), self._all_idx)
         self.art.set_dof_velocities(np.zeros_like(q_all, dtype=np.float32), self._all_idx)
-        arm.command(q); self._push_targets(); self._refresh()
+        arm.command(q); self._push_targets(); self._reset_fd = True; self._refresh()
 
     def _push_targets(self):
         if self._targets_dirty:
@@ -312,6 +364,8 @@ class IsaacCuttingSim:
         self.world.step(render=False)
         self.step_count += 1; self.data.time += c.dt
         self._refresh()
+        for hook in self.step_hooks:
+            hook(self)
         if self.force_bias and self.right is not None:
             force = self.contact_force(self.right, False)
             self.peak_force = max(self.peak_force, float(np.linalg.norm(force)))

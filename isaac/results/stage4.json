@@ -1,0 +1,87 @@
+{
+  "stage": 4,
+  "adopted_velocity_source": "displacement",
+  "runs": {
+    "stage4_dispvel_dt0.001": {
+      "status": "PASS",
+      "checks": {
+        "zero_motion_zero_damage": true,
+        "damage_only_from_fracture_work": true,
+        "damage_only_with_knife_motion": true,
+        "full_separation": true,
+        "force_below_limit": true
+      },
+      "peak_wrist_force_norm_N": 2.220472843530361,
+      "peak_material_knife_force_N": 2.1391212382383555,
+      "time_to_full_separation_s": 5.509999999997887,
+      "broken_fraction": 1.0,
+      "hold_in_zone_fracture_energy_J": 0.0,
+      "hold_in_zone_contact_force_z": 0.0021442174769541467,
+      "max_lateral_error_m": 0.00017009933418150815,
+      "wall_s": 78.24550575413741
+    },
+    "stage4_dispvel_dt0.0005": {
+      "status": "PASS",
+      "checks": {
+        "zero_motion_zero_damage": true,
+        "damage_only_from_fracture_work": true,
+        "damage_only_with_knife_motion": true,
+        "full_separation": true,
+        "force_below_limit": true
+      },
+      "peak_wrist_force_norm_N": 2.234889622890815,
+      "peak_material_knife_force_N": 2.1298609145532645,
+      "time_to_full_separation_s": 5.510000000004851,
+      "broken_fraction": 1.0,
+      "hold_in_zone_fracture_energy_J": 0.0,
+      "hold_in_zone_contact_force_z": 0.0011878011068515715,
+      "max_lateral_error_m": 0.00018285182147612057,
+      "wall_s": 131.21974136307836
+    },
+    "stage4_physxvel_dt0.001": {
+      "status": "PASS",
+      "checks": {
+        "zero_motion_zero_damage": true,
+        "damage_only_from_fracture_work": true,
+        "damage_only_with_knife_motion": true,
+        "full_separation": true,
+        "force_below_limit": true
+      },
+      "peak_wrist_force_norm_N": 2.192800495114294,
+      "peak_material_knife_force_N": 2.1111883929870525,
+      "time_to_full_separation_s": 5.519999999997881,
+      "broken_fraction": 1.0,
+      "hold_in_zone_fracture_energy_J": 0.0,
+      "hold_in_zone_contact_force_z": 0.8078614199883563,
+      "max_lateral_error_m": 0.00016838962665855116,
+      "wall_s": 61.044325427152216
+    },
+    "stage4_physxvel_dt0.0005": {
+      "status": "FAIL",
+      "checks": {
+        "zero_motion_zero_damage": false,
+        "damage_only_from_fracture_work": true,
+        "damage_only_with_knife_motion": true,
+        "full_separation": true,
+        "force_below_limit": true
+      },
+      "peak_wrist_force_norm_N": 2.1987591733441083,
+      "peak_material_knife_force_N": 2.0959210413663727,
+      "time_to_full_separation_s": 5.5300000000048755,
+      "broken_fraction": 1.0,
+      "hold_in_zone_fracture_energy_J": 0.00022976197711253033,
+      "hold_in_zone_contact_force_z": 1.1182125001123158,
+      "max_lateral_error_m": 0.00019392742828968618,
+      "wall_s": 119.32410435890779
+    }
+  },
+  "half_step_peak_force_rel_diff": 0.006450779140405916,
+  "checks": {
+    "dispvel_dt1ms_pass": true,
+    "dispvel_dt0.5ms_pass": true,
+    "half_step_peak_force_within_15pct": true,
+    "half_step_same_outcome": true
+  },
+  "note": "physx-reported velocities (boss instruction) also cut and converge (2.193 vs 2.199 N) but FAIL zero-motion-zero-damage at 0.5 ms: PhysX reports ~0.5-1.5 mm/s TCP velocity for a static, loaded tool (isaac/results/probe_velocity.json), the process zone integrates it into traction (0.8-1.1 N) and yields with no knife motion. displacement velocity = (x_{n+1}-x_n)/dt = the velocity PhysX integrated.",
+  "status": "PASS"
+}
