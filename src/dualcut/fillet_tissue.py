@@ -118,6 +118,8 @@ class FilletTissue:
     def fiber_world_at_nodes(self):
         return self.fiber_local_at(self.local_rest)@self.R0.T
 
+    fracture_enabled=True
+
     def reset(self):
         E=len(self.edges)
         self.energy=np.zeros(E); self.damage=np.zeros(E)
@@ -189,6 +191,7 @@ class FilletTissue:
         ze=self.edge_z(cp[:,0]); depth=ze-cp[:,2]          # >0: below the edge (ahead)
         band=c.fl_band
         active=cross&(cp[:,0]>=bl['x_min'])&(cp[:,0]<=bl['x_max'])&(depth<band)&(cp[:,2]<=bl['spine_z'])
+        if not self.fracture_enabled:active[:]=False   # presentation only (see make_video_v2)
         self.traction[~active]=0.
         idx=np.flatnonzero(active)
         if len(idx):

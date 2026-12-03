@@ -86,18 +86,25 @@ def present_spread(ex,P,dist=.03):
     aside with the blade face (blade side-face contact model). A flat
     friction pad cannot drag a soft half: it shears the top layer and slides
     (measured: pad 29 mm, half 6.6 mm, springs back to 3.8 mm)."""
-    P.banner=f'presentation step (after COMPLETE): knife pushes the free half {dist*1000:.0f} mm aside'
+    P.banner=f'presentation (after COMPLETE, no new fracture): knife pushes free half {dist*1000:.0f} mm aside'
     s=ex.sim;c=ex.c;o=ex.observation           # the observation the cut was executed on
     d,n,yaw=seam_frame(o,c.align_yaw);R=rot_z(yaw);n=np.r_[np.asarray(n)[:2],0.]
-    ex.do_stabilize()
+    # Re-press the pad where it last held its half (the stored observation is
+    # stale after the verify probe dragged that half).
+    ex.move(s.left,ex.hold_ref+[0,0,.01],rotation=ex.hold_rot,duration=2.);ex.hold_ref=ex.hold_ref+[0,0,.01]
+    ex.holding=True;ex.hold.filtered=0.;ex.hold.velocity=0.
+    for _ in range(round(3./ex.dt)):ex.tick('presentation_press')
     k=ex.commanded_pose(s.right)
     ex.move(s.right,[k[0],k[1],c.table_z+.04],rotation=R,duration=1.5)
-    s.cut_enabled=True
-    ex.move(s.right,[k[0],k[1],c.table_z+.0015],rotation=R,duration=5.)   # re-insert (fracture model on: closed faces get re-trimmed)
+    # Re-insert along the executed cut with blade-face contact ON and NEW
+    # fracture OFF: the closed cut faces are ragged at the tet scale (+-2 mm),
+    # so a re-sweep would re-trim ~140 face links (a discretisation artefact).
+    s.tissue.fracture_enabled=False;s.cut_enabled=True
+    ex.move(s.right,[k[0],k[1],c.table_z+.0015],rotation=R,duration=4.)
     b=ex.commanded_pose(s.right)
     ex.move(s.right,b+dist*n,rotation=R,duration=3.)
     for _ in range(round(.5/ex.dt)):ex.tick('presentation_spread')
-    ex.move(s.right,b+dist*n+[0,0,.10],rotation=R,duration=2.);s.cut_enabled=False
+    ex.move(s.right,b+dist*n+[0,0,.10],rotation=R,duration=2.);s.cut_enabled=False;s.tissue.fracture_enabled=True
     ex.holding=False;p,_=s.left.pose();ex.move(s.left,[p[0],p[1],p[2]+.06],duration=2.)
     for _ in range(round(1.5/ex.dt)):ex.tick('presentation_hold')
 
