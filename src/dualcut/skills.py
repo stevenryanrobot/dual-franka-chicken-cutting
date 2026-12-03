@@ -168,7 +168,17 @@ class SkillExecutor:
             # estimating the line from the (possibly already separated) meat
             # gave a new parallel line ~14 mm away and cut off a strip (Isaac,
             # cut_w3). The meat was held in place since that cut.
-            self.observation=self.line_obs=replace(self.executed_line,timestamp=o.timestamp);self.state='OBSERVED'
+            # Heights are refreshed (the meat was compressed by the press/probe):
+            # surface along the line from the new view, support height from the
+            # pad that is still pressing (own pose), else from the new view.
+            L=self.executed_line
+            if self.vision=='rgbd':pts=observe_meat_points(self.sim)
+            else:
+                p,_=self.sim.nodes();pts=p[p[:,2]>np.percentile(p[:,2],40)]
+            try:surf=fillet_line_surface(pts,L.center,L.direction)
+            except ObservationError:surf=o.surface_z
+            sup=float(self.sim.left.pose()[0][2]) if self.holding else o.support_z
+            self.observation=self.line_obs=replace(L,surface_z=surf,support_z=sup,timestamp=o.timestamp);self.state='OBSERVED'
             return f'localized using {self.vision}; retry follows the executed cut line'
         self.observation=o;self.line_obs=o;self.state='OBSERVED'
         return f'localized using {self.vision}'
@@ -177,6 +187,11 @@ class SkillExecutor:
         o=self.observation;_,n,yaw=seam_frame(o,self.c.align_yaw)
         xy=np.array(o.center)-o.support_offset*n;target=np.array([xy[0],xy[1],(o.surface_z if o.support_z is None else o.support_z)+.015])
         self.hold_rot=rot_z(yaw)@PAD_R
+        if self.holding:
+            # re-grasp: lift off first; moving the pressed pad sideways drags
+            # the meat (it pulled a separated half back over the cut line)
+            self.holding=False;lp,_=self.sim.left.pose()
+            self.move(self.sim.left,[lp[0],lp[1],max(lp[2],target[2])+.01],duration=1.)
         self.move(self.sim.left,target,rotation=self.hold_rot);self.hold_ref=target.copy();self.holding=True
         for _ in range(round(4/self.dt)):self.tick('stabilize')
         f=self.sim.contact_force(self.sim.left,False)[2]
@@ -262,8 +277,10 @@ class SkillExecutor:
             if err>self.c.max_lateral_error:raise SimulationError('LATERAL_DEVIATION')
             if ref[2]<=bottom+1e-6:on_bottom+=1
             if on_bottom*self.dt>=2.:break
-        # remember the line that was actually cut (fillet retry, see do_observe)
-        self.executed_line=self.observation
+        # Remember the line the BLADE actually cut (own knife pose, not the
+        # observed centroid shift, which drifts once the halves part).
+        L=self.line_obs;Ld,Ln,_=seam_frame(L,self.c.align_yaw);kxy=s.right.pose()[0][:2]
+        self.executed_line=replace(L,center=(np.array(L.center)+float((kxy-np.array(L.center))@Ln)*Ln).tolist())
         s.cut_enabled=False;self.state='CUT_DONE';return 'bounded cutting stroke ended; separation still requires verification'
 
     def do_retract(self):
@@ -325,14 +342,25 @@ class SkillExecutor:
         self.hold.target=self.c.verify_probe_force
         try:
             for _ in range(round(1./self.dt)):self.tick('probe_press')
+            if self.c.tissue_model=='fillet':
+                # soft meat: the pad must actually reach the probe force before
+                # dragging, otherwise it slides over the meat (bounded wait)
+                for _ in range(round(2./self.dt)):
+                    if s.contact_force(s.left,False)[2]>=.9*self.c.verify_probe_force:break
+                    self.tick('probe_press')
             base=self.hold_ref[:2].copy();m=round(1.5/self.dt)
             for j in range(m):
                 self.hold_ref[:2]=base-self.c.verify_probe_distance*min(1.,(j+1)/(.7*m))*n;self.tick('probe_drag')
             for _ in range(round(.3/self.dt)):self.tick('probe_settle')
             after=track();pad1=s.left.pose()[0]
             full_after=observe_meat_points(s) if self.c.tissue_model=='fillet' else None
-            for j in range(m):
-                self.hold_ref[:2]=base-self.c.verify_probe_distance*(1-min(1.,(j+1)/(.7*m)))*n;self.tick('probe_return')
+            if self.c.tissue_model!='fillet':
+                for j in range(m):
+                    self.hold_ref[:2]=base-self.c.verify_probe_distance*(1-min(1.,(j+1)/(.7*m)))*n;self.tick('probe_return')
+            # fillet: no return stroke. Pushing back at the probe force shoved
+            # the support piece ~14 mm toward (past) the cut, closing the kerf
+            # and putting it under the old cut line; the piece stays where the
+            # drag left it (cut kept open).
         finally:
             self.hold.target=old_target
         for _ in range(round(.5/self.dt)):self.tick('probe_settle')
