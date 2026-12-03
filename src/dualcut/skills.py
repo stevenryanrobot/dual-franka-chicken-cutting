@@ -37,13 +37,14 @@ class SkillExecutor:
         'VERIFIED':{'release','abort'},'PAUSED':{'abort'},
         'COMPLETE':set(),'ABORTED':set()}
 
-    def __init__(self,sim,vision='oracle',controller='force',frame_callback=None):
+    def __init__(self,sim,vision='oracle',controller='force',frame_callback=None,frame_every=None):
         self.sim=sim;self.c=sim.cfg;self.vision=vision;self.controller=controller
         self.state='READY';self.observation=None;self.holding=False;self.hold_ref=None;self.hold_rot=None
         self.dt=1/self.c.control_hz;self.substeps=max(1,round(self.dt/self.c.dt));self.dt=self.substeps*self.c.dt
         self.hold=Admittance(self.c.hold_force,self.c.hold_gain,.004,.004,self.c.filter_tau)
         self.feed=Admittance(self.c.target_force,self.c.force_gain,self.c.feed_limit,self.c.retract_limit,self.c.filter_tau)
         self.callback=frame_callback;self.tick_count=0;self.events=[];self.verified=False;self.observation_log=[]
+        self.frame_every=frame_every or max(1,self.c.control_hz//self.c.camera_hz);self.current_skill=None
         self.verify_log=[];self.phase='idle';self.fault=None;self.recoverable=False;self.recoveries=0;self.recover_log=[]
         self.start_time=float(sim.data.time)
 
@@ -89,7 +90,8 @@ class SkillExecutor:
             if np.linalg.norm(self.sim.contact_force(self.sim.right,False))>self.c.max_force:raise SimulationError('KNIFE_OVERLOAD')
             if np.linalg.norm(self.sim.contact_force(self.sim.left,False))>self.c.max_hold_force:raise SimulationError('HOLD_OVERLOAD')
         self.guard();self.sim.record(phase);self.tick_count+=1
-        if self.callback and self.tick_count%max(1,self.c.control_hz//self.c.camera_hz)==0:self.callback(self.sim)
+        self.phase=phase
+        if self.callback and self.tick_count%self.frame_every==0:self.callback(self.sim)
 
     def move(self,arm,target,duration=None,rotation=None):
         start,current=arm.pose();target=np.asarray(target,dtype=float)
@@ -115,6 +117,7 @@ class SkillExecutor:
         if skill not in self.allowed():
             r=SkillResult(skill,'REJECTED','Illegal state transition',float(self.sim.data.time),self.state)
             self.events.append(r);return r
+        self.current_skill=skill
         try:
             detail=getattr(self,'do_'+skill)()
             status='OK'
