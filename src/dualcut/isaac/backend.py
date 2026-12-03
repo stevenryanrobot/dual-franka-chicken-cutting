@@ -163,7 +163,9 @@ class IsaacCuttingSim:
         for name in cameras:
             self._add_camera(name, (cfg.image_width, cfg.image_height))
         if video_camera:
-            self._add_camera(video_camera, video_size, key='video')
+            names = video_camera.split(',') if isinstance(video_camera, str) else list(video_camera)
+            for k, name in enumerate(names):
+                self._add_camera(name, video_size, key='video' if len(names) == 1 else f'video{k}')
         self.world.reset()
         self.sim_view = tensors.create_simulation_view('numpy'); self.sim_view.set_subspace_roots('/')
         self.art = None
@@ -236,7 +238,7 @@ class IsaacCuttingSim:
         c = self._camera_ready(camera)
         w, h = c['size']
         if warmup is None:
-            warmup = 0 if c.get('last_step') == self.step_count else (3 if camera == 'video' else self.PERCEPTION_WARMUP)
+            warmup = 0 if c.get('last_step') == self.step_count else (3 if camera.startswith('video') else self.PERCEPTION_WARMUP)
         c['last_step'] = self.step_count
         if self._skins:
             from pxr import Vt
@@ -468,7 +470,12 @@ class IsaacCuttingSim:
                'force_norm': float(np.linalg.norm(fr)), 'hold_force_norm': float(np.linalg.norm(fl)),
                'material_force_z': self.tissue.last_knife_force[2],
                'fracture_power': self.tissue.last_power, 'broken_fraction': self.tissue.broken_fraction,
-               'damage_mean': float(self.tissue.damage.mean()), 'tissue_x': float(p[:, 0].mean()), 'tissue_y': float(p[:, 1].mean())}
+               'damage_mean': float(self.tissue.damage.mean()), 'tissue_x': float(p[:, 0].mean()), 'tissue_y': float(p[:, 1].mean()),
+               # full vectors for force audits (extra columns vs MuJoCo CSV)
+               'force_x': fr[0], 'force_y': fr[1], 'hold_force_x': fl[0], 'hold_force_y': fl[1],
+               'material_force_x': self.tissue.last_knife_force[0], 'material_force_y': self.tissue.last_knife_force[1],
+               'material_force_norm': float(np.linalg.norm(self.tissue.last_knife_force)),
+               'knife_torque_norm': float(np.linalg.norm(self.contact_torque(self.right)))}
         self.rows.append(row); return row
 
     def close(self):

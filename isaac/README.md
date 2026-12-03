@@ -20,7 +20,8 @@ cd isaac
 ./run_isaac.sh stage4_single_cut.py --dt 0.001; ./run_isaac.sh stage4_single_cut.py --dt 0.0005
 ../.venv/bin/python stage4_compare.py           # -> results/stage4.json
 ./run_isaac.sh stage5_dual_arm.py --vision oracle            # -> results/stage5_<tag>.json/csv
-./run_isaac.sh stage5_dual_arm.py --vision rgbd --video ~/Documents/chicken_cutting/videos/isaac_x.mp4
+./run_isaac.sh stage5_dual_arm.py --vision rgbd --video-camera showcase --spread --video ~/Documents/chicken_cutting/videos/isaac_x.mp4
+../.venv/bin/python force_audit.py              # -> results/force_audit.json (wrist vs material force, vs MuJoCo)
 ./run_isaac.sh stage6_rgbd_safety.py            # -> results/stage6.json + png
 bash stage7_run.sh                              # MuJoCo + Isaac on configs/*.json -> results/stage7.json/.md
 ../.venv/bin/python -m pytest -q tests/         # FK/Jacobian vs MuJoCo (no Isaac needed)

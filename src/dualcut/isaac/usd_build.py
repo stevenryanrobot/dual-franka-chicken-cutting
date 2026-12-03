@@ -242,8 +242,8 @@ def build_arm(stage, side, cfg, mats, groups, phys_mat, root='/World', visual=Tr
             else:
                 raise ValueError(gtype)
             prim = c.GetPrim()
-            mats.bind(prim, rgba, roughness=.25 if g.get('name') == 'knife_blade' else .5,
-                      metallic=.8 if g.get('name') == 'knife_blade' else 0.)
+            mats.bind(prim, [.62, .66, .70, 1] if g.get('name') == 'knife_blade' else rgba, roughness=.45 if g.get('name') == 'knife_blade' else .5,
+                      metallic=.35 if g.get('name') == 'knife_blade' else 0.)
             UsdPhysics.CollisionAPI.Apply(prim)
             gname = g.get('name')
             groups.add('blade' if gname == 'knife_blade' else 'pad' if gname == 'hold_pad' else 'robot', prim)
@@ -376,6 +376,8 @@ def camera_pose(name, cfg):
         cp = np.array([.84, -.40, .47]); cz = cp - np.array([cfg.center_x, 0, cfg.table_z + .06]); fovy = 40.
     elif name == 'front':  # knife side, front-right, close
         cp = np.array([.78, .30, .34]); cz = cp - np.array([cfg.center_x, 0, cfg.table_z + .03]); fovy = 34.
+    elif name == 'showcase':  # boss's spec: from the +x end, obliquely above, along the seam
+        cp = np.array([.74, .10, .34]); cz = cp - np.array([cfg.center_x, 0, .14]); fovy = 42.
     elif name == 'end':  # looking along the seam (-x), shows the cut plane
         cp = np.array([.80, .10, .30]); cz = cp - np.array([cfg.center_x, 0, cfg.table_z + .02]); fovy = 30.
     else:
