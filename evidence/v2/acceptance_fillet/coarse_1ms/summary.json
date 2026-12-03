@@ -1,0 +1,687 @@
+{
+  "success": true,
+  "failure": null,
+  "planner": "rule",
+  "controller": "force",
+  "vision": "oracle",
+  "verification": "oracle_graph",
+  "vision_verified": false,
+  "verify_log": [
+    {
+      "t": 52.69999999996788,
+      "mode": "oracle_graph",
+      "decision": true,
+      "graph_truth_separated": true,
+      "graph_truth_broken_fraction": 1.0
+    }
+  ],
+  "recover_log": [
+    {
+      "fault": "TISSUE_SLIP",
+      "t_start": 22.350000000004332,
+      "retract_path": "confirmed",
+      "knife_parked": true,
+      "pad_cleared": true,
+      "observe_attempts": 1,
+      "t_end": 37.31000000000375,
+      "support_force_N": 0.9507930024541522
+    }
+  ],
+  "seed": 0,
+  "config_sha256": "96f4a08ef690dd2164df817b0187588314406400d898ddc389d2a554e3b93703",
+  "wall_seconds": 102.67757221707143,
+  "sim_seconds": 54.89999999996275,
+  "peak_abs_force_N": 2.572109226485934,
+  "peak_force_norm_N": 2.5871932090220517,
+  "peak_hold_force_norm_N": 2.112941855372736,
+  "max_lateral_error_m": 0.0009694385261338552,
+  "forbidden_contact_events": 0,
+  "peak_sample_rate_hz": 1000.0,
+  "force_percentile_sample_rate_hz": 100,
+  "force_p95_N": 1.7740545335668487,
+  "broken_fraction": 1.0,
+  "events": [
+    {
+      "choice": "observe",
+      "decision_wall_seconds": 7.563969120383263e-06,
+      "provider": "rule",
+      "input": {
+        "state": "READY",
+        "allowed_skills": [
+          "abort",
+          "observe"
+        ],
+        "fault": null,
+        "observation": null,
+        "force_z_N": 0.0,
+        "hold_force_z_N": 0.0,
+        "recent_results": [],
+        "verification_mode": "oracle_graph"
+      },
+      "skill": "observe",
+      "status": "OK",
+      "detail": "localized using oracle",
+      "sim_time": 0.4000000000000003,
+      "state": "OBSERVED"
+    },
+    {
+      "choice": "stabilize",
+      "decision_wall_seconds": 2.8649810701608658e-06,
+      "provider": "rule",
+      "input": {
+        "state": "OBSERVED",
+        "allowed_skills": [
+          "abort",
+          "observe",
+          "stabilize"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.4495531299053799,
+            -0.00810897572258141
+          ],
+          "surface_z": 0.14287286852209216,
+          "direction": [
+            0.9999861195977876,
+            -0.005268834003760159,
+            0.0
+          ],
+          "confidence": 0.1,
+          "mode": "oracle",
+          "timestamp": 0.4000000000000003,
+          "support_offset": 0.04,
+          "support_z": 0.14269111753598793
+        },
+        "force_z_N": 0.0,
+        "hold_force_z_N": 0.0,
+        "recent_results": [
+          {
+            "skill": "observe",
+            "status": "OK",
+            "detail": "localized using oracle",
+            "sim_time": 0.4000000000000003,
+            "state": "OBSERVED"
+          }
+        ],
+        "verification_mode": "oracle_graph"
+      },
+      "skill": "stabilize",
+      "status": "OK",
+      "detail": "support force 0.85 N",
+      "sim_time": 7.630000000000883,
+      "state": "STABILIZED"
+    },
+    {
+      "choice": "align",
+      "decision_wall_seconds": 3.0759256333112717e-06,
+      "provider": "rule",
+      "input": {
+        "state": "STABILIZED",
+        "allowed_skills": [
+          "abort",
+          "align",
+          "observe",
+          "release"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.4495531299053799,
+            -0.00810897572258141
+          ],
+          "surface_z": 0.14287286852209216,
+          "direction": [
+            0.9999861195977876,
+            -0.005268834003760159,
+            0.0
+          ],
+          "confidence": 0.1,
+          "mode": "oracle",
+          "timestamp": 0.4000000000000003,
+          "support_offset": 0.04,
+          "support_z": 0.14269111753598793
+        },
+        "force_z_N": 0.0,
+        "hold_force_z_N": 0.852050614106346,
+        "recent_results": [
+          {
+            "skill": "observe",
+            "status": "OK",
+            "detail": "localized using oracle",
+            "sim_time": 0.4000000000000003,
+            "state": "OBSERVED"
+          },
+          {
+            "skill": "stabilize",
+            "status": "OK",
+            "detail": "support force 0.85 N",
+            "sim_time": 7.630000000000883,
+            "state": "STABILIZED"
+          }
+        ],
+        "verification_mode": "oracle_graph"
+      },
+      "skill": "align",
+      "status": "OK",
+      "detail": "knife aligned",
+      "sim_time": 10.649999999999537,
+      "state": "ALIGNED"
+    },
+    {
+      "choice": "cut",
+      "decision_wall_seconds": 2.3241154849529266e-06,
+      "provider": "rule",
+      "input": {
+        "state": "ALIGNED",
+        "allowed_skills": [
+          "abort",
+          "cut",
+          "retract"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.4495531299053799,
+            -0.00810897572258141
+          ],
+          "surface_z": 0.14268249586690068,
+          "direction": [
+            0.9999861195977876,
+            -0.005268834003760159,
+            0.0
+          ],
+          "confidence": 0.1,
+          "mode": "oracle",
+          "timestamp": 10.649999999999537,
+          "support_offset": 0.04,
+          "support_z": 0.14269111753598793
+        },
+        "force_z_N": -0.0004519482604483649,
+        "hold_force_z_N": 1.0013877733340806,
+        "recent_results": [
+          {
+            "skill": "observe",
+            "status": "OK",
+            "detail": "localized using oracle",
+            "sim_time": 0.4000000000000003,
+            "state": "OBSERVED"
+          },
+          {
+            "skill": "stabilize",
+            "status": "OK",
+            "detail": "support force 0.85 N",
+            "sim_time": 7.630000000000883,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 10.649999999999537,
+            "state": "ALIGNED"
+          }
+        ],
+        "verification_mode": "oracle_graph"
+      },
+      "skill": "cut",
+      "status": "FAILED",
+      "detail": "TISSUE_SLIP",
+      "sim_time": 22.350000000004332,
+      "state": "PAUSED"
+    },
+    {
+      "choice": "recover",
+      "decision_wall_seconds": 2.195127308368683e-06,
+      "provider": "rule",
+      "input": {
+        "state": "PAUSED",
+        "allowed_skills": [
+          "abort",
+          "recover"
+        ],
+        "fault": "TISSUE_SLIP",
+        "observation": {
+          "center": [
+            0.44949198792640105,
+            -0.019713275698614318
+          ],
+          "surface_z": 0.14268249586690068,
+          "direction": [
+            0.9999861195977876,
+            -0.005268834003760159,
+            0.0
+          ],
+          "confidence": 0.1,
+          "mode": "oracle",
+          "timestamp": 22.25000000000421,
+          "support_offset": 0.04,
+          "support_z": 0.14269111753598793
+        },
+        "force_z_N": 1.6787977363540851,
+        "hold_force_z_N": 1.0076084277709139,
+        "recent_results": [
+          {
+            "skill": "observe",
+            "status": "OK",
+            "detail": "localized using oracle",
+            "sim_time": 0.4000000000000003,
+            "state": "OBSERVED"
+          },
+          {
+            "skill": "stabilize",
+            "status": "OK",
+            "detail": "support force 0.85 N",
+            "sim_time": 7.630000000000883,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 10.649999999999537,
+            "state": "ALIGNED"
+          },
+          {
+            "skill": "cut",
+            "status": "FAILED",
+            "detail": "TISSUE_SLIP",
+            "sim_time": 22.350000000004332,
+            "state": "PAUSED"
+          }
+        ],
+        "verification_mode": "oracle_graph"
+      },
+      "skill": "recover",
+      "status": "OK",
+      "detail": "recovered from TISSUE_SLIP: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 0.95 N",
+      "sim_time": 37.31000000000375,
+      "state": "STABILIZED"
+    },
+    {
+      "choice": "align",
+      "decision_wall_seconds": 2.6649795472621918e-06,
+      "provider": "rule",
+      "input": {
+        "state": "STABILIZED",
+        "allowed_skills": [
+          "abort",
+          "align",
+          "observe",
+          "release"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.45066927097985465,
+            -0.01951173002005596
+          ],
+          "surface_z": 0.14281608922585512,
+          "direction": [
+            0.9997320560321442,
+            -0.02314770273140134,
+            0.0
+          ],
+          "confidence": 0.1,
+          "mode": "oracle",
+          "timestamp": 30.150000000013865,
+          "support_offset": 0.04,
+          "support_z": 0.14269034057911933
+        },
+        "force_z_N": -1.3322676295501878e-15,
+        "hold_force_z_N": 0.9507930024541522,
+        "recent_results": [
+          {
+            "skill": "observe",
+            "status": "OK",
+            "detail": "localized using oracle",
+            "sim_time": 0.4000000000000003,
+            "state": "OBSERVED"
+          },
+          {
+            "skill": "stabilize",
+            "status": "OK",
+            "detail": "support force 0.85 N",
+            "sim_time": 7.630000000000883,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 10.649999999999537,
+            "state": "ALIGNED"
+          },
+          {
+            "skill": "cut",
+            "status": "FAILED",
+            "detail": "TISSUE_SLIP",
+            "sim_time": 22.350000000004332,
+            "state": "PAUSED"
+          },
+          {
+            "skill": "recover",
+            "status": "OK",
+            "detail": "recovered from TISSUE_SLIP: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 0.95 N",
+            "sim_time": 37.31000000000375,
+            "state": "STABILIZED"
+          }
+        ],
+        "verification_mode": "oracle_graph"
+      },
+      "skill": "align",
+      "status": "OK",
+      "detail": "knife aligned",
+      "sim_time": 40.37999999999659,
+      "state": "ALIGNED"
+    },
+    {
+      "choice": "cut",
+      "decision_wall_seconds": 2.27498821914196e-06,
+      "provider": "rule",
+      "input": {
+        "state": "ALIGNED",
+        "allowed_skills": [
+          "abort",
+          "cut",
+          "retract"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.45066927097985465,
+            -0.01951173002005596
+          ],
+          "surface_z": 0.14261442913452943,
+          "direction": [
+            0.9997320560321442,
+            -0.02314770273140134,
+            0.0
+          ],
+          "confidence": 0.1,
+          "mode": "oracle",
+          "timestamp": 40.37999999999659,
+          "support_offset": 0.04,
+          "support_z": 0.14269034057911933
+        },
+        "force_z_N": -0.0012180402395087775,
+        "hold_force_z_N": 0.999122507680906,
+        "recent_results": [
+          {
+            "skill": "stabilize",
+            "status": "OK",
+            "detail": "support force 0.85 N",
+            "sim_time": 7.630000000000883,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 10.649999999999537,
+            "state": "ALIGNED"
+          },
+          {
+            "skill": "cut",
+            "status": "FAILED",
+            "detail": "TISSUE_SLIP",
+            "sim_time": 22.350000000004332,
+            "state": "PAUSED"
+          },
+          {
+            "skill": "recover",
+            "status": "OK",
+            "detail": "recovered from TISSUE_SLIP: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 0.95 N",
+            "sim_time": 37.31000000000375,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 40.37999999999659,
+            "state": "ALIGNED"
+          }
+        ],
+        "verification_mode": "oracle_graph"
+      },
+      "skill": "cut",
+      "status": "OK",
+      "detail": "bounded cutting stroke ended; separation still requires verification",
+      "sim_time": 50.49999999997301,
+      "state": "CUT_DONE"
+    },
+    {
+      "choice": "retract",
+      "decision_wall_seconds": 2.3939646780490875e-06,
+      "provider": "rule",
+      "input": {
+        "state": "CUT_DONE",
+        "allowed_skills": [
+          "abort",
+          "retract"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.45070411070070715,
+            -0.018007028401773446
+          ],
+          "surface_z": 0.14261442913452943,
+          "direction": [
+            0.9997320560321442,
+            -0.02314770273140134,
+            0.0
+          ],
+          "confidence": 0.1,
+          "mode": "oracle",
+          "timestamp": 50.47999999997305,
+          "support_offset": 0.04,
+          "support_z": 0.14269034057911933
+        },
+        "force_z_N": 0.025818957180060664,
+        "hold_force_z_N": 0.9890941255760157,
+        "recent_results": [
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 10.649999999999537,
+            "state": "ALIGNED"
+          },
+          {
+            "skill": "cut",
+            "status": "FAILED",
+            "detail": "TISSUE_SLIP",
+            "sim_time": 22.350000000004332,
+            "state": "PAUSED"
+          },
+          {
+            "skill": "recover",
+            "status": "OK",
+            "detail": "recovered from TISSUE_SLIP: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 0.95 N",
+            "sim_time": 37.31000000000375,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 40.37999999999659,
+            "state": "ALIGNED"
+          },
+          {
+            "skill": "cut",
+            "status": "OK",
+            "detail": "bounded cutting stroke ended; separation still requires verification",
+            "sim_time": 50.49999999997301,
+            "state": "CUT_DONE"
+          }
+        ],
+        "verification_mode": "oracle_graph"
+      },
+      "skill": "retract",
+      "status": "OK",
+      "detail": "knife clear",
+      "sim_time": 52.69999999996788,
+      "state": "RETRACTED"
+    },
+    {
+      "choice": "verify",
+      "decision_wall_seconds": 3.9369333535432816e-06,
+      "provider": "rule",
+      "input": {
+        "state": "RETRACTED",
+        "allowed_skills": [
+          "abort",
+          "observe",
+          "release",
+          "verify"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.45070411070070715,
+            -0.018007028401773446
+          ],
+          "surface_z": 0.14261442913452943,
+          "direction": [
+            0.9997320560321442,
+            -0.02314770273140134,
+            0.0
+          ],
+          "confidence": 0.1,
+          "mode": "oracle",
+          "timestamp": 50.47999999997305,
+          "support_offset": 0.04,
+          "support_z": 0.14269034057911933
+        },
+        "force_z_N": 0.0031294919723028336,
+        "hold_force_z_N": 0.9975653946040131,
+        "recent_results": [
+          {
+            "skill": "cut",
+            "status": "FAILED",
+            "detail": "TISSUE_SLIP",
+            "sim_time": 22.350000000004332,
+            "state": "PAUSED"
+          },
+          {
+            "skill": "recover",
+            "status": "OK",
+            "detail": "recovered from TISSUE_SLIP: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 0.95 N",
+            "sim_time": 37.31000000000375,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 40.37999999999659,
+            "state": "ALIGNED"
+          },
+          {
+            "skill": "cut",
+            "status": "OK",
+            "detail": "bounded cutting stroke ended; separation still requires verification",
+            "sim_time": 50.49999999997301,
+            "state": "CUT_DONE"
+          },
+          {
+            "skill": "retract",
+            "status": "OK",
+            "detail": "knife clear",
+            "sim_time": 52.69999999996788,
+            "state": "RETRACTED"
+          }
+        ],
+        "verification_mode": "oracle_graph"
+      },
+      "skill": "verify",
+      "status": "OK",
+      "detail": "oracle_graph: all seam connections severed",
+      "sim_time": 52.69999999996788,
+      "state": "VERIFIED"
+    },
+    {
+      "choice": "release",
+      "decision_wall_seconds": 1.2521632015705109e-06,
+      "provider": "rule",
+      "input": {
+        "state": "VERIFIED",
+        "allowed_skills": [
+          "abort",
+          "release"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.45070411070070715,
+            -0.018007028401773446
+          ],
+          "surface_z": 0.14261442913452943,
+          "direction": [
+            0.9997320560321442,
+            -0.02314770273140134,
+            0.0
+          ],
+          "confidence": 0.1,
+          "mode": "oracle",
+          "timestamp": 50.47999999997305,
+          "support_offset": 0.04,
+          "support_z": 0.14269034057911933
+        },
+        "force_z_N": 0.0031294919723028336,
+        "hold_force_z_N": 0.9975653946040131,
+        "recent_results": [
+          {
+            "skill": "recover",
+            "status": "OK",
+            "detail": "recovered from TISSUE_SLIP: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 0.95 N",
+            "sim_time": 37.31000000000375,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 40.37999999999659,
+            "state": "ALIGNED"
+          },
+          {
+            "skill": "cut",
+            "status": "OK",
+            "detail": "bounded cutting stroke ended; separation still requires verification",
+            "sim_time": 50.49999999997301,
+            "state": "CUT_DONE"
+          },
+          {
+            "skill": "retract",
+            "status": "OK",
+            "detail": "knife clear",
+            "sim_time": 52.69999999996788,
+            "state": "RETRACTED"
+          },
+          {
+            "skill": "verify",
+            "status": "OK",
+            "detail": "oracle_graph: all seam connections severed",
+            "sim_time": 52.69999999996788,
+            "state": "VERIFIED"
+          }
+        ],
+        "verification_mode": "oracle_graph"
+      },
+      "skill": "release",
+      "status": "OK",
+      "detail": "support released",
+      "sim_time": 54.89999999996275,
+      "state": "COMPLETE"
+    }
+  ],
+  "python": "3.12.3",
+  "mujoco": "4.1.0",
+  "material_model": "synthetic_mass_spring_predefined_seam",
+  "api_trace": [],
+  "api_status": "NOT_EXECUTED"
+}
