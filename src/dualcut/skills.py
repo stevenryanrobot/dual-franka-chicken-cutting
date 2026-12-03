@@ -94,6 +94,14 @@ class SkillExecutor:
         self.phase=phase
         if self.callback and self.tick_count%self.frame_every==0:self.callback(self.sim)
 
+    def commanded_pose(self,arm):
+        d=arm.plan_data;d.qpos[:]=self.sim.data.qpos;d.qpos[arm.qidx]=self.sim.data.ctrl[arm.aidx]
+        mj.mj_forward(self.sim.model,d);return d.site_xpos[arm.site].copy()
+
+    def commanded_yaw(self,arm):
+        self.commanded_pose(arm);M=arm.plan_data.site_xmat[arm.site].reshape(3,3)
+        return float(np.arctan2(M[1,0],M[0,0]))
+
     def move(self,arm,target,duration=None,rotation=None):
         # Bumpless transfer: start from the last joint COMMAND (not the measured
         # joints), so switching skills does not step the position servo by
@@ -166,7 +174,17 @@ class SkillExecutor:
         self.state='ALIGNED';return 'knife aligned'
 
     def do_cut(self):
-        s=self.sim;o=self.observation;ref=s.right.pose()[0];bottom=self.c.table_z+self.c.cut_bottom_clearance
+        # Fillet: with 2 mm clearance the bottom layer (links 1-4 mm above the
+        # board) is squashed against the board instead of severed (seeds
+        # 500/502/503); 0.5 mm reaches it. Legacy box keeps its fixed 2 mm.
+        s=self.sim;o=self.observation
+        bottom=self.c.table_z+(self.c.cut_bottom_clearance if self.c.tissue_model=='fillet' else .002)
+        # Bumpless start: position reference = FK of the last joint command
+        # (not the measured pose), and the knife yaw is slewed from the
+        # commanded yaw to the re-observed seam yaw. A step here (~2 deg from
+        # the post-align re-observation) gave a ~5 N inertial wrist spike on
+        # the first cut tick, with no contact.
+        ref=self.commanded_pose(s.right);yaw_cmd=self.commanded_yaw(s.right)
         d,n,yaw=seam_frame(o,self.c.align_yaw);R=rot_z(yaw);c0=np.array(o.center,dtype=float);lateral=0.
         # Preflight the whole descent and both saw extremes, with current support.
         seed=s.data.qpos[s.right.qidx].copy()
@@ -194,7 +212,9 @@ class SkillExecutor:
             # Rate-limit the in-plane reference (no step jumps if the
             # re-observed seam centre differs from the aligned knife pose).
             ref[:2]+=np.clip(xy-ref[:2],-.06*self.dt,.06*self.dt)
-            if not s.right.servo(ref,R):raise SimulationError('CUT_IK_FAILED')
+            dy=(yaw-yaw_cmd+np.pi)%(2*np.pi)-np.pi
+            yaw_cmd+=float(np.clip(dy,-.3*self.dt,.3*self.dt))
+            if not s.right.servo(ref,rot_z(yaw_cmd)):raise SimulationError('CUT_IK_FAILED')
             self.tick('cut')
             actual=s.right.pose()[0]
             err=abs(float((actual[:2]-np.array(o.center))@n))
@@ -242,7 +262,10 @@ class SkillExecutor:
         """
         s=self.sim
         if not self.holding or self.hold_ref is None:raise SimulationError('VERIFY_REQUIRES_SUPPORT_CONTACT')
-        o=observe(s,'rgbd');d,n,_=seam_frame(o)
+        # fillet: probe along the cut line that was actually cut (re-estimating
+        # the frame from two separated halves is unnecessary and can fail).
+        o=self.observation if (self.c.tissue_model=='fillet' and self.observation is not None) else observe(s,'rgbd')
+        d,n,_=seam_frame(o)
         if self.c.tissue_model=='fillet':
             # Markerless: segmented chicken surface on the free (+n) side of
             # the observed cut line, beyond the kerf.
@@ -275,7 +298,7 @@ class SkillExecutor:
             sb=(ub>=lo)&(ub<hi);sa=(ua>=lo)&(ua<hi)
             if sb.sum()<4 or sa.sum()<4:raise ObservationError('OBSERVATION_UNCERTAIN: marker segment not visible during probe')
             dn=float(np.median(na[sa])-np.median(nb[sb]));shift.append(dn);follow.append(dn/pad_dn)
-        self.observation=observe(s,'rgbd')
+        if self.c.tissue_model!='fillet':self.observation=observe(s,'rgbd')
         worst=float(np.max(np.abs(follow)))
         return bool(worst<self.c.verify_follow_ratio),{'pad_dy_m':pad_dn,'marker_dy_m':shift[int(np.argmax(np.abs(follow)))],
                 'follow_ratio':worst,'segment_follow_ratios':follow,'segment_shift_m':shift}

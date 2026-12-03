@@ -93,7 +93,10 @@ def episode(cfg,out,vision='oracle',controller='force',planner='rule',video=Fals
 def report(root):
     root=Path(root);runs=[json.loads(f.read_text()) for f in sorted(root.rglob('summary.json'))];groups={}
     for r in runs:groups.setdefault((r['planner'],r['controller'],r['vision']),[]).append(r)
-    lines=['# Experiment report','','Synthetic tissue; predefined seam. See per-run verification mode.','',
+    tm={json.loads(f.read_text()).get('tissue_model','box') for f in sorted(root.rglob('config.json'))}
+    hdr=('Synthetic tet-link chicken-breast model (path A, parameters not calibrated); no predefined cut plane: fracture only where the blade sweeps.'
+         if tm=={'fillet'} else 'Synthetic tissue; predefined seam.')
+    lines=['# Experiment report','',hdr+' See per-run verification mode.','',
            '| Planner | Controller | Vision | Trials | Successes | Success rate | Mean peak absolute Fz (N) |',
            '|---|---|---|---:|---:|---:|---:|']
     for key,rs in groups.items():

@@ -45,7 +45,7 @@ class Config:
     saw_amplitude: float = 0.006
     saw_hz: float = 1.0
     cut_timeout: float = 30.0
-    cut_bottom_clearance: float = 0.002  # knife edge stops this far above the board
+    cut_bottom_clearance: float = 0.0005  # fillet: knife edge stops this far above the board (box legacy: fixed 2 mm)
     max_episode_time: float = 120.0
     max_agent_steps: int = 24
     max_recoveries: int = 2
@@ -89,6 +89,9 @@ class Config:
     fl_blade_mu: float = 0.1        # blade face friction (regularized)
     fl_fiber_fan: float = 0.25      # fibre fan-out across the width
     fl_sep_mass_fraction: float = 0.15
+    fl_cam_x: float = 0.66         # perception camera position (fillet scenes)
+    fl_cam_y: float = 0.12
+    fl_cam_z: float = 0.70
     fl_pad_offset: float = 0.040    # support pad centre distance from the cut line (fillet)
     fillet_skin: int = 0            # 1 = fixed-topology preview skin instead of the cut-aware meatrender mesh
     knife_model: str = 'knife6'

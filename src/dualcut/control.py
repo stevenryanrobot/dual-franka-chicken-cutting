@@ -64,6 +64,9 @@ class Arm:
         self.data.ctrl[self.aidx]=np.clip(q,self.low,self.high)
 
     def servo(self,pos,rotation=None):
-        q,ok=self.solve(pos,rotation,max_iter=20,tolerance=.00002)
+        # Bumpless: seed from the last joint COMMAND. Seeding from the measured
+        # (lagging) joints let the first servo command after a move() jump
+        # back by the tracking error (~5 N inertial wrist spike, no contact).
+        q,ok=self.solve(pos,rotation,seed=self.data.ctrl[self.aidx].copy(),max_iter=20,tolerance=.00002)
         if ok:self.command(q)
         return ok

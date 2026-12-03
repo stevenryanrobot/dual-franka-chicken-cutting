@@ -24,7 +24,13 @@ def build_scene(cfg,tissue):
     tools.add_board(cfg,asset,world)
     # Oblique calibrated workspace view avoids the wrist occluding a vertical
     # overhead view during cutting. The stable camera ID remains 'top'.
-    cp=np.array([.9,.22,.45]);cz=cp-np.array([cfg.center_x,0,.14]);cz/=np.linalg.norm(cz)
+    cp=np.array([.9,.22,.45])
+    if getattr(cfg,'tissue_model','box')=='fillet':
+        # Steeper calibrated view for the domed fillet: from the round-1 pose
+        # the dome hides ~12 mm of the far rim, biasing the markerless
+        # centroid/chord by ~14 mm. Overridable for experiments.
+        cp=np.array([cfg.fl_cam_x,cfg.fl_cam_y,cfg.fl_cam_z])
+    cz=cp-np.array([cfg.center_x,0,.14]);cz/=np.linalg.norm(cz)
     cx=np.cross([0,0,1],cz);cx/=np.linalg.norm(cx);cy=np.cross(cz,cx)
     ET.SubElement(world,'camera',name='top',pos=fmt(cp),xyaxes=fmt(np.r_[cx,cy]),fovy='45')
     if getattr(cfg,'tissue_model','box')=='fillet':

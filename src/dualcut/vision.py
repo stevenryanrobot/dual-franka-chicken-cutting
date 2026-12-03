@@ -101,6 +101,9 @@ def estimate_fillet(pts,timestamp,mode,support_offset,pad_half=.02):
     u=(pts[:,:2]-c)@n
     band=np.abs(u)<.01
     if band.sum()<20:raise ObservationError('OBSERVATION_UNCERTAIN: cut line region not visible')
+    # Centre the cut point on the visible chord across the cut line, so the
+    # chord sits in the middle of the blade's straight working section.
+    al=(pts[band,:2]-c)@d;lo,hi=np.percentile(al,[1,99]);c=c+.5*(lo+hi)*d;u=(pts[:,:2]-c)@n
     surface=float(np.percentile(pts[band,2],90))
     pad=(u<-(support_offset-pad_half))&(u>-(support_offset+pad_half))
     support=float(np.percentile(pts[pad,2],90)) if pad.sum()>=20 else surface
