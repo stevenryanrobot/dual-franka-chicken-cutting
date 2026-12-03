@@ -1,0 +1,436 @@
+{
+  "success": true,
+  "failure": null,
+  "planner": "rule",
+  "controller": "force",
+  "vision": "oracle",
+  "verification": "oracle_graph",
+  "vision_verified": false,
+  "verify_log": [
+    {
+      "t": 23.51000000000575,
+      "mode": "oracle_graph",
+      "decision": true,
+      "graph_truth_separated": true,
+      "graph_truth_broken_fraction": 1.0
+    }
+  ],
+  "recover_log": [],
+  "seed": 100,
+  "config_sha256": "8e0e541a28816852db09ea29f0d519c5e77c47e0361a8c7b5cf6553724b1d7da",
+  "wall_seconds": 11.584680926986039,
+  "sim_seconds": 25.71000000000844,
+  "peak_abs_force_N": 2.2596851368817377,
+  "peak_force_norm_N": 2.2671860462890536,
+  "peak_hold_force_norm_N": 1.3557485220985699,
+  "max_lateral_error_m": 0.00017176276612190512,
+  "forbidden_contact_events": 0,
+  "peak_sample_rate_hz": 1000.0,
+  "force_percentile_sample_rate_hz": 100,
+  "force_p95_N": 0.9444670196078992,
+  "broken_fraction": 1.0,
+  "events": [
+    {
+      "choice": "observe",
+      "decision_wall_seconds": 2.003973349928856e-06,
+      "provider": "rule",
+      "input": {
+        "state": "READY",
+        "allowed_skills": [
+          "abort",
+          "observe"
+        ],
+        "fault": null,
+        "observation": null,
+        "force_z_N": 0.0,
+        "hold_force_z_N": 0.0,
+        "recent_results": [],
+        "verification_mode": "oracle_graph"
+      },
+      "skill": "observe",
+      "status": "OK",
+      "detail": "localized using oracle",
+      "sim_time": 0.4000000000000003,
+      "state": "OBSERVED"
+    },
+    {
+      "choice": "stabilize",
+      "decision_wall_seconds": 1.0218936949968338e-06,
+      "provider": "rule",
+      "input": {
+        "state": "OBSERVED",
+        "allowed_skills": [
+          "abort",
+          "observe",
+          "stabilize"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.45000000000000023,
+            2.64338815386942e-18
+          ],
+          "surface_z": 0.15312220059600995,
+          "direction": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "confidence": 1.0,
+          "mode": "oracle",
+          "timestamp": 0.4000000000000003
+        },
+        "force_z_N": 0.0,
+        "hold_force_z_N": 0.0,
+        "recent_results": [
+          {
+            "skill": "observe",
+            "status": "OK",
+            "detail": "localized using oracle",
+            "sim_time": 0.4000000000000003,
+            "state": "OBSERVED"
+          }
+        ],
+        "verification_mode": "oracle_graph"
+      },
+      "skill": "stabilize",
+      "status": "OK",
+      "detail": "support force 1.01 N",
+      "sim_time": 7.7100000000009095,
+      "state": "STABILIZED"
+    },
+    {
+      "choice": "align",
+      "decision_wall_seconds": 1.5029218047857285e-06,
+      "provider": "rule",
+      "input": {
+        "state": "STABILIZED",
+        "allowed_skills": [
+          "abort",
+          "align",
+          "observe",
+          "release"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.45000000000000023,
+            2.64338815386942e-18
+          ],
+          "surface_z": 0.15312220059600995,
+          "direction": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "confidence": 1.0,
+          "mode": "oracle",
+          "timestamp": 0.4000000000000003
+        },
+        "force_z_N": 0.0,
+        "hold_force_z_N": 1.0056174673096212,
+        "recent_results": [
+          {
+            "skill": "observe",
+            "status": "OK",
+            "detail": "localized using oracle",
+            "sim_time": 0.4000000000000003,
+            "state": "OBSERVED"
+          },
+          {
+            "skill": "stabilize",
+            "status": "OK",
+            "detail": "support force 1.01 N",
+            "sim_time": 7.7100000000009095,
+            "state": "STABILIZED"
+          }
+        ],
+        "verification_mode": "oracle_graph"
+      },
+      "skill": "align",
+      "status": "OK",
+      "detail": "knife aligned",
+      "sim_time": 10.549999999999592,
+      "state": "ALIGNED"
+    },
+    {
+      "choice": "cut",
+      "decision_wall_seconds": 1.3329554349184036e-06,
+      "provider": "rule",
+      "input": {
+        "state": "ALIGNED",
+        "allowed_skills": [
+          "abort",
+          "cut",
+          "retract"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.4500150986015273,
+            -2.435760382402835e-05
+          ],
+          "surface_z": 0.15320751867635865,
+          "direction": [
+            0.9999999981674508,
+            -6.054005705829524e-05,
+            0.0
+          ],
+          "confidence": 1.0,
+          "mode": "oracle",
+          "timestamp": 10.549999999999592
+        },
+        "force_z_N": -8.698030867315687e-05,
+        "hold_force_z_N": 0.9829745951075133,
+        "recent_results": [
+          {
+            "skill": "observe",
+            "status": "OK",
+            "detail": "localized using oracle",
+            "sim_time": 0.4000000000000003,
+            "state": "OBSERVED"
+          },
+          {
+            "skill": "stabilize",
+            "status": "OK",
+            "detail": "support force 1.01 N",
+            "sim_time": 7.7100000000009095,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 10.549999999999592,
+            "state": "ALIGNED"
+          }
+        ],
+        "verification_mode": "oracle_graph"
+      },
+      "skill": "cut",
+      "status": "OK",
+      "detail": "bounded cutting stroke ended; separation still requires verification",
+      "sim_time": 21.31000000000306,
+      "state": "CUT_DONE"
+    },
+    {
+      "choice": "retract",
+      "decision_wall_seconds": 1.5320256352424622e-06,
+      "provider": "rule",
+      "input": {
+        "state": "CUT_DONE",
+        "allowed_skills": [
+          "abort",
+          "retract"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.4498814110419718,
+            -8.240660047657701e-07
+          ],
+          "surface_z": 0.15311132808782849,
+          "direction": [
+            0.9999999855822074,
+            0.00016981043888863732,
+            0.0
+          ],
+          "confidence": 1.0,
+          "mode": "oracle",
+          "timestamp": 21.250000000002988
+        },
+        "force_z_N": -0.0066541454222601715,
+        "hold_force_z_N": 0.9999632127956964,
+        "recent_results": [
+          {
+            "skill": "observe",
+            "status": "OK",
+            "detail": "localized using oracle",
+            "sim_time": 0.4000000000000003,
+            "state": "OBSERVED"
+          },
+          {
+            "skill": "stabilize",
+            "status": "OK",
+            "detail": "support force 1.01 N",
+            "sim_time": 7.7100000000009095,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 10.549999999999592,
+            "state": "ALIGNED"
+          },
+          {
+            "skill": "cut",
+            "status": "OK",
+            "detail": "bounded cutting stroke ended; separation still requires verification",
+            "sim_time": 21.31000000000306,
+            "state": "CUT_DONE"
+          }
+        ],
+        "verification_mode": "oracle_graph"
+      },
+      "skill": "retract",
+      "status": "OK",
+      "detail": "knife clear",
+      "sim_time": 23.51000000000575,
+      "state": "RETRACTED"
+    },
+    {
+      "choice": "verify",
+      "decision_wall_seconds": 1.692911610007286e-06,
+      "provider": "rule",
+      "input": {
+        "state": "RETRACTED",
+        "allowed_skills": [
+          "abort",
+          "observe",
+          "release",
+          "verify"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.4498814110419718,
+            -8.240660047657701e-07
+          ],
+          "surface_z": 0.15311132808782849,
+          "direction": [
+            0.9999999855822074,
+            0.00016981043888863732,
+            0.0
+          ],
+          "confidence": 1.0,
+          "mode": "oracle",
+          "timestamp": 21.250000000002988
+        },
+        "force_z_N": 0.0016122181054731843,
+        "hold_force_z_N": 1.0066463597231017,
+        "recent_results": [
+          {
+            "skill": "observe",
+            "status": "OK",
+            "detail": "localized using oracle",
+            "sim_time": 0.4000000000000003,
+            "state": "OBSERVED"
+          },
+          {
+            "skill": "stabilize",
+            "status": "OK",
+            "detail": "support force 1.01 N",
+            "sim_time": 7.7100000000009095,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 10.549999999999592,
+            "state": "ALIGNED"
+          },
+          {
+            "skill": "cut",
+            "status": "OK",
+            "detail": "bounded cutting stroke ended; separation still requires verification",
+            "sim_time": 21.31000000000306,
+            "state": "CUT_DONE"
+          },
+          {
+            "skill": "retract",
+            "status": "OK",
+            "detail": "knife clear",
+            "sim_time": 23.51000000000575,
+            "state": "RETRACTED"
+          }
+        ],
+        "verification_mode": "oracle_graph"
+      },
+      "skill": "verify",
+      "status": "OK",
+      "detail": "oracle_graph: all seam connections severed",
+      "sim_time": 23.51000000000575,
+      "state": "VERIFIED"
+    },
+    {
+      "choice": "release",
+      "decision_wall_seconds": 8.419156074523926e-07,
+      "provider": "rule",
+      "input": {
+        "state": "VERIFIED",
+        "allowed_skills": [
+          "abort",
+          "release"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.4498814110419718,
+            -8.240660047657701e-07
+          ],
+          "surface_z": 0.15311132808782849,
+          "direction": [
+            0.9999999855822074,
+            0.00016981043888863732,
+            0.0
+          ],
+          "confidence": 1.0,
+          "mode": "oracle",
+          "timestamp": 21.250000000002988
+        },
+        "force_z_N": 0.0016122181054731843,
+        "hold_force_z_N": 1.0066463597231017,
+        "recent_results": [
+          {
+            "skill": "stabilize",
+            "status": "OK",
+            "detail": "support force 1.01 N",
+            "sim_time": 7.7100000000009095,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 10.549999999999592,
+            "state": "ALIGNED"
+          },
+          {
+            "skill": "cut",
+            "status": "OK",
+            "detail": "bounded cutting stroke ended; separation still requires verification",
+            "sim_time": 21.31000000000306,
+            "state": "CUT_DONE"
+          },
+          {
+            "skill": "retract",
+            "status": "OK",
+            "detail": "knife clear",
+            "sim_time": 23.51000000000575,
+            "state": "RETRACTED"
+          },
+          {
+            "skill": "verify",
+            "status": "OK",
+            "detail": "oracle_graph: all seam connections severed",
+            "sim_time": 23.51000000000575,
+            "state": "VERIFIED"
+          }
+        ],
+        "verification_mode": "oracle_graph"
+      },
+      "skill": "release",
+      "status": "OK",
+      "detail": "support released",
+      "sim_time": 25.71000000000844,
+      "state": "COMPLETE"
+    }
+  ],
+  "python": "3.12.3",
+  "mujoco": "4.1.0",
+  "material_model": "synthetic_mass_spring_predefined_seam",
+  "api_trace": [],
+  "api_status": "NOT_EXECUTED"
+}
