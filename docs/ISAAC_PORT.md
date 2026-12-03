@@ -102,13 +102,13 @@ MuJoCo 的 `xfrc_applied`、`MjData`、`mj_jacSite` 不能机械翻译成一个�
 | 2b 已知载荷/偏置 | PASS | `v2_b_load.json` | 偏置 = 新刀具重量（右 3.6297 N、左 2.2563 N）；TCP ±x/y/z、刀尖、刀跟、压板、压板角 8 种载荷：力误差 <1e-5，力矩误差 ≤0.3 mN·m，符号全对，卸载回零 |
 | 2c 单刀关节驱动切割 | PASS（1 / 0.5 / 0.25 ms） | `v2_c_single_cut_dt*.json` | `SkillExecutor` observe→align→下到局部最高节点上方 0.5 mm（13–14 根连接在过程区内）静止 2 s、切割开启：断裂功 **0**；`do_cut` 完全分离 52/48 %；每步能量增量 = 记录的断裂功（误差 ≤1.4e-17 J）；关切割时 0 损伤步；所有损伤步刀-材料相对速度 ≥4.5 mm/s；峰值 2.63 / 2.56 / 2.20 N |
 | 2d 双臂完整任务 oracle | PASS（1 / 0.5 / 0.25 ms） | `v2_d_oracle_dt*_seed0.json` | observe→stabilize→align→cut→retract→verify→release；0.5 ms：25.0 s 完成，切割开始后 7.57 s 全断，峰值刀力 2.80 N，切割期压板 Fz 1.003±0.016 N，无禁止接触（PhysX contact report 每步） |
-| 2d 双臂完整任务 rgbd + vision_probe | PASS（0.5 ms，跑了两次：第二次即视频运行） | `v2_d_rgbd_dt0.0005_seed0.json`（`_render1.*` 为第一次） | 无标记 RGB-D 切线；第一次 vision_probe：自由半块不跟随（比值 0.01）但最窄切缝 1.1 mm（第一次运行 1.75 mm）< 2.5 mm → 判“未分离”（图真值已全断 = 视觉假阴性）→ 规划器重新 observe/stabilize/align/cut → 第二次切缝 7.0 mm → 判分离 → release，54.2 s 完成。**重切用的是新观测的切线，与第一刀平行、相距约 1.4 cm，切下一条 11 % 的肉条**（最终 62/27/11 %；MuJoCo 同配置一刀 56/44 %）。两次运行仿真结束时间 53.84 / 54.21 s、峰值刀力 3.10 / 2.98 N：同一配置同一源码不逐位一致（RTX 感知帧不是逐位确定的，视觉切线因此有微小差别，推测）|
+| 2d 双臂完整任务 rgbd + vision_probe | PASS（0.5 ms，代码 d097b03） | `v2_d_rgbd_dt0.0005_seed0.json`（b1e3032 上的旧运行在 `results/superseded_pre_retry_fix/`） | 无标记 RGB-D 切线；第一次 vision_probe：自由半块不跟随（比值 0.004）但最窄切缝 1.9 mm < 2.5 mm → 判“未分离”（图真值已全断 = 视觉假阴性）→ 按管家 a3bf086/d097b03 的修复**沿已执行切线**重新 stabilize/align/cut → 第二次切缝 2.8 mm → 判分离 → release，49.7 s 完成；最终正好两块 62/38 %（MuJoCo 同源码一刀 56/44 %，切缝 3.1 mm，31.4 s）。旧代码（b1e3032）上重切沿新估计的切线、多切出 11 % 肉条，已由 a3bf086 修复 |
 | 2e 步长减半 | PASS | `v2_ef_compare.{md,json}` | 峰值腕力（每个物理步，无滤波，门限 15 %）：双臂 0.5→0.25 ms 7.6 %，1→0.5 ms 4.8 %；单刀 0.5→0.25 ms 14.4 %，1→0.5 ms 2.6 %；任务时长差 ≤5.9 % |
 | 2f 与 MuJoCo 同配置 | 都成功；定量差异见下 | `v2_ef_compare.md` | 逐文件 sha256 核对两引擎源码一致 |
 | 3 鸡胸动态网格 | PASS | `v2_d_rgbd_dt0.0005_seed0.json` `meat_mesh_check` | 最终（拉开后）状态：表皮 8902 面、切面 1282 面，**0** 个三角形的顶点权重跨两个连通分量；USD 读回 = MeatRenderer 输出（1.5e-8 m） |
 | 4 视频 | 完成 | `~/Documents/chicken_cutting/videos/v2/isaac_knife6_chicken_full_cut_two_views.mp4` + `.txt` | 见下 |
 
-**Isaac − MuJoCo（oracle，同源码）**：两引擎都成功；峰值刀力 +3.5 % / +8.3 % / +7.0 %（1 / 0.5 / 0.25 ms）；切割期压板 Fz 均值差 ≤0.006 N；**切割开始到全断 Isaac 快 4–6 s**（0.5 ms：7.57 vs 13.58 s）。时间序列（`v2_d_oracle_dt0.0005_seed0.csv` vs `v2_mujoco/oracle_dt0.0005/timeseries.csv`）：前 ~5 s 两引擎刀深/力几乎相同，之后 MuJoCo 刀力升到 1.5–1.8 N、导纳进给变慢且鸡胸在砧板上滑移 2–3 mm，Isaac 刀力约 1 N、鸡胸滑移 ≤0.2 mm。单刀阶段（无压板）MuJoCo 1 ms 和 0.5 ms 都因 TISSUE_SLIP（滑移 >12 mm）中止，Isaac 不滑。两引擎摩擦系数相同（0.8，combine max），差别在接触模型：MuJoCo 金字塔摩擦锥 + 软约束（solref 6 ms、impratio 1、无 noslip）在持续切向载荷下会蠕滑，PhysX 有静摩擦。这是最可能的原因，未做专门实验验证，也没有做标定对齐。MuJoCo 1 ms oracle 还出现一次 TISSUE_SLIP→重切（54.9 s 完成）。rgbd 行的“压板 |F| 峰值”包含 vision_probe 拖动（3.1–4.7 N），不是切割期间的力；rgbd 行 Isaac 仿真时长 54.2 s vs MuJoCo 32.7 s 是因为上面的重切。
+**Isaac − MuJoCo（oracle，同源码）**：两引擎都成功；峰值刀力 +3.5 % / +8.3 % / +7.0 %（1 / 0.5 / 0.25 ms）；切割期压板 Fz 均值差 ≤0.006 N；**切割开始到全断 Isaac 快 4–6 s**（0.5 ms：7.57 vs 13.58 s）。时间序列（`v2_d_oracle_dt0.0005_seed0.csv` vs `v2_mujoco/oracle_dt0.0005/timeseries.csv`）：前 ~5 s 两引擎刀深/力几乎相同，之后 MuJoCo 刀力升到 1.5–1.8 N、导纳进给变慢且鸡胸在砧板上滑移 2–3 mm，Isaac 刀力约 1 N、鸡胸滑移 ≤0.2 mm。单刀阶段（无压板）MuJoCo 1 ms 和 0.5 ms 都因 TISSUE_SLIP（滑移 >12 mm）中止，Isaac 不滑。两引擎摩擦系数相同（0.8，combine max），差别在接触模型：MuJoCo 金字塔摩擦锥 + 软约束（solref 6 ms、impratio 1、无 noslip）在持续切向载荷下会蠕滑，PhysX 有静摩擦。这是最可能的原因，未做专门实验验证，也没有做标定对齐。MuJoCo 1 ms oracle 还出现一次 TISSUE_SLIP→重切（54.9 s 完成）。rgbd 行的“压板 |F| 峰值”包含 vision_probe 下压/拖动（3.0–4.6 N），不是切割期间的力；rgbd 行 Isaac 仿真时长 49.7 s vs MuJoCo 31.4 s 是因为上面的重切。（rgbd 行在 d097b03 上两引擎都重跑过，源码一致；oracle 行在 8c10813 之后的源码上，它们不经过 a3bf086/d097b03 改动的重试/探测代码。）
 
 ### v2 简化 / 差异（如实列出）
 
@@ -120,8 +120,8 @@ MuJoCo 的 `xfrc_applied`、`MjData`、`mj_jacSite` 不能机械翻译成一个�
 - 视频近景相机 `v2_edge` 几乎在切割平面内（Isaac 视频专用；`v2_close` 与 MuJoCo 视频同位姿，保留）。
 - 展示步骤（COMPLETE 之后）直接调用 `scripts/make_video_v2.present_spread`（与 MuJoCo 视频同一函数）：压板在最后保持位姿重新压住、刀沿已执行的切线重新插入且**新断裂关闭**、用刀面把自由半块推开 30 mm；不属于任务和成功判据，失败不改变结论。
 - 过程中发现并交给管家的问题：1 ms 时刀静止在过程区会做断裂功（Isaac 1.86 mJ、MuJoCo 1.91 mJ 同样复现；0.5/0.25 ms 为 0）→ 管家 8c10813 加过程区刚度稳定上限并把鸡胸默认 dt 改为 0.5 ms。之前的结果在 `isaac/results/superseded_pre_process_cap/`。
-- vision_probe 的切缝阈值 2.5 mm 在 Isaac 上出现一次假阴性（1.75 mm，图真值已断），MuJoCo 同配置为 3.1 mm；推测同样是接触模型差异（PhysX 静摩擦让两半不自行张开），代价是一次多余的重切，而重切用新观测的切线，多切出一条 11 % 的肉条（见 2d rgbd 行；重切是否应沿已执行切线是规划器/技能层的问题，已写进 STATUS 给管家）。
+- vision_probe 的切缝阈值 2.5 mm 在 Isaac 上出现一次假阴性（1.75 mm，图真值已断），MuJoCo 同配置为 3.1 mm；推测同样是接触模型差异（PhysX 静摩擦让两半不自行张开），代价是一次多余的重切（d097b03 起沿已执行切线重切，不再多切肉条；阈值按管家要求未改）。
 
 ### 视频
 
-`~/Documents/chicken_cutting/videos/v2/isaac_knife6_chicken_full_cut_two_views.mp4`（H.264 yuv420p，1280×720，25 fps，74.5 s，1 视频秒 = 1 仿真秒）+ 同名 `.txt`。上左斜视总览、上右近景（`v2_edge`，刃几乎侧对镜头，可看到刃口进入肉和切缝张开），下左机器人最后使用的感知帧，下右实时刀/压板腕部 |F|（扣偏置）和评估器切割进度。内容就是上表 rgbd 0.5 ms 运行（含视觉假阴性后的重切）；COMPLETE 之后有标明 “presentation (after COMPLETE, no new fracture)” 的展示步骤，两半最小间隙 19→48 mm。由 `isaac/v2_run_all.sh video:rgbd:0.0005` 生成。
+`~/Documents/chicken_cutting/videos/v2/isaac_knife6_chicken_full_cut_two_views.mp4`（H.264 yuv420p，1280×720，25 fps，70 s，1 视频秒 = 1 仿真秒）+ 同名 `.txt`。上左斜视总览、上右近景（`v2_edge`，刃几乎侧对镜头，可看到刃口进入肉和切缝张开），下左机器人最后使用的感知帧，下右实时刀/压板腕部 |F|（扣偏置）和评估器切割进度。内容就是上表 rgbd 0.5 ms 运行（d097b03，70 s，含视觉假阴性后沿原切线的重切）；COMPLETE 之后有标明 “presentation (after COMPLETE, no new fracture)” 的展示步骤，两半最小间隙 2.7→31 mm。由 `isaac/v2_run_all.sh video:rgbd:0.0005` 生成。

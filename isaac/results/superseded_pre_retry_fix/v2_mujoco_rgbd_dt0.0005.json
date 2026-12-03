@@ -1,0 +1,109 @@
+{
+  "engine": "mujoco",
+  "source_sha256": {
+    "sha256_skills.py": "f813777c76068abe0a374295182d0389bbd4e5e9535bc87acfff3b933da6935c",
+    "sha256_vision.py": "c4cec668d5e1e3b74884c0bfad3beed818fd833a38e36fef208d97595903c305",
+    "sha256_control.py": "6b07be23db4ef2dcc62973dfc8155f3ea8a31a70cfa2f3abf38d6d85f8d8ac47",
+    "sha256_fillet_tissue.py": "12610fc20f7a169e1f35fe5ad9f07158ae892315ed3eed32e00bb0898ca92d26",
+    "sha256_agent.py": "277d15dc9c284265e6bc9e37ac8b4b8b05b1f36fbeaa8860514dc2b77c571ecf",
+    "sha256_tools.py": "ac81317e0d52f961beb094696dd58e2c1dd7a109255cd868dda727352ec2e438",
+    "sha256_meatrender.py": "918d1d020dd268c3d458417accf56a6d6cd0b6de53a984ef252eb9c3c922e87c",
+    "sha256_scene.py": "2c6f0fd8f4678e9cca0dcc03c0ea1b7ba61903a8efde692b185c03d8ad14ddae",
+    "sha256_config.py": "b642c5601a1e0db76f7472d550254aa31f4bf15e6cd00e2ebfbdec63cd6332bf"
+  },
+  "name": "rgbd_dt0.0005",
+  "vision": "rgbd",
+  "config_sha256": "c3f41e34d806f368f1f8a7ba9540731196248889f9abfa1334eefa193f06bc09",
+  "overrides": {},
+  "dt": 0.0005,
+  "success": true,
+  "failure": null,
+  "sim_seconds": 32.679999999974015,
+  "peak_force_norm_N": 2.601825516462216,
+  "peak_hold_force_norm_N": 3.1022390052307323,
+  "verify_log": [
+    {
+      "t": 30.479999999974314,
+      "mode": "vision_probe",
+      "decision": true,
+      "pad_dy_m": -0.009924207222977837,
+      "marker_dy_m": 1.572525493335076e-05,
+      "follow_ratio": 0.00158453512507695,
+      "segment_follow_ratios": [
+        -0.0,
+        -0.0,
+        -0.00158453512507695
+      ],
+      "segment_shift_m": [
+        0.0,
+        0.0,
+        1.572525493335076e-05
+      ],
+      "segment_kerf_m": [
+        0.005404581858129146,
+        0.004431309896702346,
+        0.003146011850460836
+      ],
+      "min_kerf_m": 0.003146011850460836,
+      "graph_truth_separated": true,
+      "graph_truth_broken_fraction": 1.0
+    }
+  ],
+  "metrics": {
+    "t_cut_start_s": 10.560000000001414,
+    "t_separated_s": 21.469999999995313,
+    "separation_after_cut_start_s": 10.909999999993898,
+    "cut_phase_duration_s": 12.919999999989214,
+    "knife_force_norm_cut_max_N_100Hz": 2.574218607869472,
+    "knife_force_norm_cut_mean_N": 0.8526747604813918,
+    "knife_force_norm_cut_p95_N": 2.091513155378527,
+    "pad_force_z_cut_mean_N": 0.9979915505295172,
+    "pad_force_z_cut_std_N": 0.017419661847509572,
+    "pad_force_norm_cut_max_N": 1.067652804469559,
+    "frac_cut_samples_lt_0.1N_before_separation": 0.2236480293308891
+  },
+  "events": [
+    [
+      "observe",
+      "OK",
+      0.4,
+      "localized using rgbd"
+    ],
+    [
+      "stabilize",
+      "OK",
+      7.68,
+      "support force 0.57 N"
+    ],
+    [
+      "align",
+      "OK",
+      10.55,
+      "knife aligned"
+    ],
+    [
+      "cut",
+      "OK",
+      23.48,
+      "bounded cutting stroke ended; separation still requires verification"
+    ],
+    [
+      "retract",
+      "OK",
+      25.68,
+      "knife clear"
+    ],
+    [
+      "verify",
+      "OK",
+      30.48,
+      "vision_probe: pad dragged 9.9 mm, free half followed 0.0 mm (|ratio| 0.00 < 0.03?), narrowest open kerf 3.1 mm (>= 2.5?) -> free half independent and kerf open: separated"
+    ],
+    [
+      "release",
+      "OK",
+      32.68,
+      "support released"
+    ]
+  ]
+}

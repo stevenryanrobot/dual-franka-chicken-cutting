@@ -26,8 +26,8 @@ MuJoCo reference dt 0.0005 -> 0.00025: peak |F| 2.590 vs 2.421 N, rel diff 6.5 %
 | oracle_dt0.00025 | isaac | True | 25.10 | 18.29 | 7.64 | 2.590 | 1.606 | 1.005 | 1.783 |
 | oracle_dt0.00025 | mujoco | True | 28.83 | 22.29 | 11.63 | 2.421 | 2.014 | 1.008 | 2.157 |
 | oracle_dt0.00025 | source files identical (skills.py, vision.py, control.py, fillet_tissue.py, agent.py, tools.py, meatrender.py, scene.py, config.py): True  | | | | | | | | |
-| rgbd_dt0.0005 | isaac | True | 54.21 | 18.18 | 7.62 | 2.985 | 1.636 | 1.000 | 4.686 |
-| rgbd_dt0.0005 | mujoco | True | 32.68 | 21.47 | 10.91 | 2.602 | 2.092 | 0.998 | 3.102 |
+| rgbd_dt0.0005 | isaac | True | 49.67 | 18.18 | 7.62 | 3.099 | 1.568 | 1.005 | 4.567 |
+| rgbd_dt0.0005 | mujoco | True | 31.40 | 21.47 | 10.91 | 2.602 | 2.092 | 0.998 | 2.972 |
 | rgbd_dt0.0005 | source files identical (skills.py, vision.py, control.py, fillet_tissue.py, agent.py, tools.py, meatrender.py, scene.py, config.py): True  | | | | | | | | |
 
 Isaac − MuJoCo:
@@ -35,4 +35,4 @@ Isaac − MuJoCo:
 - oracle_dt0.001: both success True; peak knife |F| +3.5 %; separation after cut start -6.07 s; pad Fz mean during cut -0.006 N; pad |F| peak -43.6 %
 - oracle_dt0.0005: both success True; peak knife |F| +8.3 %; separation after cut start -6.01 s; pad Fz mean during cut -0.004 N; pad |F| peak -30.6 %
 - oracle_dt0.00025: both success True; peak knife |F| +7.0 %; separation after cut start -3.99 s; pad Fz mean during cut -0.003 N; pad |F| peak -17.3 %
-- rgbd_dt0.0005: both success True; peak knife |F| +14.7 %; separation after cut start -3.29 s; pad Fz mean during cut +0.002 N; pad |F| peak +51.1 %
+- rgbd_dt0.0005: both success True; peak knife |F| +19.1 %; separation after cut start -3.29 s; pad Fz mean during cut +0.007 N; pad |F| peak +53.7 %
