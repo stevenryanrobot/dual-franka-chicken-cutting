@@ -15,12 +15,11 @@ from pathlib import Path
 from _common import start_app, write_result, provenance, log, RESULTS, ROOT
 ap = argparse.ArgumentParser()
 ap.add_argument('--vision', default='oracle', choices=['oracle', 'rgbd']); ap.add_argument('--video', default=None)
-ap.add_argument('--dt', type=float, default=.001); ap.add_argument('--seed', type=int, default=0)
+ap.add_argument('--dt', type=float, default=None); ap.add_argument('--seed', type=int, default=None)
 ap.add_argument('--tag', default=None); ap.add_argument('--fps', type=float, default=30.)
 ap.add_argument('--velocity-source', default='displacement', choices=['displacement', 'physx'])
-ap.add_argument('--config', default=None)
+ap.add_argument('--config', default=None); ap.add_argument('--video-camera', default='front')
 args, _ = ap.parse_known_args()
-tag = args.tag or f'{args.vision}_dt{args.dt:g}_seed{args.seed}'
 app = start_app()
 import numpy as np
 from dualcut.config import Config
@@ -29,6 +28,7 @@ from dualcut.agent import RulePlanner, validate_choice
 from dualcut.isaac.backend import IsaacCuttingSim
 
 cfg = Config.load(args.config, dt=args.dt, seed=args.seed)
+tag = args.tag or f'{args.vision}_dt{cfg.dt:g}_seed{cfg.seed}'
 res = {'stage': 5, 'tag': tag, 'vision': args.vision, 'velocity_source': args.velocity_source,
        'provenance': provenance(cfg), 'checks': {}, 'events': []}
 for f in ('skills.py', 'vision.py', 'control.py', 'tissue.py', 'agent.py'):
@@ -37,7 +37,7 @@ res['provenance']['src_dirty'] = subprocess.run(['git', '-C', str(ROOT), 'status
 writer = None; sim = None; t0 = time.perf_counter(); n_frames = 0
 try:
     cams = ('top',) if args.vision == 'rgbd' or args.video else ()
-    sim = IsaacCuttingSim(cfg, cameras=cams, video_camera='oblique' if args.video else None,
+    sim = IsaacCuttingSim(cfg, cameras=cams, video_camera=args.video_camera if args.video else None,
                           video_size=(1280, 720), velocity_source=args.velocity_source)
     if args.video:
         from PIL import Image, ImageDraw, ImageFont
@@ -63,7 +63,7 @@ try:
                    f'knife Fz {fz:+.2f} N   pad Fz {hz:+.2f} N')
             dr.rectangle([0, 0, W, 36], fill=(20, 20, 20)); dr.text((12, 7), txt, fill=(240, 240, 240), font=font)
             dr.rectangle([0, H - 34, W, H], fill=(20, 20, 20))
-            dr.text((12, H - 30), 'Isaac Sim 5.1.0 (PhysX) | 126 rigid particles + dualcut.tissue spring/damage model | real dynamics, joint-driven Pandas',
+            dr.text((12, H - 30), f'Isaac Sim 5.1.0 PhysX | 126 rigid particles + dualcut.tissue | joint-driven Pandas | vision: {args.vision}',
                     fill=(210, 210, 210), font=font)
             writer.stdin.write(np.asarray(im).tobytes()); n_frames += 1
         sim.step_hooks.append(grab)
@@ -85,7 +85,7 @@ try:
     res['peak_force_norm_N'] = s.peak_force; res['peak_abs_force_N'] = s.peak_abs_z; res['peak_hold_force_norm_N'] = s.peak_hold_force
     res['max_lateral_error_m'] = s.max_lateral_error
     rows = s.rows
-    cut = [r for r in rows if r['phase'] == 'cut']; stab = [r for r in rows if r['phase'] == 'stabilize']
+    cut = [r for r in rows if r['phase'] == 'cut']; stab = [r for r in rows[:next((i for i, r in enumerate(rows) if r['phase'] == 'cut'), len(rows))] if r['phase'] == 'stabilize']
     res['hold_force_z_last1s_mean_N'] = float(np.mean([r['hold_force_z'] for r in stab[-100:]])) if stab else None
     res['hold_force_z_during_cut_mean_N'] = float(np.mean([r['hold_force_z'] for r in cut])) if cut else None
     res['hold_force_z_during_cut_std_N'] = float(np.std([r['hold_force_z'] for r in cut])) if cut else None
@@ -94,7 +94,9 @@ try:
     res['verification_mode'] = getattr(ex, 'verification_mode', 'oracle_graph')
     res['video_frames'] = n_frames
     res['checks']['task_complete'] = bool(res['success'])
-    res['checks']['hold_force_closed_loop_near_target'] = res['hold_force_z_last1s_mean_N'] is not None and abs(res['hold_force_z_last1s_mean_N'] - cfg.hold_force) < .25
+    res['hold_force_z_end_of_stabilize_N'] = float(stab[-1]['hold_force_z']) if stab else None
+    res['checks']['hold_force_closed_loop_near_target'] = (res['hold_force_z_during_cut_mean_N'] is not None and abs(res['hold_force_z_during_cut_mean_N'] - cfg.hold_force) < .1
+                                                         and abs(res['hold_force_z_end_of_stabilize_N'] - cfg.hold_force) < .25)
     res['checks']['knife_force_below_limit'] = s.peak_force < cfg.max_force and s.peak_hold_force < cfg.max_hold_force
     res['checks']['no_forbidden_contacts'] = not any('FORBIDDEN' in e['detail'] for e in res['events'])
     res['status'] = 'PASS' if all(res['checks'].values()) else 'FAIL'

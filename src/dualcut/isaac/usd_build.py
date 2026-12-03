@@ -374,6 +374,10 @@ def camera_pose(name, cfg):
         cp = np.array([1.35, -1.3, 1.15]); cz = cp - np.array([cfg.center_x, 0, .22]); fovy = 46.
     elif name == 'oblique':  # presentation camera for the video, closer to the cut
         cp = np.array([.84, -.40, .47]); cz = cp - np.array([cfg.center_x, 0, cfg.table_z + .06]); fovy = 40.
+    elif name == 'front':  # knife side, front-right, close
+        cp = np.array([.78, .30, .34]); cz = cp - np.array([cfg.center_x, 0, cfg.table_z + .03]); fovy = 34.
+    elif name == 'end':  # looking along the seam (-x), shows the cut plane
+        cp = np.array([.80, .10, .30]); cz = cp - np.array([cfg.center_x, 0, cfg.table_z + .02]); fovy = 30.
     else:
         raise KeyError(name)
     cz = cz / np.linalg.norm(cz)
