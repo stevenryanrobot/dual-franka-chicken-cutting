@@ -310,8 +310,8 @@ class MeatRenderer:
             g = self.mesh[name]
             if not (g['vnum'] == g['nnum'] == g['tnum']):
                 raise ValueError(f'{name}: vertex/normal/texcoord counts differ')
-        self._key = None; self.version = 0; self._uploaded = {}; self._p_key = None
-        self._sd_cache = {}; self._cut_frame = None
+        self._key = None; self.version = 0; self._uploaded = {}; self._p_key = None; self._frame_no = 0
+        self._cut_frame = None
         self.stats = {}
         self.rebuild(np.zeros(len(E), bool), np.full(len(E), np.nan))
 
@@ -776,13 +776,21 @@ class MeatRenderer:
         """Update model.mesh_* for node positions p (no GPU upload)."""
         key = self._topo_key(); topo = key != self._key
         if topo:
-            self.rebuild(self.t.broken, self.t.cross_t); self._key = key
+            try:
+                self.rebuild(self.t.broken, self.t.cross_t)
+            except Exception as e:                 # never kill a long run over a render glitch
+                if self._key is None: raise
+                import warnings
+                warnings.warn(f'meatrender: rebuild failed, keeping previous topology ({e!r})')
+                self.stats['rebuild_errors'] = self.stats.get('rebuild_errors', 0) + 1
+                topo = False
+            self._key = key
         pk = hash(np.asarray(p, np.float64).tobytes())
         if topo or pk != self._p_key:
             g = self.compute(p)
             self._write(SKIN, g['skin_v'], g['skin_n'], g['skin_f'], self.skin_uv if topo else None)
             self._write(CUT, g['cut_v'], g['cut_n'], g['cut_f'], self.cut_uv if topo else None)
-            self._p_key = pk; self._frame_no = getattr(self, '_frame_no', 0) + 1
+            self._p_key = pk; self._frame_no += 1
             self.last = g
         return self._frame_no
 
@@ -802,11 +810,15 @@ class MeatRenderer:
             for name in (SKIN, CUT): mj.mjr_uploadMesh(self.model, ctx, self.mesh[name]['id'])
             self._uploaded[id(ctx)] = fno
 
-    def draw(self, scene, p):
-        """Compatibility alias: the meshes are model geoms, so they are already
-        in any mjvScene built by mjv_updateScene. Only refreshes model arrays;
-        use update() to upload to a GL context."""
-        self.refresh(p)
+    def draw(self, target, p):
+        """Same as update(). Accepts a mujoco.Renderer / MjrContext (refresh +
+        upload) or an MjvScene / None (refresh model arrays only: the meshes
+        are model geoms, so mjv_updateScene already includes them; the GL
+        upload then happens in update() or when a new context is created)."""
+        if isinstance(target, mj.MjvScene) or target is None:
+            self.refresh(p)
+        else:
+            self.update(target, p)
 
 
 # --------------------------------------------------------------------------
@@ -881,8 +893,9 @@ def demo_model_xml(t, cams=None, board=True, width=640, height=480):
     ET.SubElement(world, 'light', pos='.4 -.4 1.6', dir='0 0 -1', diffuse='.8 .8 .8')
     ET.SubElement(world, 'light', pos='.4 .8 1.2', dir='0 0 -1', diffuse='.5 .5 .5')
     if board:
+        z0 = float(np.min(np.asarray(t.surf_v_rest)[:, 2])); c = np.asarray(t.rest).mean(0)
         ET.SubElement(world, 'geom', name='board', type='box', size='.24 .23 .025',
-                      pos=fmt([t.offset[0], t.offset[1], t.offset[2] - .025]), rgba='.55 .39 .23 1')
+                      pos=fmt([c[0], c[1], z0 - .025]), rgba='.55 .39 .23 1')
     add_to_mjcf(asset, world, t)
     for name, (pos, look, fovy) in (cams or {}).items():
         pos, look = np.asarray(pos, float), np.asarray(look, float)
