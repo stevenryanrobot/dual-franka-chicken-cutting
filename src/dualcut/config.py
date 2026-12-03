@@ -92,6 +92,7 @@ class Config:
     fl_cam_x: float = 0.66         # perception camera position (fillet scenes)
     fl_cam_y: float = 0.12
     fl_cam_z: float = 0.70
+    fl_verify_min_kerf: float = 0.0025  # vision_probe: open kerf required in every segment (chosen on tuning seeds 1000-1002: through-cut >=4.8 mm, hinged/partial <=1.2 mm)
     fl_pad_offset: float = 0.040    # support pad centre distance from the cut line (fillet)
     fillet_skin: int = 0            # 1 = fixed-topology preview skin instead of the cut-aware meatrender mesh
     knife_model: str = 'knife6'

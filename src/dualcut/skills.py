@@ -9,6 +9,17 @@ from .vision import observe,observe_marker_points,observe_meat_points,Observatio
 def rot_z(a):
     c,s=np.cos(a),np.sin(a);return np.array([[c,-s,0.],[s,c,0.],[0.,0.,1.]])
 
+def kerf_widths(pts,center,d,n,half=.03,segments=3):
+    """Widest empty band (along n, within |n|<half of the cut line) of the
+    visible meat points, in equal segments along the cut line."""
+    u=(pts[:,:2]-center)@d;v=(pts[:,:2]-center)@n;m=np.abs(v)<half
+    lo,hi=np.percentile(u[m],[5,95]);E=np.linspace(lo,hi,segments+1);out=[]
+    for k in range(segments):
+        vv=np.sort(v[m&(u>=E[k])&(u<E[k+1])])
+        if len(vv)<10:raise ObservationError('OBSERVATION_UNCERTAIN: cut line segment not visible during probe')
+        out.append(float(np.max(np.diff(vv))))
+    return out
+
 def seam_frame(o,align_yaw=True):
     """Unit seam direction d and in-plane normal n (xy, world) of an observation.
 
@@ -303,6 +314,7 @@ class SkillExecutor:
                 self.hold_ref[:2]=base-self.c.verify_probe_distance*min(1.,(j+1)/(.7*m))*n;self.tick('probe_drag')
             for _ in range(round(.3/self.dt)):self.tick('probe_settle')
             after=track();pad1=s.left.pose()[0]
+            full_after=observe_meat_points(s) if self.c.tissue_model=='fillet' else None
             for j in range(m):
                 self.hold_ref[:2]=base-self.c.verify_probe_distance*(1-min(1.,(j+1)/(.7*m)))*n;self.tick('probe_return')
         finally:
@@ -321,8 +333,20 @@ class SkillExecutor:
             dn=float(np.median(na[sa])-np.median(nb[sb]));shift.append(dn);follow.append(dn/pad_dn)
         if self.c.tissue_model!='fillet':self.observation=observe(s,'rgbd')
         worst=float(np.max(np.abs(follow)))
-        return bool(worst<self.c.verify_follow_ratio),{'pad_dy_m':pad_dn,'marker_dy_m':shift[int(np.argmax(np.abs(follow)))],
-                'follow_ratio':worst,'segment_follow_ratios':follow,'segment_shift_m':shift}
+        info={'pad_dy_m':pad_dn,'marker_dy_m':shift[int(np.argmax(np.abs(follow)))],
+              'follow_ratio':worst,'segment_follow_ratios':follow,'segment_shift_m':shift}
+        decision=bool(worst<self.c.verify_follow_ratio)
+        if self.c.tissue_model=='fillet':
+            # Second, independent cue (fillet): with the support half dragged,
+            # a through-cut leaves an open kerf along the WHOLE cut line; any
+            # surviving connection pulls the faces shut there. The pad can
+            # slide on soft meat, so "the free half did not follow" alone is
+            # not proof (it also happens when the drag barely moved the
+            # anchored support half).
+            kerf=kerf_widths(full_after,np.array(o.center),d,n)
+            info['segment_kerf_m']=kerf;info['min_kerf_m']=float(np.min(kerf))
+            decision=decision and float(np.min(kerf))>=self.c.fl_verify_min_kerf
+        return decision,info
 
     def do_release(self):
         self.holding=False;p,_=self.sim.left.pose()
