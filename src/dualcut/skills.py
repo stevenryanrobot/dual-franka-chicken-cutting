@@ -3,7 +3,22 @@ import time
 import numpy as np
 from .control import Admittance
 from .simulation import SimulationError
-from .vision import observe,ObservationError
+from .vision import observe,observe_marker_points,ObservationError
+
+def rot_z(a):
+    c,s=np.cos(a),np.sin(a);return np.array([[c,-s,0.],[s,c,0.],[0.,0.,1.]])
+
+def seam_frame(o,align_yaw=True):
+    """Unit seam direction d and in-plane normal n (xy, world) of an observation.
+
+    align_yaw=False is an ablation: the knife/support ignore the observed seam
+    direction and use world x (the original prototype behaviour).
+    """
+    d=np.array([o.direction[0],o.direction[1]],dtype=float) if align_yaw else np.array([1.,0.])
+    d/=np.linalg.norm(d)
+    return d,np.array([-d[1],d[0]]),float(np.arctan2(d[1],d[0]))
+
+PAD_R=np.diag([-1.,-1.,1.])
 
 @dataclass
 class SkillResult:
@@ -19,24 +34,39 @@ class SkillExecutor:
         'READY':{'observe','abort'},'OBSERVED':{'stabilize','observe','abort'},
         'STABILIZED':{'align','observe','release','abort'},'ALIGNED':{'cut','retract','abort'},
         'CUT_DONE':{'retract','abort'},'RETRACTED':{'verify','observe','release','abort'},
-        'VERIFIED':{'release','abort'},'PAUSED':{'retract','abort'},
+        'VERIFIED':{'release','abort'},'PAUSED':{'abort'},
         'COMPLETE':set(),'ABORTED':set()}
 
     def __init__(self,sim,vision='oracle',controller='force',frame_callback=None):
         self.sim=sim;self.c=sim.cfg;self.vision=vision;self.controller=controller
-        self.state='READY';self.observation=None;self.holding=False;self.hold_ref=None
+        self.state='READY';self.observation=None;self.holding=False;self.hold_ref=None;self.hold_rot=None
         self.dt=1/self.c.control_hz;self.substeps=max(1,round(self.dt/self.c.dt));self.dt=self.substeps*self.c.dt
         self.hold=Admittance(self.c.hold_force,self.c.hold_gain,.004,.004,self.c.filter_tau)
         self.feed=Admittance(self.c.target_force,self.c.force_gain,self.c.feed_limit,self.c.retract_limit,self.c.filter_tau)
         self.callback=frame_callback;self.tick_count=0;self.events=[];self.verified=False;self.observation_log=[]
+        self.verify_log=[];self.phase='idle';self.fault=None;self.recoverable=False;self.recoveries=0;self.recover_log=[]
         self.start_time=float(sim.data.time)
 
     def snapshot(self):
-        return {'state':self.state,'allowed_skills':sorted(self.ALLOWED[self.state]),
+        return {'state':self.state,'allowed_skills':sorted(self.allowed()),'fault':self.fault,
                 'observation':self.observation.dump() if self.observation else None,
                 'force_z_N':float(self.sim.contact_force(self.sim.right,False)[2]),
                 'hold_force_z_N':float(self.sim.contact_force(self.sim.left,False)[2]),
-                'recent_results':[e.dump() for e in self.events[-5:]],'verification_mode':'oracle_graph' }
+                'recent_results':[e.dump() for e in self.events[-5:]],'verification_mode':self.verification_mode }
+
+    # Faults after which an explicit, verified recovery may be attempted.
+    # Anything else (collision, overload, joint limit, non-finite state,
+    # timeout, planning failure) stays PAUSED until abort: no blind motion.
+    RECOVERABLE=('OBSERVATION_UNCERTAIN','TISSUE_SLIP','LATERAL_DEVIATION')
+
+    def allowed(self):
+        allowed=set(self.ALLOWED[self.state])
+        if self.state=='PAUSED' and self.recoverable and self.recoveries<self.c.max_recoveries:allowed.add('recover')
+        return allowed
+
+    @property
+    def verification_mode(self):
+        return 'vision_probe' if self.vision=='rgbd' else 'oracle_graph'
 
     def guard(self):
         s=self.sim
@@ -53,7 +83,7 @@ class SkillExecutor:
         if self.holding and update_hold:
             f=float(self.sim.contact_force(self.sim.left)[2]);v=self.hold.update(f,self.dt)
             self.hold_ref[2]=np.clip(self.hold_ref[2]-v*self.dt,self.c.table_z+.012,self.c.table_z+.08)
-            if not self.sim.left.servo(self.hold_ref):raise SimulationError('HOLD_IK_FAILED')
+            if not self.sim.left.servo(self.hold_ref,self.hold_rot):raise SimulationError('HOLD_IK_FAILED')
         for _ in range(self.substeps):
             self.sim.step()
             if np.linalg.norm(self.sim.contact_force(self.sim.right,False))>self.c.max_force:raise SimulationError('KNIFE_OVERLOAD')
@@ -61,11 +91,13 @@ class SkillExecutor:
         self.guard();self.sim.record(phase);self.tick_count+=1
         if self.callback and self.tick_count%max(1,self.c.control_hz//self.c.camera_hz)==0:self.callback(self.sim)
 
-    def move(self,arm,target,duration=None):
-        start,_=arm.pose();target=np.asarray(target,dtype=float)
+    def move(self,arm,target,duration=None,rotation=None):
+        start,current=arm.pose();target=np.asarray(target,dtype=float)
+        # Default: keep the tool's current orientation (e.g. a yawed knife).
+        rotation=current if rotation is None else rotation
         n=max(10,int(np.linalg.norm(target-start)/.008)+1);qs=[self.sim.data.qpos[arm.qidx].copy()]
         for a in np.linspace(0,1,n+1)[1:]:
-            q,ok=arm.solve(start+a*(target-start),seed=qs[-1],max_iter=120)
+            q,ok=arm.solve(start+a*(target-start),rotation,seed=qs[-1],max_iter=120)
             if not ok:raise SimulationError('PLAN_FAILED: IK')
             bad=self.sim.check_pose(arm,q)
             if bad:raise SimulationError(f'PLAN_FAILED: collision {bad[0]}')
@@ -80,15 +112,21 @@ class SkillExecutor:
         if np.linalg.norm(arm.pose()[0]-target)>.006:raise SimulationError('TRACKING_ERROR')
 
     def execute(self,skill):
-        if skill not in self.ALLOWED.get(self.state,set()):
+        if skill not in self.allowed():
             r=SkillResult(skill,'REJECTED','Illegal state transition',float(self.sim.data.time),self.state)
             self.events.append(r);return r
         try:
             detail=getattr(self,'do_'+skill)()
             status='OK'
         except (SimulationError,ObservationError,ValueError) as e:
-            self.sim.cut_enabled=False;self.holding=False
-            self.state='PAUSED';status='FAILED';detail=str(e)
+            # Stop feeding immediately: the cutting loop is left and the
+            # process zone is disabled at the current knife pose.
+            self.sim.cut_enabled=False;detail=str(e);status='FAILED'
+            self.fault=detail.split(':')[0];self.recoverable=self.fault in self.RECOVERABLE and skill!='recover'
+            # Keep the support closed-loop only for recoverable perception /
+            # slip faults; after collisions etc. nothing moves on its own.
+            if not self.recoverable:self.holding=False
+            self.state='PAUSED'
             # Keep the failing sample, not just the preceding safe tick.
             if np.all(np.isfinite(self.sim.data.qpos)):self.sim.record('failure')
         r=SkillResult(skill,status,detail,float(self.sim.data.time),self.state);self.events.append(r)
@@ -99,9 +137,10 @@ class SkillExecutor:
         return f'localized using {self.vision}'
 
     def do_stabilize(self):
-        o=self.observation
-        target=np.array([o.center[0],o.center[1]-.027,o.surface_z+.015])
-        self.move(self.sim.left,target);self.hold_ref=target.copy();self.holding=True
+        o=self.observation;_,n,yaw=seam_frame(o,self.c.align_yaw)
+        xy=np.array(o.center)-.027*n;target=np.array([xy[0],xy[1],o.surface_z+.015])
+        self.hold_rot=rot_z(yaw)@PAD_R
+        self.move(self.sim.left,target,rotation=self.hold_rot);self.hold_ref=target.copy();self.holding=True
         for _ in range(round(4/self.dt)):self.tick('stabilize')
         f=self.sim.contact_force(self.sim.left,False)[2]
         if not .25<f<self.c.max_hold_force:raise SimulationError(f'SUPPORT_NOT_ESTABLISHED:{f:.3f}')
@@ -110,39 +149,47 @@ class SkillExecutor:
     def do_align(self):
         # Re-observe after material compression to refresh surface height.
         self.observation=observe(self.sim,self.vision);o=self.observation
-        self.move(self.sim.right,[o.center[0],o.center[1],o.surface_z+.025])
+        _,_,yaw=seam_frame(o,self.c.align_yaw)
+        # Knife plane follows the observed seam direction (yaw about z).
+        self.move(self.sim.right,[o.center[0],o.center[1],o.surface_z+.025],rotation=rot_z(yaw))
         self.observation=observe(self.sim,self.vision)
         self.state='ALIGNED';return 'knife aligned'
 
     def do_cut(self):
-        s=self.sim;o=self.observation;ref=s.right.pose()[0];center_x=o.center[0];bottom=self.c.table_z+.002
-        initial_seam_y=o.center[1]
+        s=self.sim;o=self.observation;ref=s.right.pose()[0];bottom=self.c.table_z+.002
+        d,n,yaw=seam_frame(o,self.c.align_yaw);R=rot_z(yaw);c0=np.array(o.center,dtype=float);lateral=0.
         # Preflight the whole descent and both saw extremes, with current support.
         seed=s.data.qpos[s.right.qidx].copy()
         for z in np.linspace(ref[2],bottom,24):
-            for x in (center_x-self.c.saw_amplitude,center_x+self.c.saw_amplitude):
-                q,ok=s.right.solve([x,o.center[1],z],seed=seed)
+            for u in (-self.c.saw_amplitude,self.c.saw_amplitude):
+                xy=c0+u*d;q,ok=s.right.solve([xy[0],xy[1],z],R,seed=seed)
                 if not ok or s.check_pose(s.right,q):raise SimulationError('CUT_PLAN_FAILED')
                 seed=q
         s.cut_enabled=True;on_bottom=0
         for j in range(round(self.c.cut_timeout/self.dt)):
             if j%max(1,self.c.control_hz//self.c.camera_hz)==0:
                 latest=observe(s,self.vision)
-                if abs(latest.center[1]-initial_seam_y)>.012:raise SimulationError('TISSUE_SLIP')
+                if abs(float((np.array(latest.center)-c0)@n))>.012:raise SimulationError('TISSUE_SLIP')
                 o=latest;self.observation=latest
                 self.observation_log.append(latest.dump())
-            # Visual seam tracking is rate limited independently of normal force.
-            ref[1]+=float(np.clip(o.center[1]-ref[1],-.015*self.dt,.015*self.dt))
+            # Visual seam tracking (along the seam normal) is rate limited
+            # independently of normal force.
+            target_lateral=float((np.array(o.center)-c0)@n)
+            lateral+=float(np.clip(target_lateral-lateral,-.015*self.dt,.015*self.dt))
             # Local controller sees wrist force, never the damage array.
             f=float(s.contact_force(s.right)[2])
             speed=self.feed.update(f,self.dt) if self.controller=='force' else self.c.feed_limit
             ref[2]=max(bottom,ref[2]-speed*self.dt)
-            ref[0]=center_x+self.c.saw_amplitude*np.sin(2*np.pi*self.c.saw_hz*j*self.dt)
-            if not s.right.servo(ref):raise SimulationError('CUT_IK_FAILED')
+            xy=c0+self.c.saw_amplitude*np.sin(2*np.pi*self.c.saw_hz*j*self.dt)*d+lateral*n
+            # Rate-limit the in-plane reference (no step jumps if the
+            # re-observed seam centre differs from the aligned knife pose).
+            ref[:2]+=np.clip(xy-ref[:2],-.06*self.dt,.06*self.dt)
+            if not s.right.servo(ref,R):raise SimulationError('CUT_IK_FAILED')
             self.tick('cut')
             actual=s.right.pose()[0]
-            s.max_lateral_error=max(s.max_lateral_error,abs(actual[1]-o.center[1]))
-            if abs(actual[1]-o.center[1])>self.c.max_lateral_error:raise SimulationError('LATERAL_DEVIATION')
+            err=abs(float((actual[:2]-np.array(o.center))@n))
+            s.max_lateral_error=max(s.max_lateral_error,err)
+            if err>self.c.max_lateral_error:raise SimulationError('LATERAL_DEVIATION')
             if ref[2]<=bottom+1e-6:on_bottom+=1
             if on_bottom*self.dt>=2.:break
         s.cut_enabled=False;self.state='CUT_DONE';return 'bounded cutting stroke ended; separation still requires verification'
@@ -153,17 +200,124 @@ class SkillExecutor:
         self.state='RETRACTED';return 'knife clear'
 
     def do_verify(self):
-        # Explicit oracle verifier. A vision-only separation verifier is not
-        # claimed. Its truth is logged here but never used inside Cut control.
-        self.verified=self.sim.tissue.separated
-        if self.verified:self.state='VERIFIED';return 'oracle_graph: all seam connections severed'
-        self.state='RETRACTED';return 'oracle_graph: incomplete separation'
+        truth=self.sim.tissue.separated;truth_fraction=self.sim.tissue.broken_fraction
+        if self.vision!='rgbd':
+            # Explicit oracle verifier (development mode only).
+            self.verified=truth
+            self.verify_log.append({'t':float(self.sim.data.time),'mode':'oracle_graph','decision':truth,
+                                    'graph_truth_separated':truth,'graph_truth_broken_fraction':truth_fraction})
+            if self.verified:self.state='VERIFIED';return 'oracle_graph: all seam connections severed'
+            self.state='RETRACTED';return 'oracle_graph: incomplete separation'
+        decision,info=self.vision_probe()
+        self.verified=decision
+        # Ground truth is logged for offline evaluation (confusion matrix)
+        # only; it is not part of the tool result returned to the planner.
+        self.verify_log.append({'t':float(self.sim.data.time),'mode':'vision_probe','decision':decision,**info,
+                                'graph_truth_separated':truth,'graph_truth_broken_fraction':truth_fraction})
+        msg=(f"vision_probe: support half dragged {1000*abs(info['pad_dy_m']):.1f} mm, worst free-half marker segment followed "
+             f"{1000*abs(info['marker_dy_m']):.1f} mm (|ratio| {info['follow_ratio']:.2f}, threshold {self.c.verify_follow_ratio:.2f})")
+        if decision:self.state='VERIFIED';return msg+' -> halves move independently: separated'
+        self.state='RETRACTED';return msg+' -> halves still coupled: NOT separated'
+
+    def vision_probe(self):
+        """Light separation probe using only RGB-D and the robot's own state.
+
+        With the knife retracted, the support pad presses its half harder and
+        drags it a few millimetres away from the seam (along -n), then
+        returns. The free half's markers are tracked in RGB-D before/after,
+        split into three segments along the seam; the largest |follow ratio|
+        of any segment decides, so one coupled end is not averaged away. If
+        any seam connection survives, part of the free half is pulled along.
+        Simulator truth is not used.
+        """
+        s=self.sim
+        if not self.holding or self.hold_ref is None:raise SimulationError('VERIFY_REQUIRES_SUPPORT_CONTACT')
+        o=observe(s,'rgbd');d,n,_=seam_frame(o)
+        before=observe_marker_points(s);pad0=s.left.pose()[0];old_target=self.hold.target
+        self.hold.target=self.c.verify_probe_force
+        try:
+            for _ in range(round(1./self.dt)):self.tick('probe_press')
+            base=self.hold_ref[:2].copy();m=round(1.5/self.dt)
+            for j in range(m):
+                self.hold_ref[:2]=base-self.c.verify_probe_distance*min(1.,(j+1)/(.7*m))*n;self.tick('probe_drag')
+            for _ in range(round(.3/self.dt)):self.tick('probe_settle')
+            after=observe_marker_points(s);pad1=s.left.pose()[0]
+            for j in range(m):
+                self.hold_ref[:2]=base-self.c.verify_probe_distance*(1-min(1.,(j+1)/(.7*m)))*n;self.tick('probe_return')
+        finally:
+            self.hold.target=old_target
+        for _ in range(round(.5/self.dt)):self.tick('probe_settle')
+        pad_dn=float((pad1-pad0)[:2]@n)
+        if abs(pad_dn)<.5*self.c.verify_probe_distance:raise SimulationError(f'VERIFY_PROBE_FAILED: pad moved {pad_dn:.4f} m')
+        ref=np.median(before[:,:2],axis=0)
+        ub=(before[:,:2]-ref)@d;ua=(after[:,:2]-ref)@d;nb=(before[:,:2]-ref)@n;na=(after[:,:2]-ref)@n
+        # Equal-count segments along the seam (robust to stray pixels).
+        edges=np.r_[-np.inf,np.percentile(ub,[100/3,200/3]),np.inf];follow=[];shift=[]
+        for k in range(3):
+            lo,hi=edges[k],edges[k+1]
+            sb=(ub>=lo)&(ub<hi);sa=(ua>=lo)&(ua<hi)
+            if sb.sum()<4 or sa.sum()<4:raise ObservationError('OBSERVATION_UNCERTAIN: marker segment not visible during probe')
+            dn=float(np.median(na[sa])-np.median(nb[sb]));shift.append(dn);follow.append(dn/pad_dn)
+        self.observation=observe(s,'rgbd')
+        worst=float(np.max(np.abs(follow)))
+        return bool(worst<self.c.verify_follow_ratio),{'pad_dy_m':pad_dn,'marker_dy_m':shift[int(np.argmax(np.abs(follow)))],
+                'follow_ratio':worst,'segment_follow_ratios':follow,'segment_shift_m':shift}
 
     def do_release(self):
         self.holding=False;p,_=self.sim.left.pose()
         self.move(self.sim.left,[p[0],p[1],p[2]+.05],duration=2.)
         self.state='COMPLETE' if self.verified else 'ABORTED'
         return 'support released'
+
+    def do_recover(self):
+        """Explicit recovery after a vision loss or slip during a skill.
+
+        1) feed already stopped (cut disabled when the fault was raised);
+        2) confirm the knife withdrawal path (IK + collision preflight of the
+           whole straight retreat; refuse to move if blocked);
+        3) withdraw the knife; 4) re-observe with RGB-D (bounded attempts while
+        the support keeps holding); 5) release and re-establish support at the
+        newly observed pose. Ends in STABILIZED so align/cut can resume.
+        """
+        s=self.sim;fault=self.fault;self.recoveries+=1;log={'fault':fault,'t_start':float(s.data.time)}
+        s.cut_enabled=False
+        p,_=s.right.pose();target=np.array([p[0],p[1],max(p[2],self.c.table_z+.11)])
+        seed=s.data.qpos[s.right.qidx].copy()
+        for a in np.linspace(0,1,12)[1:]:
+            q,ok=s.right.solve(p+a*(target-p),seed=seed)
+            if not ok:raise SimulationError('RECOVER_RETRACT_PATH_BLOCKED: IK')
+            bad=s.check_pose(s.right,q)
+            if bad:raise SimulationError(f'RECOVER_RETRACT_PATH_BLOCKED: {bad[0]}')
+            seed=q
+        log['retract_path']='confirmed'
+        self.move(s.right,target,duration=2.)
+        # Park the knife higher and toward its own (+y) side so that the
+        # support arm can re-grasp a displaced tissue without crossing it.
+        # move() preflights IK and collisions for the whole path.
+        self.move(s.right,target+np.array([0.,.06,.05]),duration=1.5);log['knife_parked']=True
+        observation=None
+        for attempt in range(self.c.recover_observe_attempts):
+            try:
+                observation=observe(s,self.vision);break
+            except ObservationError as e:
+                log.setdefault('observe_failures',[]).append(str(e))
+                for _ in range(round(1./self.dt)):self.tick('recover_wait')
+        if observation is None:raise SimulationError('RECOVER_FAILED: OBSERVATION_UNCERTAIN persists after retreat')
+        self.observation=observation;log['observe_attempts']=attempt+1
+        # Re-grasp: lift the pad, then press again at the re-observed pose.
+        self.holding=False;lp,_=s.left.pose()
+        self.move(s.left,[lp[0],lp[1],lp[2]+.02],duration=1.)
+        o=observation;_,n,yaw=seam_frame(o,self.c.align_yaw);xy=np.array(o.center)-.027*n
+        target=np.array([xy[0],xy[1],o.surface_z+.015]);self.hold_rot=rot_z(yaw)@PAD_R
+        self.move(s.left,target,rotation=self.hold_rot);self.hold_ref=target.copy();self.holding=True
+        self.hold.filtered=0.;self.hold.velocity=0.
+        for _ in range(round(4.5/self.dt)):self.tick('recover_stabilize')
+        f=s.contact_force(s.left,False)[2]
+        if not .25<f<self.c.max_hold_force:raise SimulationError(f'RECOVER_FAILED: SUPPORT_NOT_ESTABLISHED:{f:.3f}')
+        self.feed.filtered=0.;self.feed.velocity=0.
+        log['t_end']=float(s.data.time);log['support_force_N']=float(f);self.recover_log.append(log)
+        self.fault=None;self.recoverable=False;self.state='STABILIZED'
+        return f'recovered from {fault}: knife withdrawn on a checked path, re-observed (attempt {attempt+1}), support re-established at {f:.2f} N'
 
     def do_abort(self):
         self.sim.cut_enabled=False;self.holding=False;self.state='ABORTED'

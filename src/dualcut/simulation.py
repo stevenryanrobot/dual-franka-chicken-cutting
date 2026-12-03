@@ -18,6 +18,8 @@ class Simulation:
         self.last_knife=np.zeros(3);self.cut_enabled=False;self.rows=[];self.force_bias={};self.torque_bias={}
         self.peak_force=0.;self.peak_hold_force=0.;self.peak_abs_z=0.;self.physics_samples=0
         self.max_lateral_error=0.;self.contact_faults=0
+        self.marker_geoms=np.array([self.model.geom(f'cut_marker_{i}').id for i in range(cfg.nx)])
+        self.marker_rgba=self.model.geom_rgba[self.marker_geoms].copy();self.occluded=False
         names=[mj.mj_id2name(self.model,mj.mjtObj.mjOBJ_BODY,int(b)) or '' for b in self.model.geom_bodyid]
         self.robot_geom=np.array([name.startswith(('left_','right_')) for name in names])
         self.surface_geom=np.array([(mj.mj_id2name(self.model,mj.mjtObj.mjOBJ_GEOM,i) or '') in ('board','floor') for i in range(self.model.ngeom)])
@@ -85,6 +87,7 @@ class Simulation:
         d.xfrc_applied[self.right.body,3:]+=np.cross(kp-d.xipos[self.right.body],kf)+self.tissue.last_knife_torque
         if extra_force is not None:
             d.xfrc_applied[self.right.body,:3]+=np.asarray(extra_force)
+        self.apply_disturbances()
         # Counteract robot gravity through generalized force, not the sensor path.
         for arm in (self.left,self.right):d.qfrc_applied[arm.didx]=d.qfrc_bias[arm.didx]
         mj.mj_step2(self.model,d)
@@ -102,6 +105,28 @@ class Simulation:
         if not np.all(np.isfinite(d.qpos)) or not np.all(np.isfinite(d.qvel)):
             raise SimulationError('NONFINITE_STATE')
         if np.max(np.abs(v))>10:raise SimulationError('TISSUE_UNSTABLE')
+
+    def window(self,start,duration):
+        return start>0 and start<=self.data.time<start+duration
+
+    def apply_disturbances(self):
+        """Declared, configurable test disturbances (all disabled by default).
+
+        occlusion: the fiducial markers become invisible to the cameras (e.g.
+        smeared); rendering only, physics unchanged. push: an external lateral
+        force on the whole tissue (+y), split evenly over all nodes. knife_push:
+        an external downward force on the knife body (drives an overload).
+        """
+        c=self.cfg;d=self.data
+        occluded=self.window(c.dist_occlusion_start,c.dist_occlusion_duration)
+        if occluded!=self.occluded:
+            rgba=self.marker_rgba.copy()
+            if occluded:rgba[:,3]=0.
+            self.model.geom_rgba[self.marker_geoms]=rgba;self.occluded=occluded
+        if self.window(c.dist_push_start,c.dist_push_duration):
+            d.xfrc_applied[self.ids,1]+=c.dist_push_force/self.tissue.n
+        if self.window(c.dist_knife_push_start,c.dist_knife_push_duration):
+            d.xfrc_applied[self.right.body,2]-=c.dist_knife_push_force
 
     def step_many(self,seconds,extra_force=None):
         for _ in range(round(seconds/self.cfg.dt)):self.step(extra_force)

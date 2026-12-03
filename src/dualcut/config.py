@@ -49,21 +49,38 @@ class Config:
     max_agent_steps: int = 24
     max_recoveries: int = 2
     max_lateral_error: float = 0.008
+    verify_probe_force: float = 3.0
+    verify_probe_distance: float = 0.010
+    verify_follow_ratio: float = 0.03
+    recover_observe_attempts: int = 6
+    # Disturbance injection (sim-time windows; start <= 0 disables).
+    dist_occlusion_start: float = 0.0
+    dist_occlusion_duration: float = 0.0
+    dist_push_start: float = 0.0
+    dist_push_duration: float = 0.0
+    dist_push_force: float = 0.0
+    dist_knife_push_start: float = 0.0
+    dist_knife_push_duration: float = 0.0
+    dist_knife_push_force: float = 0.0
     image_width: int = 640
     image_height: int = 480
     seed: int = 0
     position_jitter: float = 0.0
+    tissue_yaw: float = 0.0
+    yaw_jitter: float = 0.0
+    align_yaw: int = 1
     force_noise: float = 0.0
 
     def validate(self):
         for key,value in self.dump().items():
             if not isinstance(value,(int,float)) or isinstance(value,bool) or not math.isfinite(value):
                 raise ValueError(f'{key} must be finite and numeric')
-        for key in ('control_hz','camera_hz','nx','ny_half','nz','image_width','image_height','max_agent_steps'):
+        for key in ('control_hz','camera_hz','nx','ny_half','nz','image_width','image_height','max_agent_steps','recover_observe_attempts'):
             if not isinstance(getattr(self,key),int) or getattr(self,key)<=0:raise ValueError(f'{key} must be a positive integer')
-        for key in ('length','width','height','node_radius','spring_c','process_stiffness','seam_k','cut_band','seam_tolerance','filter_tau','feed_limit','cut_timeout','max_episode_time'):
+        for key in ('length','width','height','node_radius','spring_c','process_stiffness','seam_k','cut_band','seam_tolerance','filter_tau','feed_limit','cut_timeout','max_episode_time','verify_probe_force','verify_probe_distance','verify_follow_ratio'):
             if getattr(self,key)<=0:raise ValueError(f'{key} must be positive')
-        if min(self.force_noise,self.position_jitter,self.max_recoveries)<0:raise ValueError('noise, jitter and recoveries cannot be negative')
+        if min(self.force_noise,self.position_jitter,self.max_recoveries,self.yaw_jitter)<0:raise ValueError('noise, jitter and recoveries cannot be negative')
+        if self.align_yaw not in (0,1):raise ValueError('align_yaw must be 0 or 1')
         if not 0 < self.dt <= 0.002:
             raise ValueError("dt must be in (0, 0.002]")
         if min(self.nx, self.ny_half, self.nz) < 2:

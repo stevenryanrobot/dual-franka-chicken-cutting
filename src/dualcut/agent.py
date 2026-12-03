@@ -1,7 +1,7 @@
 """Task-level providers. API failures never silently switch to offline mode."""
 import json,os
 
-SKILLS=['observe','stabilize','align','cut','retract','verify','release','abort']
+SKILLS=['observe','stabilize','align','cut','retract','verify','release','recover','abort']
 TOOL={
     'type':'function','name':'execute_skill','description':'Choose one permitted robot skill from the supplied current state.',
     'strict':True,'parameters':{'type':'object','properties':{'skill':{'type':'string','enum':SKILLS}},
@@ -18,7 +18,11 @@ class RulePlanner:
     def choose(self,snapshot):
         state=snapshot['state']
         table={'READY':'observe','OBSERVED':'stabilize','STABILIZED':'align','ALIGNED':'cut',
-               'CUT_DONE':'retract','VERIFIED':'release','PAUSED':'abort'}
+               'CUT_DONE':'retract','VERIFIED':'release'}
+        if state=='PAUSED':
+            # recover is only offered for perception/slip faults and within
+            # the executor's recovery budget; otherwise stay stopped.
+            return 'recover' if 'recover' in snapshot.get('allowed_skills',[]) else 'abort'
         if state=='RETRACTED':
             last=snapshot['recent_results'][-1] if snapshot['recent_results'] else {}
             if last.get('skill')!='verify':return 'verify'
@@ -39,8 +43,8 @@ class GPTPlanner:
         prompt=('You supervise a SIMULATED dual-arm food-cutting task. Choose exactly one skill from allowed_skills. '
                 'Sequence: observe, stabilize, align, cut, retract, verify, release. '
                 'After an incomplete verification, you may observe and repeat at most twice. '
-                'On a safety failure or repeated tool error, abort. Never bypass the allowed list. '
-                'This prototype uses a graph-based simulation verifier, not vision-only completion. '
+                'If PAUSED and recover is allowed (vision loss or slip), you may recover, then align and cut again. After a collision or overload only abort is allowed. Never bypass the allowed list. '
+                'verify uses the verification_mode in the snapshot: vision_probe (RGB-D drag probe, no simulator truth) or oracle_graph (development mode). '
                 'Do not output code or coordinates. Goal: '+self.goal)
         response=self.client.responses.create(model=self.model,instructions=prompt,
                      input=json.dumps(snapshot),tools=[TOOL],tool_choice={'type':'function','name':'execute_skill'},

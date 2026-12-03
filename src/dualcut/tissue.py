@@ -12,6 +12,10 @@ class Tissue:
         rng=np.random.default_rng(cfg.seed)
         shift=rng.uniform(-cfg.position_jitter,cfg.position_jitter,2)
         self.center=np.array([cfg.center_x+shift[0],cfg.center_y+shift[1],cfg.table_z])
+        # Orientation offset of the specimen about world z (declared pose
+        # disturbance); 0 keeps the original world-aligned seam.
+        self.yaw=cfg.tissue_yaw+(rng.uniform(-cfg.yaw_jitter,cfg.yaw_jitter) if cfg.yaw_jitter>0 else 0.)
+        cy,sy=np.cos(self.yaw),np.sin(self.yaw);R=np.array([[cy,-sy,0],[sy,cy,0],[0,0,1]])
         pts=[]; self.index={}
         for side in (0,1):
             ys=np.linspace(-cfg.width/2,-0.001,cfg.ny_half) if side==0 else np.linspace(0.001,cfg.width/2,cfg.ny_half)
@@ -19,7 +23,7 @@ class Tissue:
                 for iy,y in enumerate(ys):
                     for iz,z in enumerate(np.linspace(cfg.node_radius,cfg.node_radius+cfg.height,cfg.nz)):
                         self.index[side,ix,iy,iz]=len(pts)
-                        pts.append(self.center+np.array([x,y,z]))
+                        pts.append(self.center+R@np.array([x,y,z]))
         self.rest=np.asarray(pts); self.n=len(pts)
         edges=[]
         # 13 positive half-neighborhood offsets: edges + shear + body diagonals.

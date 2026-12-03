@@ -11,6 +11,7 @@ def write_json(path,obj):
 def episode(cfg,out,vision='oracle',controller='force',planner='rule',video=False,viewer=False):
     out=Path(out);out.mkdir(parents=True,exist_ok=True)
     write_json(out/'config.json',cfg.dump());start=time.perf_counter();events=[];failure=None;sim=None;handle=None;writer=None
+    verify_log=[];recover_log=[];verification='vision_probe' if vision=='rgbd' else 'oracle_graph'
     provider=None
     def frame(sim):
         nonlocal writer
@@ -44,7 +45,10 @@ def episode(cfg,out,vision='oracle',controller='force',planner='rule',video=Fals
             if executor.state in ('COMPLETE','ABORTED'):break
         if executor.state not in ('COMPLETE','ABORTED'):failure='MAX_AGENT_STEPS'
         write_json(out/'observations.json',executor.observation_log)
+        verify_log=executor.verify_log;recover_log=executor.recover_log;verification=executor.verification_mode
         success=executor.state=='COMPLETE' and sim.tissue.separated
+        if executor.state=='COMPLETE' and not sim.tissue.separated and failure is None:
+            failure='VERIFIED_BUT_NOT_SEPARATED: evaluator graph shows intact seam links'
         if not success and failure is None:
             failures=[e['detail'] for e in events if e['status']=='FAILED']
             failure=failures[-1] if failures else 'TASK_NOT_COMPLETED'
@@ -61,7 +65,7 @@ def episode(cfg,out,vision='oracle',controller='force',planner='rule',video=Fals
             w=csv.DictWriter(f,fieldnames=list(rows[0]));w.writeheader();w.writerows(rows)
     forces=np.array([r['force_z'] for r in rows])
     summary={'success':bool(success),'failure':failure,'planner':planner,'controller':controller,'vision':vision,
-             'verification':'oracle_graph','seed':cfg.seed,'config_sha256':cfg.digest(),
+             'verification':verification,'vision_verified':bool(verification=='vision_probe' and any(v['decision'] for v in verify_log)),'verify_log':verify_log,'recover_log':recover_log,'seed':cfg.seed,'config_sha256':cfg.digest(),
              'wall_seconds':time.perf_counter()-start,'sim_seconds':float(sim.data.time) if sim else 0.,
              'peak_abs_force_N':sim.peak_abs_z if sim else None,
              'peak_force_norm_N':sim.peak_force if sim else None,
