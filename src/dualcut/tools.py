@@ -41,14 +41,20 @@ K6_SEGMENTS=(-0.0533,0.0525,0.1117,0.1477)   # blade collision boxes (heel..tip)
 # (pocketed 6061 aluminium, Ø63 A50 adapter + post + clamp) ~0.15 kg.
 K6_MASS=dict(blade=.13,handle=.09,flange=.05,post=.05,clamp=.05)
 # Bracket geometry (tool frame). The clamp grips the handle at x=CLAMP_X;
-# the flange sits above it at height FLANGE_H, hand axis tilted by
-# FLANGE_PITCH (rad, positive = the arm comes from behind the handle).
+# the flange sits FLANGE_H above the edge on a post swept by FLANGE_PITCH
+# (rad; negative = post leans toward the tip, so the flange ends up at
+# x=-0.048, z=0.160 and the wrist leans over the blade). Chosen by
+# diag/tools_ik_reach.py: 100 % IK, no collisions on the cut workspace grid
+# with the knife tip toward world +x (default tool rotation R=I).
 CLAMP_X=-.106;CLAMP_HALF=.020;CLAMP_TOP=.060
-FLANGE_H=.20;FLANGE_PITCH=0.
+FLANGE_H=.16;FLANGE_PITCH=np.radians(-30.)
 FLANGE_R=.0315;FLANGE_T=.008;POST_HALF=(.012,.008)
 
-# Left support plate (hold_pad): bottom face = left_tcp.
-PAD_HALF=(.045,.020,.005)
+# Left support plate (hold_pad): bottom face = left_tcp. Flange at
+# (0, LEFT_OFFSET, LEFT_HEIGHT) in the left tool frame (round-1 pose: .18,.25).
+PAD_HALF=(.045,.020,.005);LEFT_OFFSET=.18;LEFT_HEIGHT=.25
+# Adapter clocking about the flange axis (only shifts left joint 7).
+LEFT_CLOCK=np.pi/2
 
 def edge_polyline():return np.array(K6_EDGE)
 def spine_polyline():return np.array(K6_SPINE)
@@ -119,8 +125,10 @@ def strip_gripper(hand):
         for k in ('mass','pos','diaginertia','fullinertia','quat'):inertial.attrib.pop(k,None)
         inertial.set('mass','0.001');inertial.set('pos','0 0 0');inertial.set('diaginertia','1e-7 1e-7 1e-7')
 
-def flange_frame(clamp_top=None,height=FLANGE_H,pitch=FLANGE_PITCH,clamp_x=CLAMP_X):
+def flange_frame(clamp_top=None,height=None,pitch=None,clamp_x=None):
     """Flange point F and hand axes (columns) in the right tool frame."""
+    height=FLANGE_H if height is None else height;pitch=FLANGE_PITCH if pitch is None else pitch
+    clamp_x=CLAMP_X if clamp_x is None else clamp_x
     d=np.array([np.sin(pitch),0.,-np.cos(pitch)])           # hand z (flange -> tool)
     xh=np.array([np.cos(pitch),0.,np.sin(pitch)]);yh=np.cross(d,xh)
     C=np.array([clamp_x,0.,CLAMP_TOP if clamp_top is None else clamp_top])
@@ -267,7 +275,9 @@ def add_support_plate(cfg,asset,hand,sensors):
     """Stainless press plate with a bent tube arm and rubber grip. The flat
     bottom box 'hold_pad' is the only contact geometry against the tissue."""
     prefix='left_'
-    F=np.array([0.,.18,.25]);R=np.array([[1.,0,0],[0,-1,0],[0,0,-1]])   # hand axes in tool frame (legacy pose)
+    c,s=np.cos(LEFT_CLOCK),np.sin(LEFT_CLOCK)
+    F=np.array([0.,LEFT_OFFSET,LEFT_HEIGHT])
+    R=np.array([[1.,0,0],[0,-1,0],[0,0,-1]])@np.array([[c,-s,0],[s,c,0],[0,0,1]])   # hand axes in tool frame
     tool=_attach(hand,prefix,F,R);_sensors(tool,sensors,prefix,F,R)
     px,py,pz=PAD_HALF
     _geom(tool,name='hold_pad',type='box',pos=[0,0,pz],size=[px,py,pz],material='tool_steel',contype='16',conaffinity='31',friction='1.3 .01 .001',mass='.12')
@@ -277,7 +287,7 @@ def add_support_plate(cfg,asset,hand,sensors):
     _vis(tool,name='pad_boss',type='cylinder',pos=[0,0,2*pz+.004],size=[.011,.004],material='tool_steel')
     _flange_disc(tool,prefix,F,R,.05)
     # tube arm: stem up from the boss, diagonal toward the flange, vertical to it
-    p0=np.array([0,0,2*pz+.006]);p1=np.array([0,0,.045]);p2=np.array([0,.15,.155]);p3=F+R[:,2]*FLANGE_T
+    p0=np.array([0,0,2*pz+.006]);p1=np.array([0,0,.045]);p2=np.array([0,LEFT_OFFSET-.03,LEFT_HEIGHT-.095]);p3=F+R[:,2]*FLANGE_T
     _vis(tool,name=f'{prefix}arm_0',type='capsule',fromto=np.r_[p0,p1],size=[.008],material='tool_steel')
     for k,(a,b) in enumerate(((p1,p2),(p2,p3)),1):
         _col(tool,name=f'{prefix}arm_{k}',type='capsule',fromto=np.r_[a,b],size=[.008],material='tool_steel',mass='.03')

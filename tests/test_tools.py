@@ -109,7 +109,7 @@ def test_knife6_tcp_is_edge_midpoint(k6):
     assert abs(blade[:,2].max()-prof['spine_z'])<1e-3
     # flange (wrist) behind the TCP on the handle side and above it
     w=_in_tcp(m,d,d.site_xpos[m.site('right_wrist').id])
-    assert w[0]<-.05 and w[2]>.15
+    assert w[0]<-.02 and w[2]>.12
 
 
 def test_knife6_collision_boxes_do_not_reach_below_edge(k6):
@@ -143,4 +143,21 @@ def test_knife6_static_sensor_reads_tool_weight():
             assert np.allclose(f,[0,0,w],atol=.02*w),(arm.prefix,f,w)
         # after bias calibration the contact force is zero at rest
         assert np.linalg.norm(s.contact_force(s.right,False))<.02
+    finally:s.close()
+
+
+@pytest.mark.integration
+def test_knife6_known_tcp_force_gives_r_cross_f():
+    import sys
+    from pathlib import Path
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'diag'))
+    from tools_force_check import apply_at
+    from dualcut.simulation import Simulation
+    s=Simulation(Config(knife_model='knife6'))
+    try:
+        for F in ([0,0,1.],[0,1.,0]):
+            r=apply_at(s,s.right,F)
+            assert r['force_err']<.03 and r['torque_err']<.003,r
+            s.step_many(.3)
+        r=apply_at(s,s.left,[0,0,1.]);assert r['force_err']<.03 and r['torque_err']<.003,r
     finally:s.close()

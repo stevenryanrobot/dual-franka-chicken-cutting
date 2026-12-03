@@ -30,8 +30,9 @@ def shot(s,out,lookat,dist,az,el,w=1280,h=960,fovy=None):
     Image.fromarray(img).save(out);print(out)
 
 if __name__=='__main__':
-    out=ROOT/'runs/tools_preview';out.mkdir(parents=True,exist_ok=True)
-    cfg=Config(knife_model='knife6',image_width=1280,image_height=960)
+    tissue=sys.argv[1] if len(sys.argv)>1 else 'box'
+    out=ROOT/'runs/tools_preview'/('' if tissue=='box' else tissue);out.mkdir(parents=True,exist_ok=True)
+    cfg=Config(knife_model='knife6',tissue_model=tissue,image_width=1280,image_height=960)
     s=Simulation(cfg);c=cfg
     ready_pose(s)
     print('forbidden contacts',s.forbidden_contacts())
