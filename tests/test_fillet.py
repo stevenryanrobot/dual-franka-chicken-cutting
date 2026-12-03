@@ -158,3 +158,17 @@ def test_knife_held_still_in_process_zone_does_no_fracture_work_dynamic(dt):
         sim.cut_enabled=True;e0=t.energy.sum()
         for _ in range(round(2./ex.dt)):ex.tick('hold')
         assert t.energy.sum()-e0<1e-6*t.critical_energy.min()
+
+@pytest.mark.slow
+def test_retry_after_unverified_cut_follows_executed_line():
+    """After a verify that says 'not separated', the next observe keeps the
+    line that was actually cut (no new parallel line)."""
+    from dualcut.simulation import Simulation
+    from dualcut.skills import SkillExecutor
+    with Simulation(Config(cut_timeout=3.)) as sim:
+        ex=SkillExecutor(sim,'rgbd','force')
+        for k in ('observe','stabilize','align','cut','retract'):assert ex.execute(k).status=='OK'
+        line=ex.executed_line;r=ex.execute('verify')
+        assert r.status=='OK' and ex.state=='RETRACTED'          # 3 s stroke: not separated
+        assert ex.execute('observe').status=='OK'
+        assert ex.observation.center==line.center and ex.observation.direction==line.direction

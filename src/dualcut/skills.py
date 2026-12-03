@@ -51,7 +51,7 @@ class SkillExecutor:
 
     def __init__(self,sim,vision='oracle',controller='force',frame_callback=None,frame_every=None):
         self.sim=sim;self.c=sim.cfg;self.vision=vision;self.controller=controller
-        self.state='READY';self.observation=None;self.holding=False;self.hold_ref=None;self.hold_rot=None
+        self.state='READY';self.executed_line=None;self.observation=None;self.holding=False;self.hold_ref=None;self.hold_rot=None
         self.dt=1/self.c.control_hz;self.substeps=max(1,round(self.dt/self.c.dt));self.dt=self.substeps*self.c.dt
         self.hold=Admittance(self.c.hold_force,self.c.hold_gain,.004,.004,self.c.filter_tau)
         self.feed=Admittance(self.c.target_force,self.c.force_gain,self.c.feed_limit,self.c.retract_limit,self.c.filter_tau)
@@ -162,7 +162,15 @@ class SkillExecutor:
         return r
 
     def do_observe(self):
-        self.observation=observe(self.sim,self.vision);self.line_obs=self.observation;self.state='OBSERVED'
+        o=observe(self.sim,self.vision)
+        if self.c.tissue_model=='fillet' and self.state=='RETRACTED' and getattr(self,'executed_line',None) is not None:
+            # Retry after an unverified cut: finish the cut that exists. Re-
+            # estimating the line from the (possibly already separated) meat
+            # gave a new parallel line ~14 mm away and cut off a strip (Isaac,
+            # cut_w3). The meat was held in place since that cut.
+            self.observation=self.line_obs=replace(self.executed_line,timestamp=o.timestamp);self.state='OBSERVED'
+            return f'localized using {self.vision}; retry follows the executed cut line'
+        self.observation=o;self.line_obs=o;self.state='OBSERVED'
         return f'localized using {self.vision}'
 
     def do_stabilize(self):
@@ -254,6 +262,8 @@ class SkillExecutor:
             if err>self.c.max_lateral_error:raise SimulationError('LATERAL_DEVIATION')
             if ref[2]<=bottom+1e-6:on_bottom+=1
             if on_bottom*self.dt>=2.:break
+        # remember the line that was actually cut (fillet retry, see do_observe)
+        self.executed_line=self.observation
         s.cut_enabled=False;self.state='CUT_DONE';return 'bounded cutting stroke ended; separation still requires verification'
 
     def do_retract(self):
@@ -401,7 +411,7 @@ class SkillExecutor:
                 log.setdefault('observe_failures',[]).append(str(e))
                 for _ in range(round(1./self.dt)):self.tick('recover_wait')
         if observation is None:raise SimulationError('RECOVER_FAILED: OBSERVATION_UNCERTAIN persists after retreat')
-        self.observation=observation;self.line_obs=observation;log['observe_attempts']=attempt+1
+        self.observation=observation;self.line_obs=observation;self.executed_line=None;log['observe_attempts']=attempt+1
         # Re-grasp: lift the pad, then press again at the re-observed pose.
         self.holding=False;lp,_=s.left.pose()
         self.move(s.left,[lp[0],lp[1],lp[2]+.02],duration=1.)
