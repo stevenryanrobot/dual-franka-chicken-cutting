@@ -92,7 +92,12 @@ def add_fillet(cfg,tissue,world,asset):
     # Preview skin: hi-res surface bound to the 4 nodes of its embedding tet
     # (barycentric weights; negative extrapolation weights clamped). Fixed
     # topology -> stretches across a cut; replaced by meatrender when present.
-    if getattr(cfg,'fillet_skin',1):
+    if not getattr(cfg,'fillet_skin',0):
+        # Cut-aware dynamic mesh (meatrender): hi-res surface embedded in the
+        # tets, split along broken links, interior material on cut faces.
+        from . import meatrender
+        meatrender.add_assets(asset,tissue);meatrender.add_geoms(world,tissue)
+    else:
         W=np.clip(tissue.embed_w,0,None);W/=W.sum(1,keepdims=True)
         skin=ET.SubElement(asset,'skin',name='fillet_skin',vertex=fmt(tissue.surf_v_rest),face=' '.join(map(str,tissue.surf_f.ravel())),rgba='.96 .74 .70 1',inflate='0',group='1')
         verts={}

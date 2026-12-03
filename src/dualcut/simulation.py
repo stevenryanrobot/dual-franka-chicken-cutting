@@ -15,6 +15,9 @@ class Simulation:
         self.ids=np.array([self.model.body(f'node_{i}').id for i in range(self.tissue.n)])
         self.node_dof=np.array([self.model.jnt_dofadr[self.model.joint(f'node_{i}_0').id] for i in range(self.tissue.n)])
         self.left=Arm(self.model,self.data,'left_');self.right=Arm(self.model,self.data,'right_')
+        if cfg.tissue_model=='fillet' and not cfg.fillet_skin:
+            from .meatrender import MeatRenderer
+            self.meat=MeatRenderer(self.model,self.tissue)
         self.rng=np.random.default_rng(cfg.seed);self.renderer=None;self.knife_velocity=np.zeros(3)
         self.last_knife=np.zeros(3);self.cut_enabled=False;self.rows=[];self.force_bias={};self.torque_bias={}
         self.peak_force=0.;self.peak_hold_force=0.;self.peak_abs_z=0.;self.physics_samples=0
@@ -171,8 +174,8 @@ class Simulation:
         if self.renderer is None:self.renderer=mj.Renderer(self.model,height=self.cfg.image_height,width=self.cfg.image_width)
         if depth:self.renderer.enable_depth_rendering()
         else:self.renderer.disable_depth_rendering()
+        if self.meat is not None:self.meat.update(self.renderer,self.nodes()[0])
         self.renderer.update_scene(self.data,camera=camera)
-        if self.meat is not None:self.meat.draw(self.renderer,self.nodes()[0])
         return self.renderer.render().copy()
 
     def close(self):

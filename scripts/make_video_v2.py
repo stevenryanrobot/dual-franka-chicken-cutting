@@ -41,8 +41,8 @@ class Presenter:
         self.frames=0;self.banner=None
 
     def view(self,cam):
+        if self.sim.meat is not None:self.sim.meat.update(self.r,self.sim.nodes()[0])
         self.r.update_scene(self.sim.data,camera=cam)
-        if self.sim.meat is not None:self.sim.meat.draw(self.r,self.sim.nodes()[0])
         return self.r.render().copy()
 
     def frame(self,sim):
@@ -100,11 +100,6 @@ if __name__=='__main__':
     for kv in a.set:
         k,v=kv.split('=');over[k]=type(getattr(Config,k))(v) if not isinstance(getattr(Config,k),str) else v
     cfg=Config.load(a.config,**over);out=Path(a.out);out.parent.mkdir(parents=True,exist_ok=True);sim=Simulation(cfg);t0=time.perf_counter()
-    try:
-        from dualcut.meatrender import MeatRenderer
-        sim.meat=MeatRenderer(sim.model,sim.tissue)
-    except Exception as e:
-        print('meatrender not used:',repr(e)[:120])
     title=a.title or {'nominal':'knife_6 + chicken breast: RGB-D cut line + wrist force feedback',
            'slip_recover':'Disturbance: chicken pushed 3.5 N at t=13 s -> slip -> explicit RECOVER',
            'occlusion_recover':'Disturbance: camera view lost 2.5 s -> explicit RECOVER'}[a.scenario]

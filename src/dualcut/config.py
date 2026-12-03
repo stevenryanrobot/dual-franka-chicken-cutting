@@ -89,7 +89,7 @@ class Config:
     fl_fiber_fan: float = 0.25      # fibre fan-out across the width
     fl_sep_mass_fraction: float = 0.15
     fl_pad_offset: float = 0.040    # support pad centre distance from the cut line (fillet)
-    fillet_skin: int = 1            # fixed-topology preview skin (0 when meatrender is used)
+    fillet_skin: int = 0            # 1 = fixed-topology preview skin instead of the cut-aware meatrender mesh
     knife_model: str = 'box'
 
     def validate(self):
