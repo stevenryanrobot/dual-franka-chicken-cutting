@@ -17,7 +17,7 @@ Physics:
     No predefined cut surface; the cut goes wherever the knife goes;
   * the process zone is a rate-independent elastoplastic (return-mapping)
     traction per link, as in the first-round fix; its magnitude ramps
-    linearly over a band 2*b below the edge so the resistance is continuous
+    linearly over a short band b ahead of the edge so the resistance is continuous
     with depth; work done against it is fracture energy; a link breaks when
     its energy reaches Gc(theta) * A_link. Damage is monotone;
   * blade side faces push nodes out of the blade slab (one-sided penalty +
@@ -182,12 +182,13 @@ class FilletTissue:
         alive=self.damage<1
         a,b=self.edges.T
         ya,yb=loc[a,1],loc[b,1]
-        cross=alive&(ya*yb<0)
+        # a node exactly on the plane counts as the + side
+        cross=alive&((ya>=0)!=(yb>=0))
         t=np.where(cross,ya/np.where(cross,ya-yb,1.),0.)
         cp=loc[a]+t[:,None]*(loc[b]-loc[a])
         ze=self.edge_z(cp[:,0]); depth=ze-cp[:,2]          # >0: below the edge (ahead)
         band=c.fl_band
-        active=cross&(cp[:,0]>=bl['x_min'])&(cp[:,0]<=bl['x_max'])&(depth<=2*band)&(cp[:,2]<=bl['spine_z'])
+        active=cross&(cp[:,0]>=bl['x_min'])&(cp[:,0]<=bl['x_max'])&(depth<band)&(cp[:,2]<=bl['spine_z'])
         self.traction[~active]=0.
         idx=np.flatnonzero(active)
         if len(idx):
@@ -196,8 +197,11 @@ class FilletTissue:
             vm=(1-ti)*v[a[idx]]+ti*v[b[idx]]
             vk=knife_vel+np.cross(om,pw-knife_pos)
             rv=(vk-vm)@R
-            w=np.clip(1-depth[idx]/(2*band),0.,1.)
-            M=self.critical_energy[idx]/band*w
+            # Linear ramp over the last `band` ahead of the edge, full behind it:
+            # integral of M over the ramp = Ecrit, so a link at the cutting
+            # edge has just broken (no lag), and nothing acts farther ahead.
+            w=np.clip(1-depth[idx]/band,0.,1.)
+            M=2*self.critical_energy[idx]/band*w
             s=c.slice_factor;rs=np.sqrt(s);k=c.process_stiffness
             eta=np.c_[rs*rv[:,0],rv[:,2]]*dt
             trial=self.traction[idx]-k*eta
@@ -273,7 +277,7 @@ class FilletTissue:
 
     def update_progress(self,p,knife_pos,knife_rotation):
         loc=(p-knife_pos)@knife_rotation;a,b=self.edges.T
-        alive=self.damage<1;cr=alive&(loc[a,1]*loc[b,1]<0)
+        alive=self.damage<1;cr=alive&((loc[a,1]>=0)!=(loc[b,1]>=0))
         cp=loc[a]+(loc[a,1]/np.where(cr,loc[a,1]-loc[b,1],1.))[:,None]*(loc[b]-loc[a])
         bl=self.blade;cr&=(cp[:,0]>=bl['x_min'])&(cp[:,0]<=bl['x_max'])
         self._straddle=int(np.count_nonzero(cr))

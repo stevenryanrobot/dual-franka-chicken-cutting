@@ -81,7 +81,7 @@ class Config:
     fl_bulk: float = 3000.0         # tet volume-preservation modulus (Pa)
     fl_gc: float = 15.0             # fracture energy per area, links across fibre (J/m^2)
     fl_gc_ratio: float = 3.0        # along-fibre / across-fibre fracture energy
-    fl_band: float = 0.006          # process-zone ramp half-length b (ramp 2b below the edge)
+    fl_band: float = 0.004          # process-zone ramp length b ahead of the edge (m)
     fl_contact_k: float = 200.0     # blade side-face penalty (N/m)
     fl_contact_c: float = 0.02      # blade side-face damping (N s/m)
     fl_contact_margin: float = 0.0015
