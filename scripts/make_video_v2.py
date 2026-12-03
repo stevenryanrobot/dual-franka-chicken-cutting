@@ -18,7 +18,7 @@ from dualcut.vision import observe
 
 W,H,FPS=1280,720,25
 SCEN={'nominal':{},
-      'slip_recover':{'dist_push_start':13.,'dist_push_duration':.4,'dist_push_force':3.5},
+      'slip_recover':{'dist_push_start':13.,'dist_push_duration':.2,'dist_push_force':2.5},
       'occlusion_recover':{'dist_occlusion_start':13.,'dist_occlusion_duration':2.5}}
 
 def free_cam(look,pos):
@@ -101,7 +101,7 @@ if __name__=='__main__':
         k,v=kv.split('=');over[k]=type(getattr(Config,k))(v) if not isinstance(getattr(Config,k),str) else v
     cfg=Config.load(a.config,**over);out=Path(a.out);out.parent.mkdir(parents=True,exist_ok=True);sim=Simulation(cfg);t0=time.perf_counter()
     title=a.title or {'nominal':'knife_6 + chicken breast: RGB-D cut line + wrist force feedback',
-           'slip_recover':'Disturbance: chicken pushed 3.5 N at t=13 s -> slip -> explicit RECOVER',
+           'slip_recover':'Disturbance: chicken pushed 2.5 N for 0.2 s at t=13 s -> slip -> explicit RECOVER',
            'occlusion_recover':'Disturbance: camera view lost 2.5 s -> explicit RECOVER'}[a.scenario]
     note=a.note or 'MuJoCo 4.1 real dynamic sim | synthetic tet-link chicken model (parameters not calibrated) | knife_6 CC BY 4.0'
     ex=SkillExecutor(sim,a.vision,'force',frame_every=round(cfg.control_hz/FPS));P=Presenter(sim,ex,out,title,note);ex.callback=P.frame

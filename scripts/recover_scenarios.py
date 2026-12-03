@@ -22,6 +22,21 @@ SCENARIOS=[
  ('knife_overload_15N',{'dist_knife_push_start':13.,'dist_knife_push_duration':.5,'dist_knife_push_force':15.},'overload: no recover offered -> abort'),
 ]
 
+# Fillet (0.141 kg vs 0.2 kg box): the 3.5 N / 0.4 s box push slides the
+# fillet out from under the pad and off the board, so the slip pushes were
+# re-chosen on tuning seed 1000 (runs/pp_*: 2.5 N / 0.2 s -> ~50 mm slip, stays
+# on the board). 3.5 N / 0.4 s is kept as the 'lost' case.
+SCENARIOS_FILLET=[
+ ('occlusion_2.5s_during_cut',{'dist_occlusion_start':13.,'dist_occlusion_duration':2.5},'recover -> complete'),
+ ('occlusion_6s_during_cut',{'dist_occlusion_start':13.,'dist_occlusion_duration':6.},'recover (several observe attempts) -> complete'),
+ ('occlusion_persistent',{'dist_occlusion_start':13.,'dist_occlusion_duration':200.},'recover fails safely -> abort'),
+ ('slip_push_2.5N_early',{'dist_push_start':13.,'dist_push_duration':.2,'dist_push_force':2.5},'recover -> complete'),
+ ('slip_push_2.5N_late',{'dist_push_start':16.,'dist_push_duration':.2,'dist_push_force':2.5},'recover -> complete'),
+ ('slip_push_2.5N_seed501',{'seed':501,'position_jitter':.004,'yaw_jitter':.08,'dist_push_start':14.,'dist_push_duration':.2,'dist_push_force':2.5},'recover -> complete'),
+ ('slip_push_3.5N_lost',{'dist_push_start':13.,'dist_push_duration':.4,'dist_push_force':3.5},'tissue leaves workspace -> recover fails safely -> abort'),
+ ('knife_overload_15N',{'dist_knife_push_start':13.,'dist_knife_push_duration':.5,'dist_knife_push_force':15.},'overload: no recover offered -> abort'),
+]
+
 def run(item,root):
     import os;os.environ.setdefault('MUJOCO_GL','egl')
     from dualcut.config import Config
@@ -36,7 +51,7 @@ def run(item,root):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--out',default='runs/recover_scenarios');p.add_argument('--jobs',type=int,default=8);p.add_argument('--legacy',action='store_true');a=p.parse_args()
-    items=[(n,{**o,'_legacy':True} if a.legacy else o,e) for n,o,e in SCENARIOS]
+    items=[(n,{**o,'_legacy':True},e) for n,o,e in SCENARIOS] if a.legacy else list(SCENARIOS_FILLET)
     root=Path(a.out);root.mkdir(parents=True,exist_ok=True)
     with ProcessPoolExecutor(a.jobs) as ex:rows=list(ex.map(run,items,[root]*len(items)))
     (root/'RECOVER.json').write_text(json.dumps(rows,indent=2)+'\n')
