@@ -9,7 +9,7 @@ from dualcut.config import Config
 from dualcut.run import episode,report,write_json
 
 p=argparse.ArgumentParser();p.add_argument('--out',default='runs/acceptance');p.add_argument('--full',action='store_true')
-p.add_argument('--legacy',action='store_true',help='first-round box tissue + box knife');a=p.parse_args()
+p.add_argument('--legacy',action='store_true',help='first-round box tissue + box knife');p.add_argument('--jobs',type=int,default=1);a=p.parse_args()
 base={'tissue_model':'box','knife_model':'box'} if a.legacy else {}
 root=Path(a.out)
 dt0=Config(**base).dt     # model default step (fillet 0.5 ms, box 1 ms)
@@ -24,10 +24,13 @@ if a.full:
     cases += [(f'position_{seed}',{'seed':seed,'position_jitter':.004},'rgbd','force') for seed in range(100,105)]
     cases += ([(f'material_{gc}',{'fracture_gc':gc},'oracle','force') for gc in (8.,18.)] if a.legacy else
               [(f'material_{gc}',{'fl_gc':gc},'oracle','force') for gc in (10.,22.)])
-results=[]
-for name,overrides,vision,control in cases:
-    result=episode(Config.load(**{**base,**overrides}),root/name,vision,control)
-    results.append({'case':name,**result})
+def _run(item):
+    name,overrides,vision,control=item
+    return {'case':name,**episode(Config.load(**{**base,**overrides}),root/name,vision,control)}
+if a.jobs>1:
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor(a.jobs) as ex:results=list(ex.map(_run,cases))   # same order as cases
+else:results=[_run(c) for c in cases]
 checks={r['case']:r['success'] for r in results}
 nominal=results[0];half=next(r for r in results if r['case']=='half_step')
 checks['time_step_force_convergence']=abs(half['peak_force_norm_N']-nominal['peak_force_norm_N'])/max(nominal['peak_force_norm_N'],.01)<.15
