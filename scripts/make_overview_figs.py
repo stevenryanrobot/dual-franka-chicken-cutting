@@ -198,6 +198,10 @@ def readme(out,sim,cfg,checks):
     L.append(f'| 法兰（传感器 site）相对 TCP（工具系） | {f(1e3*rt,1)} mm | {f(1e3*lt,1)} mm |')
     L.append('| 碰撞体 | '+'；'.join(geomrow(n) for n in coll('right_tool'))+'。视觉网格 `knife6_visual` 只显示（contype 0，无质量） | '+'；'.join(geomrow(n) for n in coll('left_tool'))+'。加强筋、凸台、握把只显示 |')
     L.append('\n鸡胸的“被刀切”和刀侧面推开两半都不是 MuJoCo 碰撞，而是 FilletTissue 按刃口扫过的连接计算过程区力、按刀面计算单侧罚函数（作用力与反作用力加到节点和刀 body 上，腕部传感器因此测得切割阻力；见 VALIDATION.md）。\n')
+    L.append('## Isaac Sim 同角度总览（5_isaac_overview.png）\n')
+    L.append('由 `isaac/v2_overview_fig.py`（Isaac Sim 5.1.0，PhysX CPU，RTX 渲染）在同一默认配置上跑同一技能序列 observe→stabilize→align（RGB-D），用与图 1 相同的相机位姿与 45° 垂直视场角渲染 2400×1350 原图（`isaac_raw/isaac_overview_raw.png`）；'
+             '`scripts/annotate_isaac_overview.py` 用 Isaac 测得关节角下的模型位姿（`isaac_raw/isaac_overview_anchors.json`）按同一针孔模型投影标注。Isaac 中的感知相机位姿/视场角与 MuJoCo 标定相同；'
+             '腕部力/力矩来自 PhysX 工具连杆的入射关节力（法兰处固定关节），转到世界系后同样扣除静止偏置。Isaac 侧没有分割图校验，标注对齐靠目视（三色轴落在法兰、视锥落在砧板面）。两边的支撑力、肉的位置略有不同（独立物理引擎）。\n')
     return L
 
 def main():
