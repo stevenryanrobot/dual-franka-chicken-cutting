@@ -25,14 +25,19 @@ def test_no_damage_without_motion_or_contact():
 
 def test_cutting_conserves_force_and_energy():
     t=Tissue(Config());p=t.rest;v=np.zeros_like(p);knife=p[t.seams[0]].mean(axis=0)
-    velocity=np.array([.01,0,-.005]);dt=.001
-    nf,kf=t.cutting_forces(p,v,knife,velocity,np.eye(3),dt)
-    assert np.linalg.norm(nf.sum(axis=0)+kf)<1e-10
-    assert np.dot(kf,velocity)<0
-    assert np.isclose(t.energy.sum(),-np.dot(kf,velocity)*dt)
-    previous=t.damage.copy();t.cutting_forces(p,v,knife,velocity,np.eye(3),dt)
-    assert np.all(t.damage>=previous)
-    t.reset();assert np.all(t.damage==0)
+    velocity=np.array([.01,0,-.005]);dt=.001;work=0.;previous=t.damage.copy()
+    for _ in range(200):
+        nf,kf=t.cutting_forces(p,v,knife,velocity,np.eye(3),dt)
+        assert np.linalg.norm(nf.sum(axis=0)+kf)<1e-10
+        assert np.dot(kf,velocity)<=0
+        work+=-np.dot(kf,velocity)*dt
+        assert np.all(t.damage>=previous);previous=t.damage.copy()
+    assert t.energy.sum()>0
+    # Knife work = fracture (plastic) energy + recoverable process-zone energy
+    # + non-negative O(dt) backward-Euler dissipation.
+    stored=t.energy.sum()+t.process_zone_energy()
+    assert work>=stored-1e-12 and work-stored<.01*work
+    t.reset();assert np.all(t.damage==0) and np.all(t.traction==0)
 
 def test_admittance_direction_limits_and_nan():
     c=Admittance(3,.01,.005,.002,.001)

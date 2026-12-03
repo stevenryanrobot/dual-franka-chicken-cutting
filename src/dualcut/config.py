@@ -27,6 +27,7 @@ class Config:
     cut_band: float = 0.008
     seam_tolerance: float = 0.005
     slice_factor: float = 0.15
+    process_stiffness: float = 1000.0
     table_z: float = 0.12
     center_x: float = 0.45
     center_y: float = 0.0
@@ -60,7 +61,7 @@ class Config:
                 raise ValueError(f'{key} must be finite and numeric')
         for key in ('control_hz','camera_hz','nx','ny_half','nz','image_width','image_height','max_agent_steps'):
             if not isinstance(getattr(self,key),int) or getattr(self,key)<=0:raise ValueError(f'{key} must be a positive integer')
-        for key in ('length','width','height','node_radius','spring_c','seam_k','cut_band','seam_tolerance','filter_tau','feed_limit','cut_timeout','max_episode_time'):
+        for key in ('length','width','height','node_radius','spring_c','process_stiffness','seam_k','cut_band','seam_tolerance','filter_tau','feed_limit','cut_timeout','max_episode_time'):
             if getattr(self,key)<=0:raise ValueError(f'{key} must be positive')
         if min(self.force_noise,self.position_jitter,self.max_recoveries)<0:raise ValueError('noise, jitter and recoveries cannot be negative')
         if not 0 < self.dt <= 0.002:

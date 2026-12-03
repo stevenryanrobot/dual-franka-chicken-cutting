@@ -9,11 +9,13 @@ from dualcut.agent import GPTPlanner,RulePlanner
 
 def test_cut_balances_angular_momentum():
     t=Tissue(Config());p=t.rest.copy();k=p[t.seams[4]].mean(0)+[.01,0,.001]
-    f,knife=t.cutting_forces(p,np.zeros_like(p),k,np.array([.02,0,-.01]),np.eye(3),.001)
-    torque=np.cross(p,f).sum(0)+np.cross(k,knife)+t.last_knife_torque
-    assert np.allclose(f.sum(0)+knife,0,atol=1e-12)
-    assert np.allclose(torque,0,atol=1e-12)
-    assert t.energy.sum()>0
+    # Elastoplastic process zone: load past yield, check balance every step.
+    for _ in range(60):
+        f,knife=t.cutting_forces(p,np.zeros_like(p),k,np.array([.02,0,-.01]),np.eye(3),.001)
+        torque=np.cross(p,f).sum(0)+np.cross(k,knife)+t.last_knife_torque
+        assert np.allclose(f.sum(0)+knife,0,atol=1e-12)
+        assert np.allclose(torque,0,atol=1e-12)
+    assert np.linalg.norm(knife)>0 and t.energy.sum()>0
 
 def test_damage_monotone_reset_and_area_scaling():
     t=Tissue(Config());p=t.rest;k=p[t.seams[4]].mean(0)

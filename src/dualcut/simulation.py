@@ -70,10 +70,15 @@ class Simulation:
     def step(self,extra_force=None):
         c=self.cfg;d=self.data
         d.xfrc_applied[:]=0;d.qfrc_applied[:]=0
+        # Split step: positions, body velocities and qvel are evaluated at the
+        # same instant before the explicit material/cutting forces are formed
+        # (after a plain mj_step, xpos lags qvel by one step).
+        mj.mj_step1(self.model,d)
         p,v=self.nodes();forces=self.tissue.elastic_forces(p,v)
-        kp,kR=self.right.pose();kv=(kp-self.last_knife)/c.dt;self.last_knife=kp.copy();self.knife_velocity=kv
+        kp,kR=self.right.pose()
         velocity=np.zeros(6)
-        mj.mj_objectVelocity(self.model,d,mj.mjtObj.mjOBJ_BODY,self.right.body,velocity,0)
+        mj.mj_objectVelocity(self.model,d,mj.mjtObj.mjOBJ_SITE,self.right.site,velocity,0)
+        kv=velocity[3:].copy();self.last_knife=kp.copy();self.knife_velocity=kv
         cut,kf=self.tissue.cutting_forces(p,v,kp,kv,kR,c.dt,self.cut_enabled,velocity[:3])
         d.xfrc_applied[self.ids,:3]=forces+cut
         d.xfrc_applied[self.right.body,:3]+=kf
@@ -82,7 +87,7 @@ class Simulation:
             d.xfrc_applied[self.right.body,:3]+=np.asarray(extra_force)
         # Counteract robot gravity through generalized force, not the sensor path.
         for arm in (self.left,self.right):d.qfrc_applied[arm.didx]=d.qfrc_bias[arm.didx]
-        mj.mj_step(self.model,d)
+        mj.mj_step2(self.model,d)
         if self.force_bias:
             force=self.contact_force(self.right,False);hold=self.contact_force(self.left,False)
             self.peak_force=max(self.peak_force,float(np.linalg.norm(force)))

@@ -41,6 +41,11 @@ class Tissue:
     def reset(self):
         self.energy=np.zeros(len(self.seams)); self.damage=np.zeros(len(self.seams))
         self.last_knife_force=np.zeros(3); self.last_knife_torque=np.zeros(3); self.last_power=0.0
+        self.traction=np.zeros((len(self.seams),2))
+
+    def process_zone_energy(self):
+        """Recoverable elastic energy stored in the process zone (J)."""
+        return float(np.sum(self.traction**2)/(2*self.cfg.process_stiffness))
 
     def elastic_forces(self, p, v):
         out=np.zeros_like(p)
@@ -64,32 +69,47 @@ class Tissue:
         cfg=self.cfg; node=np.zeros_like(p); total=np.zeros(3)
         self.last_power=0.0;self.last_knife_torque=np.zeros(3)
         if not enabled:
-            self.last_knife_force=total; return node,total
+            self.traction[:]=0.; self.last_knife_force=total; return node,total
         a,b=self.seams.T; mid=(p[a]+p[b])/2; vmid=(v[a]+v[b])/2
         local=(mid-knife_pos)@knife_rotation
         # Edge passes through a narrow process zone; no damage just from time.
         active=(np.abs(local[:,0])<=cfg.knife_half_length)&(np.abs(local[:,1])<=cfg.seam_tolerance)&(np.abs(local[:,2])<=cfg.cut_band)&(self.damage<1)
+        # Links outside the process zone carry no traction (elastic state reset).
+        self.traction[~active]=0.
+        s=cfg.slice_factor;rs=np.sqrt(s);k=cfg.process_stiffness
         for j in np.flatnonzero(active):
             point_velocity=knife_vel if knife_omega is None else knife_vel+np.cross(knife_omega,mid[j]-knife_pos)
             rv=(point_velocity-vmid[j])@knife_rotation
-            downward=min(float(rv[2]),0.0)
-            effective=np.array([cfg.slice_factor*rv[0],0.,downward])
-            speed=np.sqrt(cfg.slice_factor*rv[0]**2+downward**2)
-            if speed<1e-7: continue
             # Smooth spatial weight, finite positive fracture energy per area.
             w=max(0.,1-abs(local[j,2])/cfg.cut_band)
             magnitude=cfg.fracture_gc*self.area/cfg.process_length*w
-            f_local=-magnitude*effective/speed
-            work=max(0.,-float(np.dot(f_local,rv))*dt)
+            # Elastoplastic (return-mapping) process zone. Scaled coordinates
+            # tau=(f_x/sqrt(s), f_z), eta=(sqrt(s) dx, dz) make the original
+            # rate-independent dissipation potential M*sqrt(s vx^2+vz^2)
+            # isotropic: yield |tau|<=M, elastic tau=-k*eta. Steady slip gives
+            # exactly the original traction; k->inf recovers the rigid-plastic
+            # law. Unlike the explicit velocity-sign law, the traction cannot
+            # flip within one step, so it does not chatter at 2*dt.
+            eta=np.array([rs*rv[0],rv[2]])*dt
+            trial=self.traction[j]-k*eta
+            # Unilateral: the zone resists downward knife motion only.
+            trial[1]=max(trial[1],0.)
+            norm=float(np.hypot(*trial))
+            if norm>magnitude:
+                new=trial*(magnitude/norm) if norm>0 else trial*0.
+                work=magnitude*(norm-magnitude)/k
+            else:
+                new=trial;work=0.
             remaining=max(0.,self.critical_energy-self.energy[j])
-            if work>remaining and work>0:
-                f_local*=remaining/work; work=remaining
+            work=min(work,remaining)
+            self.traction[j]=new
+            f_local=np.array([rs*new[0],0.,new[1]])
             f=f_local@knife_rotation.T
             total+=f; node[a[j]]-=f/2; node[b[j]]-=f/2
             self.last_knife_torque+=np.cross(mid[j]-knife_pos,f)
             self.energy[j]=min(self.critical_energy,self.energy[j]+work)
             self.damage[j]=min(1.,self.energy[j]/self.critical_energy)
-            if self.damage[j]>1-1e-10: self.damage[j]=1.
+            if self.damage[j]>1-1e-10: self.damage[j]=1.;self.traction[j]=0.
             self.last_power+=work/dt
         self.last_knife_force=total.copy()
         return node,total
