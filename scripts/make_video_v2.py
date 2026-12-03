@@ -33,7 +33,7 @@ class Presenter:
         m.vis.global_.offwidth=max(m.vis.global_.offwidth,W);m.vis.global_.offheight=max(m.vis.global_.offheight,H)
         self.r=mj.Renderer(m,400,640)
         cx,tz=c.center_x,c.table_z
-        self.cam_over=free_cam([cx,0,tz+.02],[cx+.40,.26,tz+.30])
+        self.cam_over=free_cam([cx,0,tz+.02],[cx+.30,.21,tz+.23])
         self.cam_close=free_cam([cx,0.,tz+.012],[cx+.17,.045,tz+.06])
         self.meat=getattr(sim,'meat',None)
         self.hist=[];self.ff=subprocess.Popen(['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),
@@ -85,9 +85,15 @@ def present_spread(ex,P,dist=.03):
     dynamics; not part of the task or its success criterion."""
     P.banner=f'presentation step (after COMPLETE): support arm pulls its half {dist*1000:.0f} mm away'
     ex.observation=observe(ex.sim,'rgbd' if ex.vision=='rgbd' else 'oracle');ex.do_stabilize()
+    # Press with the vision-probe force (3 N): at the 1 N hold force the pad's
+    # friction on the meat (1.3 x 1 N) does not exceed the board friction under
+    # that half (~0.8 x 1.7 N), so the pad would slide over the meat.
+    ex.hold.target=ex.c.verify_probe_force
+    for _ in range(round(1./ex.dt)):ex.tick('presentation_press')
     _,n,_=seam_frame(ex.observation);base=ex.hold_ref[:2].copy();m=round(3./ex.dt)
     for j in range(m):ex.hold_ref[:2]=base-dist*min(1.,(j+1)/(.8*m))*n;ex.tick('presentation_spread')
     for _ in range(round(1./ex.dt)):ex.tick('presentation_spread')
+    ex.hold.target=ex.c.hold_force
     ex.holding=False;p,_=ex.sim.left.pose();ex.move(ex.sim.left,[p[0],p[1],p[2]+.06],duration=2.)
     for _ in range(round(1.5/ex.dt)):ex.tick('presentation_hold')
 
