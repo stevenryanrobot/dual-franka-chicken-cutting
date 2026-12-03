@@ -9,7 +9,9 @@
 - **实际虚拟力传感器 + 导纳控制**：材料反力真的施加到动态刀具，并进入 MuJoCo 腕部 force/torque sensor；相反力与力矩作用于组织。
 - **RGB-D + 有标记切线跟踪**：使用渲染颜色、深度和相机标定；可见标记与切缝之间有已知偏移。另有 `oracle` 开发模式。
 - **规则/GPT 两种任务规划器**：GPT 通过受约束工具调用选择技能；底层控制在本地运行，不依赖逐步网络响应。
-- **当前完成判定为仿真断裂图验证**，单独标为 `oracle_graph`。RGB-D 切线跟踪成功不等于视觉独立判定切开成功。
+- **完成判定**：`rgbd` 模式用撤刀后的 RGB-D 拖动探测 `vision_probe`（不读断裂图，混淆矩阵见 VALIDATION C 节）；`oracle` 开发模式仍为 `oracle_graph`。评估器另用断裂图真值判定 `success`。
+- **显式 recover 技能**：视觉丢失/滑移/偏线时停刀、预检撤离路径、撤刀、重新观察、重新压持；碰撞/超载只允许 abort。
+- 规模实验：`python scripts/formal_experiment.py`；视觉判定混淆矩阵：`scripts/verify_confusion.py`；恢复扰动：`scripts/recover_scenarios.py`；演示视频：`scripts/make_video.py`。
 
 ## 1. 安装
 
@@ -40,7 +42,7 @@ MUJOCO_GL=egl python -m pytest -q
 
 失败退出码是 2；不要把失败当作成功演示。具体异常在运行目录的 `summary.json`、`error.txt`（若有）和 CSV 中。
 
-已知：此次 12 个端到端任务全部完成，但 `acceptance.py` 的力峰值步长收敛检查未过，因此全量验收仍返回 2；这是已记录的物理验证问题，不等于安装失败。见 `VALIDATION.md`。
+更新（DexLab 2026-12-02）：步长收敛问题已修复（显式过程区抖振 → 一致状态分步 + 弹塑性过程区），`acceptance.py --full` 12/12 且两个步长门通过、退出码 0。见 `VALIDATION.md` B 节。
 
 ## 3. 图像和可视化
 
@@ -105,6 +107,6 @@ dualcut report runs/my_batch
 
 刀刃与组织之间使用预设切面上的自定义过程区阻力；没有任意位置的完整刀面—软体碰撞、组织自接触或材料体积约束。表面由两个独立 skin 构成，断裂发生在连接刚度/拓扑层；可能看不到夸张的两块分开动画。没有隐藏位置固定约束，也不通过改 mesh 或计时器伪造断裂。
 
-规划为局部航点 + IK + 碰撞预检，不能称为通用 OMPL/RRT 避障。小幅切线移动由视觉更新；明显滑移、失去视觉、超载等会停止。只有未切透后的有限重试已经实现；碰撞/超载后不做盲目自动恢复。
+规划为局部航点 + IK + 碰撞预检，不能称为通用 OMPL/RRT 避障。小幅切线移动（含偏航）由视觉更新；失去视觉、明显滑移、偏线会停刀并可走 recover；超载/碰撞后不做自动恢复，只能中止。
 
 Isaac Sim 移植接口和测试步骤见 `docs/ISAAC_PORT.md`；此包没有经过验证的 Isaac 后端。当前所有可运行入口使用 MuJoCo。
