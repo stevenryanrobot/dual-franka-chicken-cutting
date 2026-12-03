@@ -1,0 +1,699 @@
+{
+  "success": true,
+  "failure": null,
+  "planner": "rule",
+  "controller": "force",
+  "vision": "rgbd",
+  "verification": "vision_probe",
+  "vision_verified": true,
+  "verify_log": [
+    {
+      "t": 44.97999999998587,
+      "mode": "vision_probe",
+      "decision": true,
+      "pad_dy_m": -0.009844431378740949,
+      "marker_dy_m": 0.0,
+      "follow_ratio": 0.0,
+      "segment_follow_ratios": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "segment_shift_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graph_truth_separated": true,
+      "graph_truth_broken_fraction": 1.0
+    }
+  ],
+  "recover_log": [
+    {
+      "fault": "LATERAL_DEVIATION",
+      "t_start": 13.219999999998112,
+      "retract_path": "confirmed",
+      "knife_parked": true,
+      "observe_attempts": 1,
+      "t_end": 24.520000000006984,
+      "support_force_N": 1.0008826023378141
+    }
+  ],
+  "seed": 0,
+  "config_sha256": "27d80cc560f5891c674c67ec10f757663513caffa5180e0d0533be44dcdb0e0b",
+  "wall_seconds": 22.560835561016575,
+  "sim_seconds": 47.179999999980744,
+  "peak_abs_force_N": 1.889907938067821,
+  "peak_force_norm_N": 1.9414348225043812,
+  "peak_hold_force_norm_N": 3.1233227210007106,
+  "max_lateral_error_m": 0.010410439750877402,
+  "forbidden_contact_events": 0,
+  "peak_sample_rate_hz": 1000.0,
+  "force_percentile_sample_rate_hz": 100,
+  "force_p95_N": 0.6861347807017601,
+  "broken_fraction": 1.0,
+  "events": [
+    {
+      "choice": "observe",
+      "decision_wall_seconds": 2.234010025858879e-06,
+      "provider": "rule",
+      "input": {
+        "state": "READY",
+        "allowed_skills": [
+          "abort",
+          "observe"
+        ],
+        "fault": null,
+        "observation": null,
+        "force_z_N": 0.0,
+        "hold_force_z_N": 0.0,
+        "recent_results": [],
+        "verification_mode": "vision_probe"
+      },
+      "skill": "observe",
+      "status": "OK",
+      "detail": "localized using rgbd",
+      "sim_time": 0.4000000000000003,
+      "state": "OBSERVED"
+    },
+    {
+      "choice": "stabilize",
+      "decision_wall_seconds": 3.305962309241295e-06,
+      "provider": "rule",
+      "input": {
+        "state": "OBSERVED",
+        "allowed_skills": [
+          "abort",
+          "observe",
+          "stabilize"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.4524534137163704,
+            0.000672648518478397
+          ],
+          "surface_z": 0.15502585940800703,
+          "direction": [
+            0.9999996935289307,
+            -0.0007829061531485648,
+            0.0
+          ],
+          "confidence": 1.0,
+          "mode": "rgbd",
+          "timestamp": 0.4000000000000003,
+          "support_offset": 0.027,
+          "support_z": null
+        },
+        "force_z_N": 0.0,
+        "hold_force_z_N": 0.0,
+        "recent_results": [
+          {
+            "skill": "observe",
+            "status": "OK",
+            "detail": "localized using rgbd",
+            "sim_time": 0.4000000000000003,
+            "state": "OBSERVED"
+          }
+        ],
+        "verification_mode": "vision_probe"
+      },
+      "skill": "stabilize",
+      "status": "OK",
+      "detail": "support force 1.01 N",
+      "sim_time": 7.690000000000903,
+      "state": "STABILIZED"
+    },
+    {
+      "choice": "align",
+      "decision_wall_seconds": 1.8530990928411484e-06,
+      "provider": "rule",
+      "input": {
+        "state": "STABILIZED",
+        "allowed_skills": [
+          "abort",
+          "align",
+          "observe",
+          "release"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.4524534137163704,
+            0.000672648518478397
+          ],
+          "surface_z": 0.15502585940800703,
+          "direction": [
+            0.9999996935289307,
+            -0.0007829061531485648,
+            0.0
+          ],
+          "confidence": 1.0,
+          "mode": "rgbd",
+          "timestamp": 0.4000000000000003,
+          "support_offset": 0.027,
+          "support_z": null
+        },
+        "force_z_N": 0.0,
+        "hold_force_z_N": 1.013542918854243,
+        "recent_results": [
+          {
+            "skill": "observe",
+            "status": "OK",
+            "detail": "localized using rgbd",
+            "sim_time": 0.4000000000000003,
+            "state": "OBSERVED"
+          },
+          {
+            "skill": "stabilize",
+            "status": "OK",
+            "detail": "support force 1.01 N",
+            "sim_time": 7.690000000000903,
+            "state": "STABILIZED"
+          }
+        ],
+        "verification_mode": "vision_probe"
+      },
+      "skill": "align",
+      "status": "OK",
+      "detail": "knife aligned",
+      "sim_time": 10.509999999999614,
+      "state": "ALIGNED"
+    },
+    {
+      "choice": "cut",
+      "decision_wall_seconds": 1.2221280485391617e-06,
+      "provider": "rule",
+      "input": {
+        "state": "ALIGNED",
+        "allowed_skills": [
+          "abort",
+          "cut",
+          "retract"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.4525276010034226,
+            0.0013276602857621965
+          ],
+          "surface_z": 0.15476732957241895,
+          "direction": [
+            0.9999999999993727,
+            -1.119996428830005e-06,
+            0.0
+          ],
+          "confidence": 0.69,
+          "mode": "rgbd",
+          "timestamp": 10.509999999999614,
+          "support_offset": 0.027,
+          "support_z": null
+        },
+        "force_z_N": -6.928789361437815e-05,
+        "hold_force_z_N": 0.9999964549079832,
+        "recent_results": [
+          {
+            "skill": "observe",
+            "status": "OK",
+            "detail": "localized using rgbd",
+            "sim_time": 0.4000000000000003,
+            "state": "OBSERVED"
+          },
+          {
+            "skill": "stabilize",
+            "status": "OK",
+            "detail": "support force 1.01 N",
+            "sim_time": 7.690000000000903,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 10.509999999999614,
+            "state": "ALIGNED"
+          }
+        ],
+        "verification_mode": "vision_probe"
+      },
+      "skill": "cut",
+      "status": "FAILED",
+      "detail": "LATERAL_DEVIATION",
+      "sim_time": 13.219999999998112,
+      "state": "PAUSED"
+    },
+    {
+      "choice": "recover",
+      "decision_wall_seconds": 2.334127202630043e-06,
+      "provider": "rule",
+      "input": {
+        "state": "PAUSED",
+        "allowed_skills": [
+          "abort",
+          "recover"
+        ],
+        "fault": "LATERAL_DEVIATION",
+        "observation": {
+          "center": [
+            0.45202772816523235,
+            0.012426633007890972
+          ],
+          "surface_z": 0.15493212938020134,
+          "direction": [
+            0.999985888800829,
+            0.00531245698487019,
+            0.0
+          ],
+          "confidence": 0.88,
+          "mode": "rgbd",
+          "timestamp": 13.209999999998118,
+          "support_offset": 0.027,
+          "support_z": null
+        },
+        "force_z_N": -0.037549399756168,
+        "hold_force_z_N": 0.9391884507942281,
+        "recent_results": [
+          {
+            "skill": "observe",
+            "status": "OK",
+            "detail": "localized using rgbd",
+            "sim_time": 0.4000000000000003,
+            "state": "OBSERVED"
+          },
+          {
+            "skill": "stabilize",
+            "status": "OK",
+            "detail": "support force 1.01 N",
+            "sim_time": 7.690000000000903,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 10.509999999999614,
+            "state": "ALIGNED"
+          },
+          {
+            "skill": "cut",
+            "status": "FAILED",
+            "detail": "LATERAL_DEVIATION",
+            "sim_time": 13.219999999998112,
+            "state": "PAUSED"
+          }
+        ],
+        "verification_mode": "vision_probe"
+      },
+      "skill": "recover",
+      "status": "OK",
+      "detail": "recovered from LATERAL_DEVIATION: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 1.00 N",
+      "sim_time": 24.520000000006984,
+      "state": "STABILIZED"
+    },
+    {
+      "choice": "align",
+      "decision_wall_seconds": 1.3620592653751373e-06,
+      "provider": "rule",
+      "input": {
+        "state": "STABILIZED",
+        "allowed_skills": [
+          "abort",
+          "align",
+          "observe",
+          "release"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.4535954326421247,
+            0.04948104038329035
+          ],
+          "surface_z": 0.1550299089343374,
+          "direction": [
+            0.9977575479272838,
+            0.06693187248339821,
+            0.0
+          ],
+          "confidence": 1.0,
+          "mode": "rgbd",
+          "timestamp": 17.61999999999855,
+          "support_offset": 0.027,
+          "support_z": null
+        },
+        "force_z_N": -8.43769498715119e-15,
+        "hold_force_z_N": 1.0008826023378141,
+        "recent_results": [
+          {
+            "skill": "observe",
+            "status": "OK",
+            "detail": "localized using rgbd",
+            "sim_time": 0.4000000000000003,
+            "state": "OBSERVED"
+          },
+          {
+            "skill": "stabilize",
+            "status": "OK",
+            "detail": "support force 1.01 N",
+            "sim_time": 7.690000000000903,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 10.509999999999614,
+            "state": "ALIGNED"
+          },
+          {
+            "skill": "cut",
+            "status": "FAILED",
+            "detail": "LATERAL_DEVIATION",
+            "sim_time": 13.219999999998112,
+            "state": "PAUSED"
+          },
+          {
+            "skill": "recover",
+            "status": "OK",
+            "detail": "recovered from LATERAL_DEVIATION: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 1.00 N",
+            "sim_time": 24.520000000006984,
+            "state": "STABILIZED"
+          }
+        ],
+        "verification_mode": "vision_probe"
+      },
+      "skill": "align",
+      "status": "OK",
+      "detail": "knife aligned",
+      "sim_time": 27.010000000010027,
+      "state": "ALIGNED"
+    },
+    {
+      "choice": "cut",
+      "decision_wall_seconds": 1.543201506137848e-06,
+      "provider": "rule",
+      "input": {
+        "state": "ALIGNED",
+        "allowed_skills": [
+          "abort",
+          "cut",
+          "retract"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.4533155903752153,
+            0.05031403356360968
+          ],
+          "surface_z": 0.15468710256591275,
+          "direction": [
+            0.9978772630295656,
+            0.06512271438310277,
+            0.0
+          ],
+          "confidence": 0.66,
+          "mode": "rgbd",
+          "timestamp": 27.010000000010027,
+          "support_offset": 0.027,
+          "support_z": null
+        },
+        "force_z_N": -0.001055931742956595,
+        "hold_force_z_N": 0.9998949064219513,
+        "recent_results": [
+          {
+            "skill": "stabilize",
+            "status": "OK",
+            "detail": "support force 1.01 N",
+            "sim_time": 7.690000000000903,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 10.509999999999614,
+            "state": "ALIGNED"
+          },
+          {
+            "skill": "cut",
+            "status": "FAILED",
+            "detail": "LATERAL_DEVIATION",
+            "sim_time": 13.219999999998112,
+            "state": "PAUSED"
+          },
+          {
+            "skill": "recover",
+            "status": "OK",
+            "detail": "recovered from LATERAL_DEVIATION: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 1.00 N",
+            "sim_time": 24.520000000006984,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 27.010000000010027,
+            "state": "ALIGNED"
+          }
+        ],
+        "verification_mode": "vision_probe"
+      },
+      "skill": "cut",
+      "status": "OK",
+      "detail": "bounded cutting stroke ended; separation still requires verification",
+      "sim_time": 37.980000000002185,
+      "state": "CUT_DONE"
+    },
+    {
+      "choice": "retract",
+      "decision_wall_seconds": 1.6230624169111252e-06,
+      "provider": "rule",
+      "input": {
+        "state": "CUT_DONE",
+        "allowed_skills": [
+          "abort",
+          "retract"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.45194898682232365,
+            0.049786929837918825
+          ],
+          "surface_z": 0.15490230332083957,
+          "direction": [
+            0.9978421031320743,
+            0.06565925081021654,
+            0.0
+          ],
+          "confidence": 1.0,
+          "mode": "rgbd",
+          "timestamp": 37.91000000000235,
+          "support_offset": 0.027,
+          "support_z": null
+        },
+        "force_z_N": 0.02184448417657059,
+        "hold_force_z_N": 1.000000853249575,
+        "recent_results": [
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 10.509999999999614,
+            "state": "ALIGNED"
+          },
+          {
+            "skill": "cut",
+            "status": "FAILED",
+            "detail": "LATERAL_DEVIATION",
+            "sim_time": 13.219999999998112,
+            "state": "PAUSED"
+          },
+          {
+            "skill": "recover",
+            "status": "OK",
+            "detail": "recovered from LATERAL_DEVIATION: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 1.00 N",
+            "sim_time": 24.520000000006984,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 27.010000000010027,
+            "state": "ALIGNED"
+          },
+          {
+            "skill": "cut",
+            "status": "OK",
+            "detail": "bounded cutting stroke ended; separation still requires verification",
+            "sim_time": 37.980000000002185,
+            "state": "CUT_DONE"
+          }
+        ],
+        "verification_mode": "vision_probe"
+      },
+      "skill": "retract",
+      "status": "OK",
+      "detail": "knife clear",
+      "sim_time": 40.17999999999706,
+      "state": "RETRACTED"
+    },
+    {
+      "choice": "verify",
+      "decision_wall_seconds": 2.895016223192215e-06,
+      "provider": "rule",
+      "input": {
+        "state": "RETRACTED",
+        "allowed_skills": [
+          "abort",
+          "observe",
+          "release",
+          "verify"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.45194898682232365,
+            0.049786929837918825
+          ],
+          "surface_z": 0.15490230332083957,
+          "direction": [
+            0.9978421031320743,
+            0.06565925081021654,
+            0.0
+          ],
+          "confidence": 1.0,
+          "mode": "rgbd",
+          "timestamp": 37.91000000000235,
+          "support_offset": 0.027,
+          "support_z": null
+        },
+        "force_z_N": 0.0015793370430221554,
+        "hold_force_z_N": 0.9999996699016215,
+        "recent_results": [
+          {
+            "skill": "cut",
+            "status": "FAILED",
+            "detail": "LATERAL_DEVIATION",
+            "sim_time": 13.219999999998112,
+            "state": "PAUSED"
+          },
+          {
+            "skill": "recover",
+            "status": "OK",
+            "detail": "recovered from LATERAL_DEVIATION: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 1.00 N",
+            "sim_time": 24.520000000006984,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 27.010000000010027,
+            "state": "ALIGNED"
+          },
+          {
+            "skill": "cut",
+            "status": "OK",
+            "detail": "bounded cutting stroke ended; separation still requires verification",
+            "sim_time": 37.980000000002185,
+            "state": "CUT_DONE"
+          },
+          {
+            "skill": "retract",
+            "status": "OK",
+            "detail": "knife clear",
+            "sim_time": 40.17999999999706,
+            "state": "RETRACTED"
+          }
+        ],
+        "verification_mode": "vision_probe"
+      },
+      "skill": "verify",
+      "status": "OK",
+      "detail": "vision_probe: support half dragged 9.8 mm, worst free-half marker segment followed 0.0 mm (|ratio| 0.00, threshold 0.03) -> halves move independently: separated",
+      "sim_time": 44.97999999998587,
+      "state": "VERIFIED"
+    },
+    {
+      "choice": "release",
+      "decision_wall_seconds": 6.993068382143974e-06,
+      "provider": "rule",
+      "input": {
+        "state": "VERIFIED",
+        "allowed_skills": [
+          "abort",
+          "release"
+        ],
+        "fault": null,
+        "observation": {
+          "center": [
+            0.4525496948493623,
+            0.04950185757966491
+          ],
+          "surface_z": 0.15496092445536952,
+          "direction": [
+            0.9977215489576047,
+            0.06746636751476925,
+            0.0
+          ],
+          "confidence": 1.0,
+          "mode": "rgbd",
+          "timestamp": 44.97999999998587,
+          "support_offset": 0.027,
+          "support_z": null
+        },
+        "force_z_N": 5.773159728050814e-15,
+        "hold_force_z_N": 1.9251794257745671,
+        "recent_results": [
+          {
+            "skill": "recover",
+            "status": "OK",
+            "detail": "recovered from LATERAL_DEVIATION: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 1.00 N",
+            "sim_time": 24.520000000006984,
+            "state": "STABILIZED"
+          },
+          {
+            "skill": "align",
+            "status": "OK",
+            "detail": "knife aligned",
+            "sim_time": 27.010000000010027,
+            "state": "ALIGNED"
+          },
+          {
+            "skill": "cut",
+            "status": "OK",
+            "detail": "bounded cutting stroke ended; separation still requires verification",
+            "sim_time": 37.980000000002185,
+            "state": "CUT_DONE"
+          },
+          {
+            "skill": "retract",
+            "status": "OK",
+            "detail": "knife clear",
+            "sim_time": 40.17999999999706,
+            "state": "RETRACTED"
+          },
+          {
+            "skill": "verify",
+            "status": "OK",
+            "detail": "vision_probe: support half dragged 9.8 mm, worst free-half marker segment followed 0.0 mm (|ratio| 0.00, threshold 0.03) -> halves move independently: separated",
+            "sim_time": 44.97999999998587,
+            "state": "VERIFIED"
+          }
+        ],
+        "verification_mode": "vision_probe"
+      },
+      "skill": "release",
+      "status": "OK",
+      "detail": "support released",
+      "sim_time": 47.179999999980744,
+      "state": "COMPLETE"
+    }
+  ],
+  "python": "3.12.3",
+  "mujoco": "4.1.0",
+  "material_model": "synthetic_mass_spring_predefined_seam",
+  "api_trace": [],
+  "api_status": "NOT_EXECUTED"
+}

@@ -72,7 +72,7 @@ class Config:
     align_yaw: int = 1
     force_noise: float = 0.0
     # Model selection (strings). 'box' = legacy first-round models.
-    tissue_model: str = 'box'
+    tissue_model: str = 'fillet'
     # Fillet (path A) tissue parameters: ALL SYNTHETIC, not chicken-calibrated.
     fl_density: float = 1050.0      # kg/m^3
     fl_node_radius: float = 0.003   # contact sphere radius of each node (board/pad)
@@ -91,7 +91,7 @@ class Config:
     fl_sep_mass_fraction: float = 0.15
     fl_pad_offset: float = 0.040    # support pad centre distance from the cut line (fillet)
     fillet_skin: int = 0            # 1 = fixed-topology preview skin instead of the cut-aware meatrender mesh
-    knife_model: str = 'box'
+    knife_model: str = 'knife6'
 
     def validate(self):
         CHOICES={'tissue_model':('box','fillet'),'knife_model':('box','knife6')}

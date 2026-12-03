@@ -34,21 +34,21 @@ class _Legacy:
 
 @pytest.mark.parametrize('kw',[{},{'knife_half_length':.06,'center_x':.5,'table_z':.1}])
 def test_box_mode_scene_xml_unchanged(kw,monkeypatch):
-    cfg=Config(**kw);t=Tissue(cfg)
+    cfg=Config(**{'tissue_model':'box','knife_model':'box',**kw});t=Tissue(cfg)
     new=scene.build_scene(cfg,t)
     monkeypatch.setattr(scene,'tools',_Legacy)
     assert scene.build_scene(cfg,t)==new
 
 
 def test_box_blade_profile_is_legacy_straight_edge():
-    p=tools.blade_profile(Config())
+    p=tools.blade_profile(Config(knife_model='box'))
     assert np.allclose(p['edge'],[[-.085,0],[.085,0]])
     assert p['spine_z']==.05 and p['thickness']==.002 and p['x_min']==-.085 and p['x_max']==.085
 
 
 @pytest.fixture(scope='module')
 def k6():
-    cfg=Config(knife_model='knife6');t=Tissue(cfg)
+    cfg=Config(knife_model='knife6',tissue_model='box');t=Tissue(cfg)
     m=mj.MjModel.from_xml_string(scene.build_scene(cfg,t));d=mj.MjData(m)
     mj.mj_forward(m,d);return cfg,m,d
 
