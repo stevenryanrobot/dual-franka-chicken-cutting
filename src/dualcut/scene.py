@@ -13,6 +13,7 @@ def build_scene(cfg,tissue):
     ET.SubElement(root,'option',timestep=str(cfg.dt),integrator='implicitfast',solver='Newton',iterations='50',gravity='0 0 -9.81')
     vis=ET.SubElement(root,'visual'); ET.SubElement(vis,'global',offwidth=str(cfg.image_width),offheight=str(cfg.image_height))
     ET.SubElement(vis,'map',znear='0.001',zfar='10')
+    if getattr(cfg,'knife_model','box')=='knife6':ET.SubElement(vis,'quality',shadowsize='4096')
     default=deepcopy(source.find('default'));root.append(default)
     ET.SubElement(default,'geom',friction=f'{cfg.tissue_friction} 0.01 0.001',solref='.006 1',solimp='.95 .99 .001')
     asset=deepcopy(source.find('asset'));root.append(asset)
