@@ -1,12 +1,14 @@
 import numpy as np
 import pytest
 from dualcut.config import Config
+from functools import partial
+LConfig=partial(Config,tissue_model="box",knife_model="box")  # first-round (legacy) model
 from dualcut.simulation import Simulation
 from dualcut.skills import SkillExecutor
 
 @pytest.fixture
 def sim():
-    s=Simulation(Config());yield s;s.close()
+    s=Simulation(LConfig());yield s;s.close()
 
 @pytest.mark.integration
 def test_static_scene_and_fixed_tools(sim):

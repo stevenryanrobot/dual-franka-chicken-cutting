@@ -2,12 +2,14 @@
 import numpy as np
 import pytest
 from dualcut.config import Config
+from functools import partial
+LConfig=partial(Config,tissue_model="box",knife_model="box")  # first-round (legacy) model
 from dualcut.tissue import Tissue
 from dualcut.agent import RulePlanner
 from dualcut.vision import robust_line_points,ObservationError
 
 def test_tissue_yaw_rotates_seam_and_keeps_rest_state():
-    t=Tissue(Config(tissue_yaw=.1));mids=(t.rest[t.seams[:,0]]+t.rest[t.seams[:,1]])/2
+    t=Tissue(LConfig(tissue_yaw=.1));mids=(t.rest[t.seams[:,0]]+t.rest[t.seams[:,1]])/2
     _,_,vh=np.linalg.svd(mids-mids.mean(0));d=vh[0]*np.sign(vh[0][0])
     assert np.arctan2(d[1],d[0])==pytest.approx(.1,abs=1e-6)
     assert np.max(np.abs(t.elastic_forces(t.rest,np.zeros_like(t.rest))))<1e-10
@@ -29,7 +31,7 @@ def test_rule_planner_recovers_only_when_offered():
 def test_recover_gating_after_faults(fault,offered):
     from dualcut.simulation import Simulation,SimulationError
     from dualcut.skills import SkillExecutor
-    sim=Simulation(Config(max_recoveries=1));e=SkillExecutor(sim)
+    sim=Simulation(LConfig(max_recoveries=1));e=SkillExecutor(sim)
     def boom():raise SimulationError(f'{fault}: injected')
     e.do_observe=boom;e.ALLOWED=dict(e.ALLOWED,READY={'observe'})
     r=e.execute('observe')
@@ -48,7 +50,7 @@ def test_misaligned_knife_reference_does_not_jump():
     """The cut reference is rate limited even if the re-observed seam centre moved."""
     from dualcut.simulation import Simulation
     from dualcut.skills import SkillExecutor
-    sim=Simulation(Config(cut_timeout=.3));e=SkillExecutor(sim)
+    sim=Simulation(LConfig(cut_timeout=.3));e=SkillExecutor(sim)
     for sk in ('observe','stabilize','align'):assert e.execute(sk).status=='OK'
     e.observation.center=[e.observation.center[0]+.02,e.observation.center[1]]
     assert e.execute('cut').status=='OK'
@@ -59,7 +61,7 @@ def test_misaligned_knife_reference_does_not_jump():
 @pytest.mark.render
 def test_marker_occlusion_is_recovered_and_vision_verified(tmp_path):
     from dualcut.run import episode
-    s=episode(Config(dist_occlusion_start=13.,dist_occlusion_duration=2.5),tmp_path/'occl','rgbd')
+    s=episode(LConfig(dist_occlusion_start=13.,dist_occlusion_duration=2.5),tmp_path/'occl','rgbd')
     choices=[e['choice'] for e in s['events']]
     assert 'recover' in choices and s['success'] and s['vision_verified']
     assert s['recover_log'][0]['fault']=='OBSERVATION_UNCERTAIN' and s['recover_log'][0]['retract_path']=='confirmed'

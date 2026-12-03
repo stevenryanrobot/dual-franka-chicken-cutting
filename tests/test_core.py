@@ -1,30 +1,32 @@
 import numpy as np
 import pytest
 from dualcut.config import Config
+from functools import partial
+LConfig=partial(Config,tissue_model="box",knife_model="box")  # first-round (legacy) model
 from dualcut.tissue import Tissue
 from dualcut.control import Admittance
 from dualcut.agent import validate_choice
 from dualcut.vision import unproject,estimate_marker,ObservationError
 
 def test_springs_zero_at_rest_and_force_balance():
-    t=Tissue(Config());v=np.zeros_like(t.rest)
+    t=Tissue(LConfig());v=np.zeros_like(t.rest)
     assert np.max(np.abs(t.elastic_forces(t.rest,v)))<1e-10
     p=t.rest.copy();p[0]+=[.001,-.001,.002]
     assert np.linalg.norm(t.elastic_forces(p,v).sum(axis=0))<1e-10
 
 def test_damping_dissipates():
-    t=Tissue(Config());v=np.random.default_rng(1).normal(0,.001,t.rest.shape)
+    t=Tissue(LConfig());v=np.random.default_rng(1).normal(0,.001,t.rest.shape)
     assert np.sum(t.elastic_forces(t.rest,v)*v)<0
 
 def test_no_damage_without_motion_or_contact():
-    t=Tissue(Config());p=t.rest.copy();v=np.zeros_like(p);knife=p[t.seams[0]].mean(axis=0)
+    t=Tissue(LConfig());p=t.rest.copy();v=np.zeros_like(p);knife=p[t.seams[0]].mean(axis=0)
     nf,kf=t.cutting_forces(p,v,knife,np.zeros(3),np.eye(3),.001)
     assert np.all(t.damage==0) and np.all(kf==0)
     t.cutting_forces(p,v,knife+[0,0,.1],np.array([0,0,-.01]),np.eye(3),.001)
     assert np.all(t.damage==0)
 
 def test_cutting_conserves_force_and_energy():
-    t=Tissue(Config());p=t.rest;v=np.zeros_like(p);knife=p[t.seams[0]].mean(axis=0)
+    t=Tissue(LConfig());p=t.rest;v=np.zeros_like(p);knife=p[t.seams[0]].mean(axis=0)
     velocity=np.array([.01,0,-.005]);dt=.001;work=0.;previous=t.damage.copy()
     for _ in range(200):
         nf,kf=t.cutting_forces(p,v,knife,velocity,np.eye(3),dt)
@@ -60,11 +62,11 @@ def test_missing_marker_fails():
     with pytest.raises(ObservationError):estimate_marker(np.zeros((32,32,3)),np.ones((32,32)),45,[0,0,1],np.eye(3),0)
 
 def test_config_validation():
-    with pytest.raises(ValueError):Config(dt=-1).validate()
+    with pytest.raises(ValueError):LConfig(dt=-1).validate()
     with pytest.raises(ValueError):Config.load(None,typo=3)
 
 def test_skin_never_bridges_seam():
-    t=Tissue(Config())
+    t=Tissue(LConfig())
     for side in (0,1):
         ids,faces=t.surface(side)
         assert faces.min()>=0 and faces.max()<len(ids)

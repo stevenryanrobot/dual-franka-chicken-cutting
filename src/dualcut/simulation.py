@@ -19,7 +19,7 @@ class Simulation:
         self.last_knife=np.zeros(3);self.cut_enabled=False;self.rows=[];self.force_bias={};self.torque_bias={}
         self.peak_force=0.;self.peak_hold_force=0.;self.peak_abs_z=0.;self.physics_samples=0
         self.max_lateral_error=0.;self.contact_faults=0
-        self.marker_geoms=np.array([self.model.geom(f'cut_marker_{i}').id for i in range(cfg.nx)] if cfg.tissue_model=='box' else [],dtype=int)
+        self.marker_geoms=np.array([self.model.geom(f'cut_marker_{i}').id for i in range(cfg.nx)] if cfg.tissue_model=='box' else [self.model.geom('lens_occluder').id],dtype=int)
         self.marker_rgba=self.model.geom_rgba[self.marker_geoms].copy();self.occluded=False
         names=[mj.mj_id2name(self.model,mj.mjtObj.mjOBJ_BODY,int(b)) or '' for b in self.model.geom_bodyid]
         self.robot_geom=np.array([name.startswith(('left_','right_')) for name in names])
@@ -113,8 +113,9 @@ class Simulation:
     def apply_disturbances(self):
         """Declared, configurable test disturbances (all disabled by default).
 
-        occlusion: the fiducial markers become invisible to the cameras (e.g.
-        smeared); rendering only, physics unchanged. push: an external lateral
+        occlusion: box tissue - the fiducial markers become invisible (e.g.
+        smeared); fillet - an opaque sheet covers the perception camera lens.
+        Rendering only, physics unchanged. push: an external lateral
         force on the whole tissue (+y), split evenly over all nodes. knife_push:
         an external downward force on the knife body (drives an overload).
         """
@@ -122,7 +123,8 @@ class Simulation:
         occluded=self.window(c.dist_occlusion_start,c.dist_occlusion_duration)
         if occluded!=self.occluded:
             rgba=self.marker_rgba.copy()
-            if occluded:rgba[:,3]=0.
+            # box: fiducial markers vanish; fillet: lens occluder appears
+            if occluded:rgba[:,3]=0. if c.tissue_model=='box' else 1.
             self.model.geom_rgba[self.marker_geoms]=rgba;self.occluded=occluded
         if self.window(c.dist_push_start,c.dist_push_duration):
             d.xfrc_applied[self.ids,1]+=c.dist_push_force/self.tissue.n

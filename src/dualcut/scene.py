@@ -26,6 +26,12 @@ def build_scene(cfg,tissue):
     cp=np.array([.9,.22,.45]);cz=cp-np.array([cfg.center_x,0,.14]);cz/=np.linalg.norm(cz)
     cx=np.cross([0,0,1],cz);cx/=np.linalg.norm(cx);cy=np.cross(cz,cx)
     ET.SubElement(world,'camera',name='top',pos=fmt(cp),xyaxes=fmt(np.r_[cx,cy]),fovy='45')
+    if getattr(cfg,'tissue_model','box')=='fillet':
+        # Declared test disturbance: an opaque sheet 4 cm in front of the
+        # perception camera lens (invisible unless the occlusion window is on;
+        # rendering only, no contact).
+        ET.SubElement(world,'geom',name='lens_occluder',type='box',size='.06 .06 .001',pos=fmt(cp-.04*cz),
+                      xyaxes=fmt(np.r_[cx,cy]),rgba='.3 .3 .32 0',contype='0',conaffinity='0',group='2')
     # Camera looks toward workspace, frame x horizontal and y approximately up.
     p=np.array([1.35,-1.3,1.15]);look=np.array([cfg.center_x,0,.22]);z=(p-look)/np.linalg.norm(p-look)
     x=np.cross([0,0,1],z);x=x/np.linalg.norm(x);y=np.cross(z,x)

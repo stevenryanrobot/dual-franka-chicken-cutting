@@ -1,6 +1,7 @@
 from dataclasses import dataclass,asdict
 import time
 import numpy as np
+import mujoco as mj
 from .control import Admittance
 from .simulation import SimulationError
 from .vision import observe,observe_marker_points,observe_meat_points,ObservationError
@@ -94,10 +95,16 @@ class SkillExecutor:
         if self.callback and self.tick_count%self.frame_every==0:self.callback(self.sim)
 
     def move(self,arm,target,duration=None,rotation=None):
-        start,current=arm.pose();target=np.asarray(target,dtype=float)
+        # Bumpless transfer: start from the last joint COMMAND (not the measured
+        # joints), so switching skills does not step the position servo by
+        # the current tracking error (that step was a dt-dependent wrist-force
+        # spike at the end of the cut).
+        q0=self.sim.data.ctrl[arm.aidx].copy();d=arm.plan_data;d.qpos[:]=self.sim.data.qpos;d.qpos[arm.qidx]=q0
+        mj.mj_forward(self.sim.model,d);start=d.site_xpos[arm.site].copy();current=d.site_xmat[arm.site].reshape(3,3).copy()
+        target=np.asarray(target,dtype=float)
         # Default: keep the tool's current orientation (e.g. a yawed knife).
         rotation=current if rotation is None else rotation
-        n=max(10,int(np.linalg.norm(target-start)/.008)+1);qs=[self.sim.data.qpos[arm.qidx].copy()]
+        n=max(10,int(np.linalg.norm(target-start)/.008)+1);qs=[q0]
         for a in np.linspace(0,1,n+1)[1:]:
             q,ok=arm.solve(start+a*(target-start),rotation,seed=qs[-1],max_iter=120)
             if not ok:raise SimulationError('PLAN_FAILED: IK')

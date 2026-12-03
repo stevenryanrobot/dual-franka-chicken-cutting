@@ -4,11 +4,13 @@ import json
 import numpy as np
 import pytest
 from dualcut.config import Config
+from functools import partial
+LConfig=partial(Config,tissue_model="box",knife_model="box")  # first-round (legacy) model
 from dualcut.tissue import Tissue
 from dualcut.agent import GPTPlanner,RulePlanner
 
 def test_cut_balances_angular_momentum():
-    t=Tissue(Config());p=t.rest.copy();k=p[t.seams[4]].mean(0)+[.01,0,.001]
+    t=Tissue(LConfig());p=t.rest.copy();k=p[t.seams[4]].mean(0)+[.01,0,.001]
     # Elastoplastic process zone: load past yield, check balance every step.
     for _ in range(60):
         f,knife=t.cutting_forces(p,np.zeros_like(p),k,np.array([.02,0,-.01]),np.eye(3),.001)
@@ -18,20 +20,20 @@ def test_cut_balances_angular_momentum():
     assert np.linalg.norm(knife)>0 and t.energy.sum()>0
 
 def test_damage_monotone_reset_and_area_scaling():
-    t=Tissue(Config());p=t.rest;k=p[t.seams[4]].mean(0)
+    t=Tissue(LConfig());p=t.rest;k=p[t.seams[4]].mean(0)
     previous=t.damage.copy()
     for _ in range(300):
         t.cutting_forces(p,np.zeros_like(p),k,[.02,0,-.01],np.eye(3),.001)
         assert np.all(t.damage>=previous);previous=t.damage.copy()
     assert np.all(t.energy<=t.critical_energy)
     coarse=t.critical_energy*len(t.seams)
-    refined=Tissue(Config(nx=9,nz=5))
+    refined=Tissue(LConfig(nx=9,nz=5))
     assert refined.critical_energy*len(refined.seams)==pytest.approx(coarse)
     t.reset();assert np.all(t.damage==0) and np.all(t.energy==0)
 
 @pytest.mark.parametrize('kwargs',[{'camera_hz':0},{'force_noise':-1},{'spring_k':float('nan')},{'nx':2.5}])
 def test_bad_configuration_is_rejected(kwargs):
-    with pytest.raises(ValueError):Config(**kwargs).validate()
+    with pytest.raises(ValueError):LConfig(**kwargs).validate()
 
 def fake_agent(payload):
     g=GPTPlanner.__new__(GPTPlanner);g.goal='test';g.model='mock-no-network';g.trace=[]
@@ -55,6 +57,6 @@ def test_orientation_error_does_not_accept_a_half_turn():
 def test_missing_api_is_not_a_rule_success(tmp_path,monkeypatch):
     from dualcut.run import episode
     monkeypatch.delenv('OPENAI_API_KEY',raising=False)
-    result=episode(Config(),tmp_path/'blocked',planner='gpt')
+    result=episode(LConfig(),tmp_path/'blocked',planner='gpt')
     assert not result['success'] and result['api_status']=='BLOCKED'
     assert result['events']==[] and result['sim_seconds']==0
