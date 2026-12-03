@@ -1,3 +1,57 @@
+# v2 验证 — knife_6 法兰安装 + 鸡胸肉组织（路径 A）（2026-12-02）
+
+默认配置：`tissue_model=fillet`、`knife_model=knife6`、dt 0.5 ms。所有材料参数是合成值，没有真实鸡肉标定。进度与完整问题记录：`~/Documents/chicken_cutting/STATUS_v2.md`。
+
+## v2-A 模型
+- 刀：RoboCasa knife_6（CC BY 4.0）×0.30 仅显示；ISO 9409-1-A50 法兰 + 斜支架 + 夹块刚性安装；碰撞 3 段 2.8 mm 薄刃盒 + 刀柄/支架盒；TCP = 刃口工作直段中点。腕部偏置 = 工具重量（误差 <1e-4 N），IK 875 位姿 100% 可达。
+- 鸡胸：程序化（UTA 数据集下载被拒）16.5×8.0×2.3 cm，334 节点 / 1618 四面体 / 2121 条可损伤连接，体积项，纤维各向异性（k×2、Gc×3），刀刃面扫掠过程区（无预设切面），刀侧面接触，连通分量分离判定（≥2 块且各 ≥15% 质量）。
+- 过程区刚度按节点显式稳定界限封顶；1 ms 对该模型过粗（静止刀抖振做功 / 切割行为与细步长不一致），故默认 0.5 ms。
+
+## v2-B 自动测试
+`MUJOCO_GL=egl python -m pytest -q`：75 passed。鸡胸专项（tests/test_fillet.py，16 项）：力/力矩平衡、阻尼耗散、零运动不损伤（运动学 + 动态 1 ms/0.5 ms）、刀不经过不损伤、切口跟随刀（偏 1 cm、斜 10°）、各向异性、体积保持/反转、连通分量（含未切透与小碎块负例）、静置 5 s、压板遮挡不偏切线、'未分离'后重切沿已执行切线。
+
+## v2-C 端到端（evidence/v2/）
+| 套件 | 结果 |
+|---|---|
+| acceptance_fillet（13 场景 + 步长） | 13/13 成功（oracle/rgbd 名义、固定速度、力噪声、5 个位置扰动、Gc 10/22）。步长门槛 15%：0.5↔0.25 ms 峰值 6.5%、时长 5.2% **PASS**；0.25↔0.125 ms 峰值 21.6% **FAIL** → ACCEPTANCE.json `passed: false` |
+| 任务书 1/0.5/0.25 ms | 峰值 2.587 / 2.590 / 2.421 N（0.1% / 6.5%）；1 ms 时长 54.9 s vs 30.4 s（+80%，切割中滑移→recover→重切），信息性 |
+| acceptance_legacy_box | 旧方块回归 PASS |
+| verify_confusion_fillet（26 次，评估种子 500–543） | TP 12 / FP 0 / FN 0 / TN 14（完整切割 12、短切 8、高韧 2、底部留铰链 4） |
+| recover_fillet（8 场景） | 7/8 符合预期：遮挡 2.5 s/6 s → recover → 完成；持续遮挡 → 安全中止；推动 2.5 N early/late 完成；3.5 N 推出工作区 → 安全中止；刀超载 → 只中止。**slip_push_2.5N_seed501 未完成**：推动后两半已分离但被压合（可见切缝 0.3–0.4 mm），vision_probe 三次都保守地判'未分离'（沿原切线重切，无额外肉条）→ TASK_NOT_COMPLETED |
+| 连续阻力 | 刀在肉内的切割样本中材料阻力 <0.1 N 的占 0%（中位 1.3–1.5 N） |
+| 峰值刀腕力 | 名义 2.4–2.6 N（全部为材料力；之前 5 N 的无接触惯性尖峰已查明并修复） |
+
+失败与限制（照实）：
+- 0.25↔0.125 ms 峰值不收敛：0.125 ms 时有 0.375 ms 长的连接屈服/断裂瞬态（材料力 1.7→2.86 N），0.25 ms 分辨不出；100 Hz 记录的力相差 3.6%。见 evidence/v2/step_convergence/。
+- vision_probe 的切缝判据对'已分离但两半被压合'看不见：MuJoCo recover seed501 由此 TASK_NOT_COMPLETED；Isaac（PhysX 静摩擦，两半不自行张开，切缝 1.1–1.75 mm）名义 rgbd 回合第一次 probe 也是假阴性。阈值 2.5 mm 只在 MuJoCo 调参种子上选定，没有为评估集或 Isaac 改动。假阴性的代价是沿原切线重切或任务未完成，不会误报成功。
+- 在修这类重切的过程中发现并修复了 4 个技能层问题（重切重新估计出新切线、已执行切线取自漂移的观测、probe 未压实就拖且回程把支撑块推过切线、重新压持时压着横移），否则重切会多切出肉条；详见 STATUS_v2 问题 10、11。
+- 被替代 / 作废的评测都保留并附说明：evidence/v2/INVALID_ran_legacy_box（默认值没切换成功，实际跑的是方块）、superseded_pre_perception_fix、superseded_pre_kerf_cue、superseded_pre_dt_fix、superseded_pre_retry_fix、superseded_pre_probe_regrasp_fix。最终结果由提交 d097b03 的源码产生（evidence 提交 02baf5f）。
+- 没有组织自接触；参数未标定；鸡胸外形是程序化的。
+
+## v2-D Isaac Sim
+由 cut_w3 完成（Isaac Sim 5.1.0，PhysX CPU；详细见 docs/ISAAC_PORT.md v2 节、isaac/results/v2_ef_compare.md）。同一 dualcut 源码（FilletTissue 力注入到 334 个刚体颗粒），USD 场景由编译后的 MuJoCo v2 场景逐 body/geom 生成。
+| 项 | 结果 |
+|---|---|
+| 场景同步 | FK/TCP 与 MuJoCo 差 ≤1.1 µm；knife_6 视觉网格无 collider，碰撞同 MuJoCo |
+| 静置 5 s | PASS（1/0.5 ms），漂移 ≤18 µm，无损伤 |
+| 已知载荷/偏置 | PASS：偏置 3.6297/2.2563 N 与 MuJoCo 相同，力误差 <1e-5 N |
+| 单刀切割 | PASS（1/0.5/0.25 ms）：静止刀在过程区 2 s 断裂功 0；损伤增量=断裂功；峰值 2.63/2.56/2.20 N |
+| 双臂完整任务 | oracle 1/0.5/0.25 ms 全 PASS（0.5 ms：25.0 s，峰值 2.80 N，压板 Fz 1.003±0.016 N）；**rgbd 0.5 ms（d097b03）PASS**：第一次 probe 假阴性（切缝 1.9 mm）→ 沿原切线重切 → 第二次 2.8 mm 判分离，49.7 s，正好两块 62/38 % |
+| 步长减半（15 % 门槛） | PASS：双臂 0.5→0.25 ms 7.6 %、1→0.5 ms 4.8 %；单刀 14.4 %、2.6 % |
+| 与 MuJoCo 对比 | oracle 峰值刀力 Isaac +3.5/+8.3/+7.0 %；压板 Fz 差 ≤6 mN；Isaac 切穿快 4–6 s（PhysX 静摩擦 vs MuJoCo 软接触蠕滑，未标定） |
+| 外观 | 动态鸡胸网格（表皮/切面两材质）写入 USD，与 MeatRenderer 差 1.5e-8 m；无跨块橡皮筋三角形 |
+
+限制：同配置两次 rgbd 运行不逐位一致（RTX 感知帧）；lens_occluder 扰动未移植；articulation 自碰撞关闭；切缝判据在 PhysX 下偏保守（两半不自行张开）。
+
+## v2-E 视频（~/Documents/chicken_cutting/videos/v2/，每个都有 .txt）
+- `mujoco_knife6_chicken_rgbd_force_full_cut_two_views.mp4`：MuJoCo 完整切割，斜视全景 + 刀入肉近景。
+- `mujoco_knife6_chicken_recover_slip_push_then_full_cut.mp4`：推动扰动 → recover → 完成。
+- `isaac_knife6_chicken_full_cut_two_views.mp4`：Isaac 完整任务（d097b03），斜视全景 + 刃口入肉近景，含第一次 probe 假阴性后的沿原线重切。
+- `mujoco_vs_isaac_knife6_chicken_side_by_side.mp4`：两引擎并排（独立运行、按开始时刻对齐）。
+- `PREVIEW_mujoco_knife6_chicken_breast_appearance.mp4`：早期外观预览（已被取代）。
+
+---
+
 # 实际验证记录 — DexLab 复现与修复（2026-12-02）
 
 本节是在 DexLab（Linux 6.11, Python 3.12.3, MuJoCo 4.1.0, RTX 4090 EGL, 32 核）上的实测结果。原 CodeX 环境的记录保留在文末「附录：原始记录」，未删改。
