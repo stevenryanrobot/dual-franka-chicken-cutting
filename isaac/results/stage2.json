@@ -1,0 +1,276 @@
+{
+  "stage": 2,
+  "provenance": {
+    "isaac_sim": "5.1.0-rc.19+release.26219.9c81211b.gl",
+    "python": "3.11.13",
+    "git_head": "fd6161af283821de975082900f5944cad8b3828b",
+    "argv": [
+      "stage2_knife_load.py"
+    ],
+    "utc": "2026-12-03T01:29:03Z",
+    "config": {
+      "dt": 0.001,
+      "control_hz": 100,
+      "camera_hz": 10,
+      "nx": 7,
+      "ny_half": 3,
+      "nz": 3,
+      "length": 0.12,
+      "width": 0.08,
+      "height": 0.03,
+      "mass": 0.2,
+      "node_radius": 0.0035,
+      "spring_k": 65.0,
+      "spring_c": 0.08,
+      "seam_k": 100.0,
+      "fracture_gc": 12.0,
+      "process_length": 0.006,
+      "cut_band": 0.008,
+      "seam_tolerance": 0.005,
+      "slice_factor": 0.15,
+      "process_stiffness": 1000.0,
+      "table_z": 0.12,
+      "center_x": 0.45,
+      "center_y": 0.0,
+      "tissue_friction": 0.8,
+      "knife_half_length": 0.085,
+      "target_force": 2.0,
+      "hold_force": 1.0,
+      "force_gain": 0.004,
+      "hold_gain": 0.006,
+      "feed_limit": 0.008,
+      "retract_limit": 0.004,
+      "max_force": 12.0,
+      "max_hold_force": 12.0,
+      "filter_tau": 0.04,
+      "saw_amplitude": 0.006,
+      "saw_hz": 1.0,
+      "cut_timeout": 30.0,
+      "max_episode_time": 120.0,
+      "max_agent_steps": 24,
+      "max_recoveries": 2,
+      "max_lateral_error": 0.008,
+      "verify_probe_force": 3.0,
+      "verify_probe_distance": 0.01,
+      "verify_follow_ratio": 0.03,
+      "image_width": 640,
+      "image_height": 480,
+      "seed": 0,
+      "position_jitter": 0.0,
+      "force_noise": 0.0
+    },
+    "config_sha256": "3a9dca2779b9aad9a22b39ef1434ab7390a4fcee506794a39328fa15fcf31c92"
+  },
+  "checks": {
+    "static_bias_is_tool_weight": true,
+    "force_sign_all": true,
+    "force_rel_err_lt_3pct": true,
+    "moment_err_lt_max(5pct,1mNm)": true,
+    "returns_to_zero_after_unload": true
+  },
+  "sensor_api": "omni.physics.tensors ArticulationView.get_link_incoming_joint_force() row \"tool\" (fixed mount joint, child frame at wrist, tool orientation) -> rotated to world; contact = bias - measured",
+  "load_api": "ArticulationView.apply_forces_and_torques_at_position(is_global=True) on tool link",
+  "static_bias_force_world_N": [
+    3.6714874324449685e-08,
+    -4.1547850208642745e-08,
+    1.7658001185240213
+  ],
+  "static_bias_torque_world_Nm": [
+    2.8194503588474564e-06,
+    -6.70738624337563e-07,
+    1.1703623691460546e-11
+  ],
+  "expected_bias": "tool weight 1.7658 N carried by mount joint (+z on child)",
+  "unloaded_contact_force_std_N": [
+    8.754540282980703e-08,
+    1.534999523559187e-08,
+    7.337948184184946e-08
+  ],
+  "unloaded_contact_force_mean_N": [
+    5.338009695107063e-08,
+    -1.180050799801361e-08,
+    6.755334263308654e-08
+  ],
+  "cases": [
+    {
+      "name": "up_3N",
+      "applied_world_N": [
+        0.0,
+        0.0,
+        3.0
+      ],
+      "measured_world_N": [
+        -1.680124275599416e-08,
+        3.1254424173221036e-08,
+        2.99999968092112
+      ],
+      "rel_err": 1.0701529100626976e-07,
+      "sign_ok": true,
+      "expected_torque_about_wrist_Nm": [
+        -0.0002974569797515869,
+        -0.0005591511726379395,
+        0.0
+      ],
+      "measured_torque_Nm": [
+        -0.00020666590723715088,
+        -0.00039445153216310664,
+        1.4053644063315526e-11
+      ],
+      "torque_rel_err": 0.2969397832205266,
+      "torque_abs_err_Nm": 0.00018806645214088812,
+      "torque_ok": true,
+      "tool_deflection_m": 0.00033458189781250845
+    },
+    {
+      "name": "down_2N",
+      "applied_world_N": [
+        0.0,
+        0.0,
+        -2.0
+      ],
+      "measured_world_N": [
+        1.0019264769422928e-07,
+        -6.840422134215377e-08,
+        -2.000000608773153
+      ],
+      "rel_err": 3.103717352757199e-07,
+      "sign_ok": true,
+      "expected_torque_about_wrist_Nm": [
+        -0.00011980533599853516,
+        -0.00020301342010498047,
+        -0.0
+      ],
+      "measured_torque_Nm": [
+        -0.00016958441627033287,
+        -0.00029281177247536365,
+        1.0241306896939514e-11
+      ],
+      "torque_rel_err": 0.43555587067386387,
+      "torque_abs_err_Nm": 0.00010267278568901151,
+      "torque_ok": true,
+      "tool_deflection_m": 0.00029723676086038347
+    },
+    {
+      "name": "x_2N",
+      "applied_world_N": [
+        2.0,
+        0.0,
+        0.0
+      ],
+      "measured_world_N": [
+        2.0000013655292688,
+        1.1357433899887686e-06,
+        1.6074882935113165e-07
+      ],
+      "rel_err": 8.916870832740105e-07,
+      "sign_ok": true,
+      "expected_torque_about_wrist_Nm": [
+        0.0,
+        -0.7000000178813934,
+        4.2557716369628906e-05
+      ],
+      "measured_torque_Nm": [
+        2.1921021476142038e-05,
+        -0.6998384336786531,
+        4.286309849647594e-05
+      ],
+      "torque_rel_err": 0.00023294948895993407,
+      "torque_abs_err_Nm": 0.00016306464673877862,
+      "torque_ok": true,
+      "tool_deflection_m": 0.000351100331573749
+    },
+    {
+      "name": "y_-2N",
+      "applied_world_N": [
+        0.0,
+        -2.0,
+        0.0
+      ],
+      "measured_world_N": [
+        -2.3052254000727713e-06,
+        -2.0000045324441005,
+        -4.0510407757388125e-07
+      ],
+      "rel_err": 2.5505500868824823e-06,
+      "sign_ok": true,
+      "expected_torque_about_wrist_Nm": [
+        -0.7000000476837158,
+        -0.0,
+        -3.826618194580078e-05
+      ],
+      "measured_torque_Nm": [
+        -0.6998695557632231,
+        1.672587118789047e-05,
+        -3.9166734845144896e-05
+      ],
+      "torque_rel_err": 0.0001879465005649286,
+      "torque_abs_err_Nm": 0.00013156255955401624,
+      "torque_ok": true,
+      "tool_deflection_m": 0.00038547368191327373
+    },
+    {
+      "name": "up_3N_at_blade_tip",
+      "applied_world_N": [
+        0.0,
+        0.0,
+        3.0
+      ],
+      "measured_world_N": [
+        9.822671604476889e-08,
+        1.5456302219117915e-07,
+        2.99999984230811
+      ],
+      "rel_err": 8.055705211737708e-08,
+      "sign_ok": true,
+      "expected_torque_about_wrist_Nm": [
+        -0.0004122423330654157,
+        -0.240856616705439,
+        0.0
+      ],
+      "measured_torque_Nm": [
+        -0.0002940795199121143,
+        -0.24060451174143985,
+        -2.435278508290059e-10
+      ],
+      "torque_rel_err": 0.0011559681832746067,
+      "torque_abs_err_Nm": 0.0002784229934566822,
+      "torque_ok": true,
+      "tool_deflection_m": 0.00035925211840027093
+    },
+    {
+      "name": "y_2N_at_blade_tip_low",
+      "applied_world_N": [
+        0.0,
+        2.0,
+        0.0
+      ],
+      "measured_world_N": [
+        2.9347384818181667e-06,
+        2.000005090709795,
+        -4.718019188141298e-07
+      ],
+      "rel_err": 2.947482537038686e-06,
+      "sign_ok": true,
+      "expected_torque_about_wrist_Nm": [
+        0.6999918046974825,
+        -0.0,
+        0.1200479672569843
+      ],
+      "measured_torque_Nm": [
+        0.69988534677571,
+        1.9901616999452115e-05,
+        0.12004772284305974
+      ],
+      "torque_rel_err": 0.00015249330304740015,
+      "torque_abs_err_Nm": 0.00010830246167777738,
+      "torque_ok": true,
+      "tool_deflection_m": 0.0004971958701168571
+    }
+  ],
+  "after_unload_residual_N": [
+    -1.5553294549715877e-06,
+    -3.1958839629780086e-06,
+    -4.335598742984577e-09
+  ],
+  "status": "PASS"
+}
