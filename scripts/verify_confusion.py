@@ -14,13 +14,23 @@ from pathlib import Path
 
 def scenarios():
     out=[]
+    # Expected positives: position + orientation jitter, some with force noise.
     for i,seed in enumerate(range(500,512)):
-        out.append((f'full_cut_seed{seed}',{'seed':seed,'position_jitter':.004,'force_noise':.05 if i%3==2 else 0.}))
-    for t in (0.5,2.0,4.0,5.0,7.0):
-        for seed in (520,521,522):
+        out.append((f'full_cut_seed{seed}',{'seed':seed,'position_jitter':.004,'yaw_jitter':.08,'force_noise':.05 if i%3==2 else 0.}))
+    # Row-wise incomplete cuts: stroke ends early.
+    for t in (0.5,4.0,5.0,7.0):
+        for seed in (520,521):
             out.append((f'short_cut_{t}s_seed{seed}',{'seed':seed,'position_jitter':.004,'cut_timeout':t}))
-    for gc,seed in ((40.,530),(60.,531),(80.,532)):
+    # Tougher material than the force target can cut in the stroke.
+    for gc,seed in ((60.,531),(80.,532)):
         out.append((f'tough_gc{gc:.0f}_seed{seed}',{'seed':seed,'position_jitter':.004,'fracture_gc':gc}))
+    # Hard negatives: only end columns stay intact. A blade too short to
+    # cover the seam ends, and the yaw-alignment ablation (align_yaw=0,
+    # original world-x sawing) on rotated specimens.
+    for seed in (540,541):
+        out.append((f'short_blade_seed{seed}',{'seed':seed,'position_jitter':.004,'knife_half_length':.05}))
+    for yaw in (.09,.10,.11,-.10,-.12):
+        out.append((f'noalign_yaw{yaw:+.2f}',{'seed':550,'tissue_yaw':yaw,'align_yaw':0}))
     return out
 
 def run(item,root):
