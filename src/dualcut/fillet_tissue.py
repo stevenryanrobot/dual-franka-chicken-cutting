@@ -119,6 +119,7 @@ class FilletTissue:
         return self.fiber_local_at(self.local_rest)@self.R0.T
 
     fracture_enabled=True
+    side_override=None
 
     def reset(self):
         E=len(self.edges)
@@ -233,7 +234,8 @@ class FilletTissue:
         inslab=inx&(loc[:,2]>=ze_n)&(loc[:,2]<=bl['spine_z'])&(np.abs(loc[:,1])<h)
         self.side[~inslab]=0
         new_side=inslab&(self.side==0)
-        self.side[new_side]=np.where(loc[new_side,1]>=0,1,-1)
+        if self.side_override is None:self.side[new_side]=np.where(loc[new_side,1]>=0,1,-1)
+        else:self.side[new_side]=self.side_override[new_side]   # presentation only (see make_video_v2)
         cf=np.zeros(3)
         ids=np.flatnonzero(inslab)
         if len(ids):

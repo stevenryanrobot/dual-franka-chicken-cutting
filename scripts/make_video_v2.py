@@ -35,6 +35,7 @@ class Presenter:
         cx,tz=c.center_x,c.table_z
         self.cam_over=free_cam([cx,0,tz+.02],[cx+.30,.21,tz+.23])
         self.cam_close=free_cam([cx,0.,tz+.012],[cx+.17,.045,tz+.06])
+        c0=sim.nodes()[0].mean(0)[:2];self.cam_off={id(self.cam_over):np.array([cx,0.])-c0,id(self.cam_close):np.array([cx,0.])-c0}
         self.meat=getattr(sim,'meat',None)
         self.hist=[];self.ff=subprocess.Popen(['ffmpeg','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),
             '-i','-','-c:v','libx264','-pix_fmt','yuv420p','-crf','19','-movflags','+faststart',str(out)],stdin=subprocess.PIPE)
@@ -46,7 +47,11 @@ class Presenter:
         return self.r.render().copy()
 
     def frame(self,sim):
-        s=sim;over=self.view(self.cam_over);close=self.view(self.cam_close)
+        s=sim;p,_=s.nodes();c=p.mean(0)
+        # display cameras follow the meat slowly (it may slide in disturbance runs)
+        a=.05;self.look=c[:2] if not hasattr(self,'look') else (1-a)*self.look+a*c[:2]
+        for cam,dz in ((self.cam_close,.012),(self.cam_over,.02)):cam.lookat[:2]=self.look+self.cam_off[id(cam)];
+        over=self.view(self.cam_over);close=self.view(self.cam_close)
         rgb=s.render('top')
         canvas=np.full((H,W,3),18,np.uint8);canvas[:400,:640]=over;canvas[:400,640:]=close
         canvas[408:648,8:328]=cv2.resize(rgb,(320,240),interpolation=cv2.INTER_AREA)
@@ -99,12 +104,19 @@ def present_spread(ex,P,dist=.03):
     # Re-insert along the executed cut with blade-face contact ON and NEW
     # fracture OFF: the closed cut faces are ragged at the tet scale (+-2 mm),
     # so a re-sweep would re-trim ~140 face links (a discretisation artefact).
+    # A knife re-entering an existing cut follows it: each node is pushed to
+    # the side of the piece it belongs to (fracture-graph components), so no
+    # intact link is left straddling the blade.
+    p,_=s.nodes();loc=(p-[k[0],k[1],0])@R;_,lab,_=s.tissue.components()
+    side=np.where(loc[:,1]>=0,1,-1)
+    for L in np.unique(lab):side[lab==L]=1 if loc[lab==L,1].mean()>=0 else -1
+    s.tissue.side_override=side
     s.tissue.fracture_enabled=False;s.cut_enabled=True
     ex.move(s.right,[k[0],k[1],c.table_z+.0015],rotation=R,duration=4.)
     b=ex.commanded_pose(s.right)
     ex.move(s.right,b+dist*n,rotation=R,duration=3.)
     for _ in range(round(.5/ex.dt)):ex.tick('presentation_spread')
-    ex.move(s.right,b+dist*n+[0,0,.10],rotation=R,duration=2.);s.cut_enabled=False;s.tissue.fracture_enabled=True
+    ex.move(s.right,b+dist*n+[0,0,.10],rotation=R,duration=2.);s.cut_enabled=False;s.tissue.fracture_enabled=True;s.tissue.side_override=None
     ex.holding=False;p,_=s.left.pose();ex.move(s.left,[p[0],p[1],p[2]+.06],duration=2.)
     for _ in range(round(1.5/ex.dt)):ex.tick('presentation_hold')
 
