@@ -166,7 +166,7 @@ class SkillExecutor:
         self.state='ALIGNED';return 'knife aligned'
 
     def do_cut(self):
-        s=self.sim;o=self.observation;ref=s.right.pose()[0];bottom=self.c.table_z+.002
+        s=self.sim;o=self.observation;ref=s.right.pose()[0];bottom=self.c.table_z+self.c.cut_bottom_clearance
         d,n,yaw=seam_frame(o,self.c.align_yaw);R=rot_z(yaw);c0=np.array(o.center,dtype=float);lateral=0.
         # Preflight the whole descent and both saw extremes, with current support.
         seed=s.data.qpos[s.right.qidx].copy()

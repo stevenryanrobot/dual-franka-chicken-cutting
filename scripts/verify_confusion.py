@@ -12,7 +12,7 @@ import argparse,json,sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-def scenarios():
+def scenarios_legacy():
     out=[]
     # Expected positives: position + orientation jitter, some with force noise.
     for i,seed in enumerate(range(500,512)):
@@ -33,12 +33,35 @@ def scenarios():
         out.append((f'noalign_yaw{yaw:+.2f}',{'seed':550,'tissue_yaw':yaw,'align_yaw':0}))
     return out
 
+def scenarios_fillet():
+    out=[]
+    # Expected positives: position + orientation jitter, some with force noise.
+    for i,seed in enumerate(range(500,512)):
+        out.append((f'full_cut_seed{seed}',{'seed':seed,'position_jitter':.004,'yaw_jitter':.08,'force_noise':.05 if i%3==2 else 0.}))
+    # Incomplete cuts: stroke ends early (cut phase lasts ~7-9 s nominally).
+    for t in (1.0,3.0,5.0,6.5):
+        for seed in (520,521):
+            out.append((f'short_cut_{t}s_seed{seed}',{'seed':seed,'position_jitter':.004,'cut_timeout':t}))
+    # Tougher material than the force-limited stroke can cut.
+    for gc,seed in ((60.,531),(90.,532)):
+        out.append((f'tough_gc{gc:.0f}_seed{seed}',{'seed':seed,'position_jitter':.004,'fl_gc':gc}))
+    # Hard negatives: knife stops above the board, leaving a thin uncut
+    # bottom layer (a hinge of 4-8 mm) across the whole width.
+    for clr,seed in ((.007,540),(.009,541),(.011,542),(.013,543)):
+        out.append((f'bottom_hinge_{clr*1000:.0f}mm_seed{seed}',{'seed':seed,'position_jitter':.004,'cut_bottom_clearance':clr}))
+    return out
+
+LEGACY=False
+def scenarios():
+    return scenarios_legacy() if LEGACY else scenarios_fillet()
+
 def run(item,root):
     import os;os.environ.setdefault('MUJOCO_GL','egl')
     from dualcut.config import Config
     from dualcut.run import episode
     name,over=item
-    s=episode(Config.load(max_recoveries=0,**over),Path(root)/name,'rgbd','force')
+    base={'tissue_model':'box','knife_model':'box'} if over.pop('_legacy',False) else {}
+    s=episode(Config.load(max_recoveries=0,**base,**over),Path(root)/name,'rgbd','force')
     v=s['verify_log'][0] if s['verify_log'] else None
     return {'case':name,'overrides':over,'episode_success':s['success'],'failure':s['failure'],
             'vision_decision':None if v is None else v['decision'],
@@ -47,9 +70,12 @@ def run(item,root):
             'truth_broken_fraction':s['broken_fraction'] if v is None else v['graph_truth_broken_fraction']}
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--out',default='runs/verify_confusion');p.add_argument('--jobs',type=int,default=6);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--out',default='runs/verify_confusion');p.add_argument('--jobs',type=int,default=6);p.add_argument('--legacy',action='store_true');a=p.parse_args()
+    LEGACY=a.legacy
+    items=[(n,{**o,'_legacy':True} if a.legacy else o) for n,o in scenarios()]
     root=Path(a.out);root.mkdir(parents=True,exist_ok=True)
-    with ProcessPoolExecutor(a.jobs) as ex:rows=list(ex.map(run,scenarios(),[root]*len(scenarios())))
+    with ProcessPoolExecutor(a.jobs) as ex:rows=list(ex.map(run,items,[root]*len(items)))
+    for r in rows:r['overrides'].pop('_legacy',None)
     judged=[r for r in rows if r['vision_decision'] is not None]
     cm={'TP':sum(r['vision_decision'] and r['truth_separated'] for r in judged),
         'FP':sum(r['vision_decision'] and not r['truth_separated'] for r in judged),

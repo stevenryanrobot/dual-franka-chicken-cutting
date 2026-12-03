@@ -2,7 +2,9 @@
 """Disturbance scenarios for the explicit recover skill (RGB-D, rule planner).
 
 Every scenario is a real dynamic episode with a declared, configurable
-disturbance (see Simulation.apply_disturbances). Expected outcomes are stated
+disturbance (see Simulation.apply_disturbances). Default model: fillet +
+knife6 (occlusion = opaque sheet over the perception camera lens);
+--legacy runs the first-round box tissue (occlusion = markers vanish). Expected outcomes are stated
 up front; failures are kept and reported, not removed.
 """
 import argparse,json,sys
@@ -24,17 +26,19 @@ def run(item,root):
     import os;os.environ.setdefault('MUJOCO_GL','egl')
     from dualcut.config import Config
     from dualcut.run import episode
-    name,over,expected=item
-    s=episode(Config.load(**over),Path(root)/name,'rgbd','force')
+    name,over,expected=item;over=dict(over)
+    base={'tissue_model':'box','knife_model':'box'} if over.pop('_legacy',False) else {}
+    s=episode(Config.load(**base,**over),Path(root)/name,'rgbd','force')
     return {'case':name,'overrides':over,'expected':expected,'success':s['success'],'failure':s['failure'],
             'vision_verified':s['vision_verified'],'broken_fraction':s['broken_fraction'],
             'skills':[f"{e['choice']}:{e['status']}" for e in s['events']],'recover_log':s['recover_log'],
             'peak_force_norm_N':s['peak_force_norm_N'],'sim_seconds':s['sim_seconds']}
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--out',default='runs/recover_scenarios');p.add_argument('--jobs',type=int,default=8);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--out',default='runs/recover_scenarios');p.add_argument('--jobs',type=int,default=8);p.add_argument('--legacy',action='store_true');a=p.parse_args()
+    items=[(n,{**o,'_legacy':True} if a.legacy else o,e) for n,o,e in SCENARIOS]
     root=Path(a.out);root.mkdir(parents=True,exist_ok=True)
-    with ProcessPoolExecutor(a.jobs) as ex:rows=list(ex.map(run,SCENARIOS,[root]*len(SCENARIOS)))
+    with ProcessPoolExecutor(a.jobs) as ex:rows=list(ex.map(run,items,[root]*len(items)))
     (root/'RECOVER.json').write_text(json.dumps(rows,indent=2)+'\n')
     lines=['# Recover-skill disturbance scenarios (RGB-D, rule planner, vision_probe verification)','',
            '| scenario | expected | outcome | failure | recoveries | broken | vision_verified | skill sequence |','|---|---|---|---|---:|---:|---|---|']

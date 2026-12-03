@@ -45,6 +45,7 @@ class Config:
     saw_amplitude: float = 0.006
     saw_hz: float = 1.0
     cut_timeout: float = 30.0
+    cut_bottom_clearance: float = 0.002  # knife edge stops this far above the board
     max_episode_time: float = 120.0
     max_agent_steps: int = 24
     max_recoveries: int = 2
