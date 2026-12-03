@@ -1,0 +1,73 @@
+  0.40s observe    OK       localized using rgbd
+  0.40s observe    OK       localized using rgbd
+  0.40s observe    OK       localized using rgbd
+  0.40s observe    OK       localized using rgbd
+  0.40s observe    OK       localized using rgbd
+  0.40s observe    OK       localized using rgbd
+  0.40s observe    OK       localized using rgbd
+  0.40s observe    OK       localized using rgbd
+  7.68s stabilize  OK       support force 0.57 N
+  7.68s stabilize  OK       support force 0.57 N
+  7.70s stabilize  OK       support force 0.58 N
+  7.68s stabilize  OK       support force 0.57 N
+  7.68s stabilize  OK       support force 0.57 N
+ 10.55s align      OK       knife aligned
+ 10.55s align      OK       knife aligned
+ 10.55s align      OK       knife aligned
+ 10.56s align      OK       knife aligned
+ 10.55s align      OK       knife aligned
+  7.68s stabilize  OK       support force 0.57 N
+  7.68s stabilize  OK       support force 0.57 N
+  7.68s stabilize  OK       support force 0.57 N
+ 13.00s cut        FAILED   KNIFE_OVERLOAD
+ 13.00s abort      OK       episode halted
+ 13.05s cut        FAILED   OBSERVATION_UNCERTAIN: chicken not visible
+ 13.15s cut        FAILED   TISSUE_SLIP
+ 13.37s recover    FAILED   TISSUE_UNSTABLE
+ 13.37s abort      OK       episode halted
+ 10.55s align      OK       knife aligned
+ 10.55s align      OK       knife aligned
+ 10.55s align      OK       knife aligned
+ 13.05s cut        FAILED   OBSERVATION_UNCERTAIN: chicken not visible
+ 13.05s cut        FAILED   OBSERVATION_UNCERTAIN: chicken not visible
+ 13.15s cut        FAILED   TISSUE_SLIP
+ 28.09s recover    OK       recovered from OBSERVATION_UNCERTAIN: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 0.89 N
+ 21.23s cut        OK       bounded cutting stroke ended; separation still requires verification
+ 21.20s cut        OK       bounded cutting stroke ended; separation still requires verification
+ 23.43s retract    OK       knife clear
+ 31.13s align      OK       knife aligned
+ 26.85s recover    FAILED   RECOVER_FAILED: OBSERVATION_UNCERTAIN persists after retreat
+ 26.85s abort      OK       episode halted
+ 23.40s retract    OK       knife clear
+ 28.23s verify     OK       vision_probe: support half dragged 9.9 mm, worst free-half marker segment followed 0.0 mm (|ratio| 0.00, threshold 0.03) -> halves move independently: separated
+ 30.43s release    OK       support released
+ 29.14s recover    OK       recovered from TISSUE_SLIP: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 0.82 N
+ 28.09s recover    OK       recovered from OBSERVATION_UNCERTAIN: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 0.89 N
+ 28.20s verify     OK       vision_probe: support half dragged 10.0 mm, worst free-half marker segment followed 0.0 mm (|ratio| 0.00, threshold 0.03) -> halves move independently: separated
+ 31.58s align      OK       knife aligned
+ 30.40s release    OK       support released
+ 31.13s align      OK       knife aligned
+ 41.87s cut        OK       bounded cutting stroke ended; separation still requires verification
+ 44.07s retract    OK       knife clear
+ 48.87s verify     OK       vision_probe: support half dragged 9.9 mm, worst free-half marker segment followed 0.0 mm (|ratio| 0.00, threshold 0.03) -> halves move independently: separated
+ 42.17s cut        OK       bounded cutting stroke ended; separation still requires verification
+ 51.07s release    OK       support released
+ 44.37s retract    OK       knife clear
+ 41.87s cut        OK       bounded cutting stroke ended; separation still requires verification
+ 44.07s retract    OK       knife clear
+ 49.17s verify     OK       vision_probe: support half dragged 9.9 mm, worst free-half marker segment followed 0.0 mm (|ratio| 0.00, threshold 0.03) -> halves move independently: separated
+ 51.37s release    OK       support released
+ 48.87s verify     OK       vision_probe: support half dragged 9.9 mm, worst free-half marker segment followed 0.0 mm (|ratio| 0.00, threshold 0.03) -> halves move independently: separated
+ 51.07s release    OK       support released
+# Recover-skill disturbance scenarios (RGB-D, rule planner, vision_probe verification)
+
+| scenario | expected | outcome | failure | recoveries | broken | vision_verified | skill sequence |
+|---|---|---|---|---:|---:|---|---|
+| occlusion_2.5s_during_cut | recover -> complete | COMPLETE |  | 1 | 1.00 | True | observe:OK stabilize:OK align:OK cut:FAILED recover:OK align:OK cut:OK retract:OK verify:OK release:OK |
+| occlusion_6s_during_cut | recover (several observe attempts) -> complete | COMPLETE |  | 1 | 1.00 | True | observe:OK stabilize:OK align:OK cut:FAILED recover:OK align:OK cut:OK retract:OK verify:OK release:OK |
+| occlusion_persistent | recover fails safely -> abort | ABORTED/FAILED | RECOVER_FAILED: OBSERVATION_UNCERTAIN persists after retreat | 0 | 0.00 | False | observe:OK stabilize:OK align:OK cut:FAILED recover:FAILED abort:OK |
+| slip_push_2.5N_early | recover -> complete | COMPLETE |  | 1 | 1.00 | True | observe:OK stabilize:OK align:OK cut:FAILED recover:OK align:OK cut:OK retract:OK verify:OK release:OK |
+| slip_push_2.5N_late | recover -> complete | COMPLETE |  | 0 | 1.00 | True | observe:OK stabilize:OK align:OK cut:OK retract:OK verify:OK release:OK |
+| slip_push_2.5N_seed501 | recover -> complete | COMPLETE |  | 0 | 1.00 | True | observe:OK stabilize:OK align:OK cut:OK retract:OK verify:OK release:OK |
+| slip_push_3.5N_lost | tissue leaves workspace -> recover fails safely -> abort | ABORTED/FAILED | TISSUE_UNSTABLE | 0 | 0.00 | False | observe:OK stabilize:OK align:OK cut:FAILED recover:FAILED abort:OK |
+| knife_overload_15N | overload: no recover offered -> abort | ABORTED/FAILED | KNIFE_OVERLOAD | 0 | 0.00 | False | observe:OK stabilize:OK align:OK cut:FAILED abort:OK |

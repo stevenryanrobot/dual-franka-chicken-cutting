@@ -206,9 +206,20 @@ class FilletTissue:
             # edge has just broken (no lag), and nothing acts farther ahead.
             w=np.clip(1-depth[idx]/band,0.,1.)
             M=2*self.critical_energy[idx]/band*w
-            s=c.slice_factor;rs=np.sqrt(s);k=c.process_stiffness
+            s=c.slice_factor;rs=np.sqrt(s)
+            # Explicit-integration stability of the process zone (numerical,
+            # not a material parameter): the stiffness a node feels from its
+            # active links, sum k*w^2 (w = its crossing-point weight), must keep
+            # omega*dt <= ~0.7 on the (mass-scaled) node; otherwise a knife
+            # held still in the zone makes the node chatter and the return
+            # mapping does plastic work (found by the Isaac port, cut_w3).
+            wa=1-t[idx];wb=t[idx];S=np.zeros(len(p))
+            np.add.at(S,a[idx],wa**2);np.add.at(S,b[idx],wb**2)
+            m=self.node_mass;smax=max(1.,s)
+            kcap=c.fl_process_stab*np.minimum(m[a[idx]]/np.maximum(S[a[idx]],1e-12),m[b[idx]]/np.maximum(S[b[idx]],1e-12))/(smax*dt*dt)
+            k=np.minimum(c.process_stiffness,kcap)
             eta=np.c_[rs*rv[:,0],rv[:,2]]*dt
-            trial=self.traction[idx]-k*eta
+            trial=self.traction[idx]-k[:,None]*eta
             trial[:,1]=np.maximum(trial[:,1],0.)
             norm=np.hypot(trial[:,0],trial[:,1])
             yielding=norm>M

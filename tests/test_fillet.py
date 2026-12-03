@@ -139,3 +139,22 @@ def test_cut_line_not_biased_by_support_pad_occlusion():
         _,n,_=seam_frame(ex.observation)
         assert abs(float((np.array(ex.observation.center)-mc[:2])@n))<.008
         kp,_=sim.right.pose();assert abs(float((kp[:2]-mc[:2])@n))<.008
+
+@pytest.mark.slow
+@pytest.mark.parametrize('dt',[.001,.0005])
+def test_knife_held_still_in_process_zone_does_no_fracture_work_dynamic(dt):
+    """Dynamic version of the zero-motion test (found by the Isaac port,
+    cut_w3): knife edge parked 0.5 mm above the local top of the meat, links
+    inside the process band, cutting enabled for 2 s, no commanded motion ->
+    no fracture work (explicit-integration chatter must not do plastic work)."""
+    from dualcut.simulation import Simulation
+    from dualcut.skills import SkillExecutor,seam_frame,rot_z
+    with Simulation(Config(dt=dt)) as sim:
+        ex=SkillExecutor(sim,'oracle','force');ex.execute('observe');ex.do_align()
+        o=ex.observation;_,_,yaw=seam_frame(o);t=sim.tissue;bl=t.blade
+        p,_=sim.nodes();kp,R=sim.right.pose();loc=(p-kp)@R
+        under=(np.abs(loc[:,1])<.004)&(loc[:,0]>bl['x_min'])&(loc[:,0]<bl['work'][1])
+        ex.move(sim.right,[o.center[0],o.center[1],float(p[under,2].max())+.0005],duration=1.5,rotation=rot_z(yaw))
+        sim.cut_enabled=True;e0=t.energy.sum()
+        for _ in range(round(2./ex.dt)):ex.tick('hold')
+        assert t.energy.sum()-e0<1e-6*t.critical_energy.min()

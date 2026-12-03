@@ -127,7 +127,7 @@ if __name__=='__main__':
     a=ap.parse_args()
     over=dict(SCEN[a.scenario]);over.update(tissue_model='fillet',knife_model='knife6')
     for kv in a.set:
-        k,v=kv.split('=');over[k]=type(getattr(Config,k))(v) if not isinstance(getattr(Config,k),str) else v
+        k,v=kv.split('=');over[k]=v if isinstance(getattr(Config,k),str) else (float(v) if getattr(Config,k) is None or isinstance(getattr(Config,k),float) else type(getattr(Config,k))(v))
     cfg=Config.load(a.config,**over);out=Path(a.out);out.parent.mkdir(parents=True,exist_ok=True);sim=Simulation(cfg);t0=time.perf_counter()
     title=a.title or {'nominal':'knife_6 + chicken breast: RGB-D cut line + wrist force feedback',
            'slip_recover':'Disturbance: chicken pushed 2.5 N for 0.2 s at t=13 s -> slip -> explicit RECOVER',

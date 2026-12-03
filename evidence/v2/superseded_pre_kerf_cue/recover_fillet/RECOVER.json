@@ -1,0 +1,240 @@
+[
+  {
+    "case": "occlusion_2.5s_during_cut",
+    "overrides": {
+      "dist_occlusion_start": 13.0,
+      "dist_occlusion_duration": 2.5
+    },
+    "expected": "recover -> complete",
+    "success": true,
+    "failure": null,
+    "vision_verified": true,
+    "broken_fraction": 1.0,
+    "skills": [
+      "observe:OK",
+      "stabilize:OK",
+      "align:OK",
+      "cut:FAILED",
+      "recover:OK",
+      "align:OK",
+      "cut:OK",
+      "retract:OK",
+      "verify:OK",
+      "release:OK"
+    ],
+    "recover_log": [
+      {
+        "fault": "OBSERVATION_UNCERTAIN",
+        "t_start": 13.049999999998207,
+        "retract_path": "confirmed",
+        "knife_parked": true,
+        "pad_cleared": true,
+        "observe_attempts": 1,
+        "t_end": 28.090000000011347,
+        "support_force_N": 0.8916722720322574
+      }
+    ],
+    "peak_force_norm_N": 2.6639709464583183,
+    "sim_seconds": 51.06999999997168
+  },
+  {
+    "case": "occlusion_6s_during_cut",
+    "overrides": {
+      "dist_occlusion_start": 13.0,
+      "dist_occlusion_duration": 6.0
+    },
+    "expected": "recover (several observe attempts) -> complete",
+    "success": true,
+    "failure": null,
+    "vision_verified": true,
+    "broken_fraction": 1.0,
+    "skills": [
+      "observe:OK",
+      "stabilize:OK",
+      "align:OK",
+      "cut:FAILED",
+      "recover:OK",
+      "align:OK",
+      "cut:OK",
+      "retract:OK",
+      "verify:OK",
+      "release:OK"
+    ],
+    "recover_log": [
+      {
+        "fault": "OBSERVATION_UNCERTAIN",
+        "t_start": 13.049999999998207,
+        "retract_path": "confirmed",
+        "knife_parked": true,
+        "pad_cleared": true,
+        "observe_attempts": 1,
+        "t_end": 28.090000000011347,
+        "support_force_N": 0.8916722720322574
+      }
+    ],
+    "peak_force_norm_N": 2.6639709464583183,
+    "sim_seconds": 51.06999999997168
+  },
+  {
+    "case": "occlusion_persistent",
+    "overrides": {
+      "dist_occlusion_start": 13.0,
+      "dist_occlusion_duration": 200.0
+    },
+    "expected": "recover fails safely -> abort",
+    "success": false,
+    "failure": "RECOVER_FAILED: OBSERVATION_UNCERTAIN persists after retreat",
+    "vision_verified": false,
+    "broken_fraction": 0.0,
+    "skills": [
+      "observe:OK",
+      "stabilize:OK",
+      "align:OK",
+      "cut:FAILED",
+      "recover:FAILED",
+      "abort:OK"
+    ],
+    "recover_log": [],
+    "peak_force_norm_N": 2.3094880501507586,
+    "sim_seconds": 26.850000000009832
+  },
+  {
+    "case": "slip_push_2.5N_early",
+    "overrides": {
+      "dist_push_start": 13.0,
+      "dist_push_duration": 0.2,
+      "dist_push_force": 2.5
+    },
+    "expected": "recover -> complete",
+    "success": true,
+    "failure": null,
+    "vision_verified": true,
+    "broken_fraction": 1.0,
+    "skills": [
+      "observe:OK",
+      "stabilize:OK",
+      "align:OK",
+      "cut:FAILED",
+      "recover:OK",
+      "align:OK",
+      "cut:OK",
+      "retract:OK",
+      "verify:OK",
+      "release:OK"
+    ],
+    "recover_log": [
+      {
+        "fault": "TISSUE_SLIP",
+        "t_start": 13.149999999998151,
+        "retract_path": "confirmed",
+        "knife_parked": true,
+        "pad_cleared": true,
+        "observe_attempts": 1,
+        "t_end": 29.14000000001263,
+        "support_force_N": 0.8198948203896397
+      }
+    ],
+    "peak_force_norm_N": 2.5982622588669235,
+    "sim_seconds": 51.36999999997098
+  },
+  {
+    "case": "slip_push_2.5N_late",
+    "overrides": {
+      "dist_push_start": 16.0,
+      "dist_push_duration": 0.2,
+      "dist_push_force": 2.5
+    },
+    "expected": "recover -> complete",
+    "success": true,
+    "failure": null,
+    "vision_verified": true,
+    "broken_fraction": 1.0,
+    "skills": [
+      "observe:OK",
+      "stabilize:OK",
+      "align:OK",
+      "cut:OK",
+      "retract:OK",
+      "verify:OK",
+      "release:OK"
+    ],
+    "recover_log": [],
+    "peak_force_norm_N": 2.6390403899750794,
+    "sim_seconds": 30.430000000014207
+  },
+  {
+    "case": "slip_push_2.5N_seed501",
+    "overrides": {
+      "seed": 501,
+      "position_jitter": 0.004,
+      "yaw_jitter": 0.08,
+      "dist_push_start": 14.0,
+      "dist_push_duration": 0.2,
+      "dist_push_force": 2.5
+    },
+    "expected": "recover -> complete",
+    "success": true,
+    "failure": null,
+    "vision_verified": true,
+    "broken_fraction": 1.0,
+    "skills": [
+      "observe:OK",
+      "stabilize:OK",
+      "align:OK",
+      "cut:OK",
+      "retract:OK",
+      "verify:OK",
+      "release:OK"
+    ],
+    "recover_log": [],
+    "peak_force_norm_N": 2.653095537820063,
+    "sim_seconds": 30.40000000001417
+  },
+  {
+    "case": "slip_push_3.5N_lost",
+    "overrides": {
+      "dist_push_start": 13.0,
+      "dist_push_duration": 0.4,
+      "dist_push_force": 3.5
+    },
+    "expected": "tissue leaves workspace -> recover fails safely -> abort",
+    "success": false,
+    "failure": "TISSUE_UNSTABLE",
+    "vision_verified": false,
+    "broken_fraction": 0.0,
+    "skills": [
+      "observe:OK",
+      "stabilize:OK",
+      "align:OK",
+      "cut:FAILED",
+      "recover:FAILED",
+      "abort:OK"
+    ],
+    "recover_log": [],
+    "peak_force_norm_N": 1.9322620505771704,
+    "sim_seconds": 13.373999999998027
+  },
+  {
+    "case": "knife_overload_15N",
+    "overrides": {
+      "dist_knife_push_start": 13.0,
+      "dist_knife_push_duration": 0.5,
+      "dist_knife_push_force": 15.0
+    },
+    "expected": "overload: no recover offered -> abort",
+    "success": false,
+    "failure": "KNIFE_OVERLOAD",
+    "vision_verified": false,
+    "broken_fraction": 0.0,
+    "skills": [
+      "observe:OK",
+      "stabilize:OK",
+      "align:OK",
+      "cut:FAILED",
+      "abort:OK"
+    ],
+    "recover_log": [],
+    "peak_force_norm_N": 13.894853710154555,
+    "sim_seconds": 13.001999999998233
+  }
+]
