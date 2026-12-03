@@ -70,9 +70,16 @@ class Config:
     yaw_jitter: float = 0.0
     align_yaw: int = 1
     force_noise: float = 0.0
+    # Model selection (strings). 'box' = legacy first-round models.
+    tissue_model: str = 'box'
+    knife_model: str = 'box'
 
     def validate(self):
+        CHOICES={'tissue_model':('box','fillet'),'knife_model':('box','knife6')}
+        for key,allowed in CHOICES.items():
+            if getattr(self,key) not in allowed:raise ValueError(f'{key} must be one of {allowed}')
         for key,value in self.dump().items():
+            if key in CHOICES:continue
             if not isinstance(value,(int,float)) or isinstance(value,bool) or not math.isfinite(value):
                 raise ValueError(f'{key} must be finite and numeric')
         for key in ('control_hz','camera_hz','nx','ny_half','nz','image_width','image_height','max_agent_steps','recover_observe_attempts'):

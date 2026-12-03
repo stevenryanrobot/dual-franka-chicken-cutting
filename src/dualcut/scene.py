@@ -2,6 +2,7 @@ from copy import deepcopy
 import xml.etree.ElementTree as ET
 import numpy as np
 from .config import ROOT
+from . import tools
 
 def fmt(a):return ' '.join(f'{float(v):.9g}' for v in np.asarray(a).ravel())
 
@@ -19,7 +20,7 @@ def build_scene(cfg,tissue):
     ET.SubElement(world,'light',pos='.4 -.4 1.6',dir='0 0 -1',diffuse='.8 .8 .8')
     ET.SubElement(world,'light',pos='.4 .8 1.2',dir='0 0 -1',diffuse='.5 .5 .5')
     ET.SubElement(world,'geom',name='floor',type='plane',size='2 2 .1',pos='0 0 -.04',rgba='.86 .88 .90 1',contype='4',conaffinity='31')
-    ET.SubElement(world,'geom',name='board',type='box',size='.24 .23 .025',pos=fmt([cfg.center_x,0,cfg.table_z-.025]),rgba='.55 .39 .23 1',contype='4',conaffinity='31')
+    tools.add_board(cfg,asset,world)
     # Oblique calibrated workspace view avoids the wrist occluding a vertical
     # overhead view during cutting. The stable camera ID remains 'top'.
     cp=np.array([.9,.22,.45]);cz=cp-np.array([cfg.center_x,0,.14]);cz/=np.linalg.norm(cz)
@@ -40,19 +41,7 @@ def build_scene(cfg,tissue):
             if e.tag=='geom' and e.get('class')=='collision':
                 e.set('contype','1');e.set('conaffinity','31')
         b.set('pos',fmt([0,base_y,0])); world.append(b)
-        offset_y=.18 if prefix=='left_' else 0.
-        tool=ET.SubElement(hand,'body',name=prefix+'tool',pos=f'0 {offset_y} {tool_len}',quat='0 1 0 0')
-        ET.SubElement(tool,'inertial',mass='.18',pos=f'0 {offset_y/2} {tool_len/2}',diaginertia='.0008 .0008 .0002')
-        ET.SubElement(tool,'site',name=prefix+'tcp',pos='0 0 0',size='.003',rgba='0 0 0 0')
-        ET.SubElement(tool,'site',name=prefix+'wrist',pos=f'0 {offset_y} {tool_len}',size='.003',rgba='0 0 0 0')
-        ET.SubElement(sensors,'force',name=prefix+'force',site=prefix+'wrist')
-        ET.SubElement(sensors,'torque',name=prefix+'torque',site=prefix+'wrist')
-        shaft_start=.06 if prefix=='right_' else .025
-        ET.SubElement(tool,'geom',name=prefix+'shaft',type='capsule',fromto=f'0 0 {shaft_start} 0 {offset_y} {tool_len}',size='.009',rgba='.2 .25 .3 1',contype='1',conaffinity='31',mass='0')
-        if prefix=='right_':
-            ET.SubElement(tool,'geom',name='knife_blade',type='box',pos='0 0 .025',size=f'{cfg.knife_half_length} .001 .025',rgba='.74 .79 .83 1',contype='8',conaffinity='21',mass='0')
-        else:
-            ET.SubElement(tool,'geom',name='hold_pad',type='box',pos='0 0 .005',size='.070 .020 .005',rgba='.2 .25 .3 1',contype='16',conaffinity='31',friction='1.3 .01 .001',mass='0')
+        tools.add_tool(cfg,asset,hand,prefix,sensors)
         for a in source.find('actuator'):
             if a.get('joint'):
                 a=deepcopy(a);a.set('name',prefix+a.get('name'));a.set('joint',prefix+a.get('joint'))
