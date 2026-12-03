@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np,cv2,mujoco as mj
 from dualcut.config import Config
 from dualcut.simulation import Simulation
-from dualcut.skills import SkillExecutor,seam_frame
+from dualcut.skills import SkillExecutor,seam_frame,rot_z
 from dualcut.agent import RulePlanner,validate_choice
 from dualcut.vision import observe
 
@@ -80,21 +80,25 @@ class Presenter:
     def close(self):self.ff.stdin.close();self.ff.wait();self.r.close()
 
 def present_spread(ex,P,dist=.03):
-    """Presentation-only step AFTER the task completed: the support arm presses
-    its half again and pulls it away so the cut is easy to see. Real
-    dynamics; not part of the task or its success criterion."""
-    P.banner=f'presentation step (after COMPLETE): support arm pulls its half {dist*1000:.0f} mm away'
-    ex.observation=observe(ex.sim,'rgbd' if ex.vision=='rgbd' else 'oracle');ex.do_stabilize()
-    # Press with the vision-probe force (3 N): at the 1 N hold force the pad's
-    # friction on the meat (1.3 x 1 N) does not exceed the board friction under
-    # that half (~0.8 x 1.7 N), so the pad would slide over the meat.
-    ex.hold.target=ex.c.verify_probe_force
-    for _ in range(round(1./ex.dt)):ex.tick('presentation_press')
-    _,n,_=seam_frame(ex.observation);base=ex.hold_ref[:2].copy();m=round(3./ex.dt)
-    for j in range(m):ex.hold_ref[:2]=base-dist*min(1.,(j+1)/(.8*m))*n;ex.tick('presentation_spread')
-    for _ in range(round(1./ex.dt)):ex.tick('presentation_spread')
-    ex.hold.target=ex.c.hold_force
-    ex.holding=False;p,_=ex.sim.left.pose();ex.move(ex.sim.left,[p[0],p[1],p[2]+.06],duration=2.)
+    """Presentation-only step AFTER the task completed (not part of the task
+    or its success criterion), real dynamics: the support pad holds its half
+    again and the knife, lowered back into the cut, pushes the free half
+    aside with the blade face (blade side-face contact model). A flat
+    friction pad cannot drag a soft half: it shears the top layer and slides
+    (measured: pad 29 mm, half 6.6 mm, springs back to 3.8 mm)."""
+    P.banner=f'presentation step (after COMPLETE): knife pushes the free half {dist*1000:.0f} mm aside'
+    s=ex.sim;c=ex.c;o=ex.observation           # the observation the cut was executed on
+    d,n,yaw=seam_frame(o,c.align_yaw);R=rot_z(yaw);n=np.r_[np.asarray(n)[:2],0.]
+    ex.do_stabilize()
+    k=ex.commanded_pose(s.right)
+    ex.move(s.right,[k[0],k[1],c.table_z+.04],rotation=R,duration=1.5)
+    s.cut_enabled=True
+    ex.move(s.right,[k[0],k[1],c.table_z+.0015],rotation=R,duration=5.)   # re-insert (fracture model on: closed faces get re-trimmed)
+    b=ex.commanded_pose(s.right)
+    ex.move(s.right,b+dist*n,rotation=R,duration=3.)
+    for _ in range(round(.5/ex.dt)):ex.tick('presentation_spread')
+    ex.move(s.right,b+dist*n+[0,0,.10],rotation=R,duration=2.);s.cut_enabled=False
+    ex.holding=False;p,_=s.left.pose();ex.move(s.left,[p[0],p[1],p[2]+.06],duration=2.)
     for _ in range(round(1.5/ex.dt)):ex.tick('presentation_hold')
 
 if __name__=='__main__':

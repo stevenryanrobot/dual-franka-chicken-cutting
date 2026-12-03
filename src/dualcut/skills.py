@@ -1,10 +1,10 @@
-from dataclasses import dataclass,asdict
+from dataclasses import dataclass,asdict,replace
 import time
 import numpy as np
 import mujoco as mj
 from .control import Admittance
 from .simulation import SimulationError
-from .vision import observe,observe_marker_points,observe_meat_points,ObservationError
+from .vision import observe,observe_marker_points,observe_meat_points,ObservationError,fillet_line_surface
 
 def rot_z(a):
     c,s=np.cos(a),np.sin(a);return np.array([[c,-s,0.],[s,c,0.],[0.,0.,1.]])
@@ -151,7 +151,7 @@ class SkillExecutor:
         return r
 
     def do_observe(self):
-        self.observation=observe(self.sim,self.vision);self.state='OBSERVED'
+        self.observation=observe(self.sim,self.vision);self.line_obs=self.observation;self.state='OBSERVED'
         return f'localized using {self.vision}'
 
     def do_stabilize(self):
@@ -164,13 +164,30 @@ class SkillExecutor:
         if not .25<f<self.c.max_hold_force:raise SimulationError(f'SUPPORT_NOT_ESTABLISHED:{f:.3f}')
         self.state='STABILIZED';return f'support force {f:.2f} N'
 
+    def refresh_fillet_line(self):
+        """Fillet: once the pad (and knife) occlude part of the meat the
+        visible-centroid moves (~21 mm toward the tip with the pad on the
+        thick side), so the cut line stays the one estimated before contact
+        (self.line_obs, unoccluded). The new view only refreshes the surface
+        height along that line and sets the reference for RELATIVE slip and
+        lateral tracking (same occlusion in later views)."""
+        if self.vision=='rgbd':pts=observe_meat_points(self.sim)
+        else:
+            p,_=self.sim.nodes();pts=p[p[:,2]>np.percentile(p[:,2],40)]
+        now=observe(self.sim,self.vision);L=self.line_obs
+        self.track_ref=np.array(now.center,float)
+        self.observation=replace(L,surface_z=fillet_line_surface(pts,L.center,L.direction),timestamp=now.timestamp)
+
     def do_align(self):
-        # Re-observe after material compression to refresh surface height.
-        self.observation=observe(self.sim,self.vision);o=self.observation
+        if self.c.tissue_model=='fillet':self.refresh_fillet_line();o=self.observation
+        else:
+            # Re-observe after material compression to refresh surface height.
+            self.observation=observe(self.sim,self.vision);o=self.observation
         _,_,yaw=seam_frame(o,self.c.align_yaw)
         # Knife plane follows the observed seam direction (yaw about z).
         self.move(self.sim.right,[o.center[0],o.center[1],o.surface_z+.025],rotation=rot_z(yaw))
-        self.observation=observe(self.sim,self.vision)
+        if self.c.tissue_model=='fillet':self.refresh_fillet_line()
+        else:self.observation=observe(self.sim,self.vision)
         self.state='ALIGNED';return 'knife aligned'
 
     def do_cut(self):
@@ -197,6 +214,10 @@ class SkillExecutor:
         for j in range(round(self.c.cut_timeout/self.dt)):
             if j%max(1,self.c.control_hz//self.c.camera_hz)==0:
                 latest=observe(s,self.vision)
+                if self.c.tissue_model=='fillet':
+                    # relative to the same-occlusion reference view (see refresh_fillet_line)
+                    shift=np.array(latest.center,float)-self.track_ref;shift=float(shift@n)*n
+                    latest=replace(self.line_obs,center=(np.array(self.line_obs.center)+shift).tolist(),surface_z=o.surface_z,timestamp=latest.timestamp)
                 if abs(float((np.array(latest.center)-c0)@n))>.012:raise SimulationError('TISSUE_SLIP')
                 o=latest;self.observation=latest
                 self.observation_log.append(latest.dump())
@@ -335,6 +356,13 @@ class SkillExecutor:
         # support arm can re-grasp a displaced tissue without crossing it.
         # move() preflights IK and collisions for the whole path.
         self.move(s.right,target+np.array([0.,.12,.08]),duration=2.);log["knife_parked"]=True
+        if self.c.tissue_model=='fillet':
+            # Lift the pad clear of the camera view before re-observing: with
+            # the pad on the meat the visible centroid is biased (see
+            # refresh_fillet_line). The meat is left free while the knife is parked.
+            self.holding=False;lp,_=s.left.pose();_,n0,_=seam_frame(self.line_obs,self.c.align_yaw)
+            self.move(s.left,[lp[0],lp[1],lp[2]+.06],duration=1.5)
+            self.move(s.left,[lp[0]-.06*n0[0],lp[1]-.06*n0[1],lp[2]+.06],duration=1.5);log['pad_cleared']=True
         observation=None
         for attempt in range(self.c.recover_observe_attempts):
             try:
@@ -343,7 +371,7 @@ class SkillExecutor:
                 log.setdefault('observe_failures',[]).append(str(e))
                 for _ in range(round(1./self.dt)):self.tick('recover_wait')
         if observation is None:raise SimulationError('RECOVER_FAILED: OBSERVATION_UNCERTAIN persists after retreat')
-        self.observation=observation;log['observe_attempts']=attempt+1
+        self.observation=observation;self.line_obs=observation;log['observe_attempts']=attempt+1
         # Re-grasp: lift the pad, then press again at the re-observed pose.
         self.holding=False;lp,_=s.left.pose()
         self.move(s.left,[lp[0],lp[1],lp[2]+.02],duration=1.)

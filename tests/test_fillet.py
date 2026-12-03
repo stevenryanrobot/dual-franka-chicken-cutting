@@ -124,3 +124,18 @@ def test_rest_five_seconds_stable():
         p,v=sim.nodes()
         assert np.max(np.linalg.norm(p-p0,axis=1))<.002
         assert np.max(np.abs(v))<.005 and sim.tissue.energy.sum()==0 and not sim.tissue.separated
+
+@pytest.mark.slow
+def test_cut_line_not_biased_by_support_pad_occlusion():
+    """RGB-D: once the pad covers the thick end the visible centroid shifts
+    ~2 cm; the executed cut line must stay at the pre-contact estimate
+    (through the meat's centroid along the long axis, within 8 mm)."""
+    from dualcut.simulation import Simulation
+    from dualcut.skills import SkillExecutor,seam_frame
+    with Simulation(Config()) as sim:
+        ex=SkillExecutor(sim,'rgbd','force')
+        for k in ('observe','stabilize','align'):assert ex.execute(k).status=='OK'
+        p,_=sim.nodes();m=sim.tissue.mass_lumped;mc=(m[:,None]*p).sum(0)/m.sum()
+        _,n,_=seam_frame(ex.observation)
+        assert abs(float((np.array(ex.observation.center)-mc[:2])@n))<.008
+        kp,_=sim.right.pose();assert abs(float((kp[:2]-mc[:2])@n))<.008

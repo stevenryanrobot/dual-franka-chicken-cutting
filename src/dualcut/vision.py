@@ -110,6 +110,14 @@ def estimate_fillet(pts,timestamp,mode,support_offset,pad_half=.02):
     return Observation(c.tolist(),surface,[float(d[0]),float(d[1]),0.],min(1.,len(pts)/2000),mode,timestamp,
                        float(support_offset),support)
 
+def fillet_line_surface(pts,center,d,half=.01):
+    """Top-surface height (90th pct) of visible meat within `half` of the cut
+    line through `center` along d (xy)."""
+    d=np.asarray(d,float)[:2];n=np.array([-d[1],d[0]])
+    band=np.abs((pts[:,:2]-np.asarray(center))@n)<half
+    if band.sum()<20:raise ObservationError('OBSERVATION_UNCERTAIN: cut line region not visible')
+    return float(np.percentile(pts[band,2],90))
+
 def observe_meat_points(sim):
     rgb,depth,fovy,pos,R,workspace=camera_inputs(sim)
     return meat_points(rgb,depth,fovy,pos,R,workspace,sim.cfg.table_z)
