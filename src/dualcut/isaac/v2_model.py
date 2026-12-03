@@ -65,6 +65,10 @@ def video_cameras(cfg):
         'v2_over': (np.array([cx + .40, .26, tz + .30]), np.array([cx, 0., tz + .02]), 45.),
         # close-up of the knife entering the meat
         'v2_close': (np.array([cx + .17, .045, tz + .06]), np.array([cx, 0., tz + .012]), 45.),
+        # Isaac video close-up: almost in the cut plane (seam ~ +x through
+        # the centre; ~6 mm off-plane, low), so the blade is seen nearly
+        # edge-on and the edge going into the meat / the opening kerf is visible
+        'v2_edge': (np.array([cx + .15, .020, tz + .045]), np.array([cx, -.004, tz + .012]), 45.),
         # wider oblique overview incl. both arms
         'v2_wide': (np.array([cx + .75, -.55, tz + .55]), np.array([cx, 0., tz + .08]), 45.),
     }

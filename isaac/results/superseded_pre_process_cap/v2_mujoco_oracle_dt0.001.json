@@ -1,0 +1,125 @@
+{
+  "engine": "mujoco",
+  "source_sha256": {
+    "sha256_skills.py": "d2643d544b2808156baa842fc01b5b4ed6338a09893c51e2918f9e6743245ac4",
+    "sha256_vision.py": "c4cec668d5e1e3b74884c0bfad3beed818fd833a38e36fef208d97595903c305",
+    "sha256_control.py": "6b07be23db4ef2dcc62973dfc8155f3ea8a31a70cfa2f3abf38d6d85f8d8ac47",
+    "sha256_fillet_tissue.py": "12610fc20f7a169e1f35fe5ad9f07158ae892315ed3eed32e00bb0898ca92d26",
+    "sha256_agent.py": "277d15dc9c284265e6bc9e37ac8b4b8b05b1f36fbeaa8860514dc2b77c571ecf",
+    "sha256_tools.py": "ac81317e0d52f961beb094696dd58e2c1dd7a109255cd868dda727352ec2e438",
+    "sha256_meatrender.py": "918d1d020dd268c3d458417accf56a6d6cd0b6de53a984ef252eb9c3c922e87c",
+    "sha256_scene.py": "2c6f0fd8f4678e9cca0dcc03c0ea1b7ba61903a8efde692b185c03d8ad14ddae"
+  },
+  "name": "oracle_dt0.001",
+  "vision": "oracle",
+  "config_sha256": "04d5d6f1ffcc1b63521b3374534e6866a2ea879ff50950e18a702fd51bd85c89",
+  "overrides": {},
+  "dt": 0.001,
+  "success": true,
+  "failure": null,
+  "sim_seconds": 85.99000000004654,
+  "peak_force_norm_N": 2.4786788394140604,
+  "peak_hold_force_norm_N": 2.078572291239828,
+  "verify_log": [
+    {
+      "t": 83.79000000003603,
+      "mode": "oracle_graph",
+      "decision": true,
+      "graph_truth_separated": true,
+      "graph_truth_broken_fraction": 1.0
+    }
+  ],
+  "metrics": {
+    "t_cut_start_s": 10.659999999999531,
+    "t_separated_s": 31.66000000001571,
+    "separation_after_cut_start_s": 21.00000000001618,
+    "cut_phase_duration_s": 70.930000000026,
+    "knife_force_norm_cut_max_N_100Hz": 2.2675148929362905,
+    "knife_force_norm_cut_mean_N": 1.0465003103811283,
+    "knife_force_norm_cut_p95_N": 2.0723800125982876,
+    "pad_force_z_cut_mean_N": 0.9962206997789672,
+    "pad_force_z_cut_std_N": 0.04715476045179943,
+    "pad_force_norm_cut_max_N": 1.1348508501918182,
+    "frac_cut_samples_lt_0.1N_before_separation": 0.1678472436094857
+  },
+  "events": [
+    [
+      "observe",
+      "OK",
+      0.4,
+      "localized using oracle"
+    ],
+    [
+      "stabilize",
+      "OK",
+      7.63,
+      "support force 0.85 N"
+    ],
+    [
+      "align",
+      "OK",
+      10.65,
+      "knife aligned"
+    ],
+    [
+      "cut",
+      "FAILED",
+      27.95,
+      "TISSUE_SLIP"
+    ],
+    [
+      "recover",
+      "OK",
+      43.12,
+      "recovered from TISSUE_SLIP: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 0.95 N"
+    ],
+    [
+      "align",
+      "OK",
+      46.17,
+      "knife aligned"
+    ],
+    [
+      "cut",
+      "FAILED",
+      54.87,
+      "TISSUE_SLIP"
+    ],
+    [
+      "recover",
+      "OK",
+      69.83,
+      "recovered from TISSUE_SLIP: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 0.95 N"
+    ],
+    [
+      "align",
+      "OK",
+      72.9,
+      "knife aligned"
+    ],
+    [
+      "cut",
+      "OK",
+      81.59,
+      "bounded cutting stroke ended; separation still requires verification"
+    ],
+    [
+      "retract",
+      "OK",
+      83.79,
+      "knife clear"
+    ],
+    [
+      "verify",
+      "OK",
+      83.79,
+      "oracle_graph: all seam connections severed"
+    ],
+    [
+      "release",
+      "OK",
+      85.99,
+      "support released"
+    ]
+  ]
+}

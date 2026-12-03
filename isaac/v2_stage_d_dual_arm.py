@@ -17,7 +17,7 @@ from _common import start_app, write_result, provenance, log, RESULTS, ROOT
 ap = argparse.ArgumentParser()
 ap.add_argument('--vision', default='oracle', choices=['oracle', 'rgbd']); ap.add_argument('--video', default=None)
 ap.add_argument('--dt', type=float, default=None); ap.add_argument('--seed', type=int, default=None)
-ap.add_argument('--tag', default=None); ap.add_argument('--config', default=None); ap.add_argument('--spread', action='store_true')
+ap.add_argument('--close-cam', default='v2_edge'); ap.add_argument('--tag', default=None); ap.add_argument('--config', default=None); ap.add_argument('--spread', action='store_true')
 ap.add_argument('--fps', type=int, default=25); ap.add_argument('--video-warmup', type=int, default=4)
 ap.add_argument('--velocity-source', default='displacement', choices=['displacement', 'physx'])
 args, _ = ap.parse_known_args()
@@ -53,7 +53,7 @@ class Presenter:
 
     def frame(self, s):
         t0 = time.perf_counter()
-        over, close = s.render_many(['v2_over', 'v2_close'], warmup=args.video_warmup)
+        over, close = s.render_many(['v2_over', args.close_cam], warmup=args.video_warmup)
         self.render_s += time.perf_counter() - t0
         canvas = np.full((H, W, 3), 18, np.uint8); canvas[:400, :640] = over; canvas[:400, 640:] = close
         per = getattr(s, 'last_perception_rgb', None)
@@ -63,12 +63,12 @@ class Presenter:
         kn = float(np.linalg.norm(kf)); hn = float(np.linalg.norm(hf))
         self.hist.append((t, kn, hn, s.tissue.broken_fraction))
         put = lambda txt, xy, sc=.5, col=(235, 235, 235), th=1: cv2.putText(canvas, txt, xy, cv2.FONT_HERSHEY_SIMPLEX, sc, col, th, cv2.LINE_AA)
-        put(self.title, (10, 22), .6, (255, 255, 255), 2)
+        put(self.title, (10, 22), .5, (255, 255, 255), 1)
         put(f't = {t:6.2f} s   skill: {self.ex.current_skill or "-"}   phase: {self.ex.phase}', (10, 46), .55)
         put(f'knife wrist |F| {kn:.2f} N (Fz {kf[2]:+.2f}, bias removed)   pad wrist |F| {hn:.2f} N', (10, 68), .55)
         put(f'[evaluator only] cut progress {100 * s.tissue.broken_fraction:.0f}%  separated: {s.tissue.separated}', (10, 90), .5, (255, 215, 120))
-        put('oblique overview', (540, 392), .45, (230, 230, 230)); put('close-up: knife entering the meat', (650, 22), .55, (255, 255, 255), 1)
-        put('perception camera RGB (last frame used by the robot)' if per is not None else 'perception: oracle (node positions, dev mode)', (10, 664), .42)
+        put('oblique overview', (540, 392), .45, (230, 230, 230)); put('close-up: knife entering the meat', (1000, 392), .45, (230, 230, 230))
+        put('perception RGB (last frame the robot used)' if per is not None else 'perception: oracle (node positions)', (10, 664), .4)
         if self.banner:
             put(self.banner, (10, 372), .55, (120, 255, 160), 2)
         put(self.note, (10, 704), .42, (200, 200, 200))
@@ -139,7 +139,7 @@ def meat_check(sim):
 sim = None; P = None; t0 = time.perf_counter()
 try:
     sim = IsaacV2Sim(cfg, cameras=('top',) if (args.vision == 'rgbd' or args.video) else (),
-                     video_cameras=('v2_over', 'v2_close') if args.video else (), video_size=(640, 400), velocity_source=args.velocity_source)
+                     video_cameras=('v2_over', args.close_cam) if args.video else (), video_size=(640, 400), velocity_source=args.velocity_source)
     # perception inset for the video = last RGB frame the vision code requested
     _render = sim.render
     def render_keep(camera='top', depth=False, warmup=None):
@@ -187,28 +187,27 @@ try:
     res['checks']['pad_force_closed_loop_near_target'] = m.get('pad_force_z_cut_mean_N') is not None and abs(m['pad_force_z_cut_mean_N'] - cfg.hold_force) < .15
     res['status'] = 'PASS' if all(res['checks'].values()) else 'FAIL'
     if args.spread and res['success']:
-        # Presentation-only step AFTER COMPLETE (as scripts/make_video_v2.py
-        # present_spread): the support arm presses its half again and pulls
-        # it 30 mm away.  Real dynamics; not part of the task or its success.
+        # Presentation-only step AFTER COMPLETE: the SAME function the MuJoCo
+        # video uses (scripts/make_video_v2.py present_spread, imported, not
+        # copied): pad re-presses its half at the last held pose, knife
+        # re-enters the executed cut with new fracture OFF and pushes the free
+        # half 30 mm aside with the blade face.  Real dynamics; not part of
+        # the task or its success; a failure here does not change the status.
+        import sys as _sys; _sys.path.insert(0, str(ROOT / 'scripts'))
+        from make_video_v2 import present_spread
         n0 = np.array(seam_frame(ex.observation)[1])
         res['spread'] = {'before': halves_gap(s, n0), 'note': 'presentation only, after COMPLETE; not part of success'}
-        if P: P.banner = 'presentation only (after COMPLETE): support arm pulls its half 30 mm away'
         ex.current_skill = 'present'
-        ex.observation = observe(s, args.vision); ex.do_stabilize()
-        _, n, _ = seam_frame(ex.observation); base = ex.hold_ref[:2].copy(); mm = round(3. / ex.dt)
-        for j in range(mm):
-            ex.hold_ref[:2] = base - .03 * min(1., (j + 1) / (.8 * mm)) * n; ex.tick('presentation_spread')
-        for _ in range(round(1. / ex.dt)):
-            ex.tick('presentation_spread')
-        res['spread']['pad_down_pulled'] = halves_gap(s, n)
-        ex.holding = False; p_, _ = s.left.pose(); ex.move(s.left, [p_[0], p_[1], p_[2] + .06], duration=2.)
-        for _ in range(round(1.5 / ex.dt)):
-            ex.tick('presentation_hold')
-        res['spread']['after_release'] = halves_gap(s, n); res['spread']['sim_end_s'] = float(s.data.time)
+        try:
+            present_spread(ex, P if P else type('NoP', (), {'banner': None})())
+            res['spread']['after'] = halves_gap(s, n0)
+        except Exception:
+            import traceback; res['spread']['error'] = traceback.format_exc(); log(res['spread']['error'])
+        res['spread']['sim_end_s'] = float(s.data.time)
     if sim.meat is not None:
         res['meat_mesh_check'] = meat_check(sim)
         from PIL import Image
-        for n in ('v2_over', 'v2_close'):
+        for n in ('v2_over', args.close_cam):
             if n in sim.cameras:
                 Image.fromarray(sim.render(n, warmup=12)).save(RESULTS / f'v2_d_{tag}_end_{n}.png')
 except Exception:

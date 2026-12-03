@@ -68,3 +68,49 @@ is not modified.  Override with `CUT_W1_PYDEPS=...`.
   is rendered 12x before a perception read because RTX output is temporally
   accumulated (`probe/probe_occl_aa0.log`).
 * Tissue is drawn with spheres + a per-lobe skin mesh (render only).
+
+## v2: knife_6 + chicken breast (FilletTissue)
+
+Code: `src/dualcut/isaac/v2_model.py` (pxr-free: arms-only MuJoCo planning
+model = `dualcut.scene.build_scene(cfg, tissue)` without the node bodies),
+`mjc2usd.py` (USD/PhysX scene from that *compiled* MuJoCo model: every arm
+body -> articulation link with compiled mass/COM/principal inertia, every geom
+re-created from compiled data incl. mesh normals/texcoords and textures;
+contype=conaffinity=0 -> visual only, so the knife_6 mesh has **no collider**;
+group>=3 colliders invisible; PhysX collision groups from the MuJoCo
+(contype, conaffinity) rule; `MeatMesh` = cut-aware chicken mesh driven by
+`dualcut.meatrender.MeatRenderer`), `backend_v2.py` (`IsaacV2Sim`).
+
+* Material: `dualcut.fillet_tissue.FilletTissue` imported (not copied); 334
+  PhysX spheres (r = `fl_node_radius`, rotation locked, mass =
+  `tissue.node_mass[i]`, linear damping = MuJoCo slide damping / m).
+* `sim.model`/`sim.data` are a real MjModel/MjData of the planning model whose
+  qpos/qvel/ctrl/time mirror PhysX each step (never integrated by MuJoCo), so
+  `dualcut.control.Arm` IK, `SkillExecutor.move` (plans from `data.ctrl` with
+  `mj_forward(plan_data)`), `check_pose` (full MuJoCo collision query of the
+  hypothetical configuration, same as MuJoCo) and the vision calibration run
+  unchanged.  Runtime watchdog = PhysX contact report every physics step.
+* Wrist F/T: tool link incoming joint force; the fixed mount joint's child
+  frame is the MuJoCo `<side>_wrist` site (A50 flange point).
+* Lighting (`SceneBuilder.LIGHTS`) chosen with `v2_probe_light.py` so the
+  unchanged markerless segmentation gives the same cut line as MuJoCo rgbd.
+
+```bash
+cd isaac
+# sequential Isaac runs (one process at a time) -> results/v2_*.json; nominal fillet dt = 0.5 ms
+bash v2_run_all.sh a:0.0005 b c:0.0005 d:oracle:0.0005 video:rgbd:0.0005 c:0.00025 d:oracle:0.00025 c:0.001 d:oracle:0.001
+../.venv/bin/python v2_mujoco_ref.py rest [--dt 0.0005]           # MuJoCo reference for stage a
+../.venv/bin/python v2_mujoco_ref.py episode --name oracle_dt0.0005 --vision oracle --dt 0.0005   # also rgbd_dt0.0005, oracle_dt0.00025, oracle_dt0.001
+../.venv/bin/python v2_stage_c_single_cut.py --engine mujoco --dt 0.0005  # same stage-c procedure on MuJoCo
+../.venv/bin/python v2_stage_ef_compare.py                        # -> results/v2_ef_compare.{json,md}
+../.venv/bin/python -m pytest -q tests/
+```
+
+Results and the Isaac-vs-MuJoCo discussion: `docs/ISAAC_PORT.md` (v2 section);
+summary table `results/v2_ef_compare.md`. Every JSON records the sha256 of the
+shared dualcut source files; the compare script checks both engines used the
+same source.  Do not edit `v2_run_all.sh` while it runs (bash reads it lazily).
+
+Round-1 scripts (`stage*.py`) build the legacy box model with `Config()`;
+since the project defaults switched to fillet+knife6 they need the legacy
+config (`configs/legacy_box.json`) to be re-run.

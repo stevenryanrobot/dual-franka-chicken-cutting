@@ -36,7 +36,7 @@ else:
     summ = json.loads((d / 'summary.json').read_text()) if (d / 'summary.json').exists() else s
     import hashlib
     shas = {f'sha256_{f}': hashlib.sha256((HERE.parent / 'src/dualcut' / f).read_bytes()).hexdigest()
-            for f in ('skills.py', 'vision.py', 'control.py', 'fillet_tissue.py', 'agent.py', 'tools.py', 'meatrender.py', 'scene.py')}
+            for f in ('skills.py', 'vision.py', 'control.py', 'fillet_tissue.py', 'agent.py', 'tools.py', 'meatrender.py', 'scene.py', 'config.py')}
     res = {'engine': 'mujoco', 'source_sha256': shas, 'name': a.name, 'vision': a.vision, 'config_sha256': cfg.digest(), 'overrides': over, 'dt': cfg.dt,
            'success': summ['success'], 'failure': summ.get('failure'), 'sim_seconds': summ['sim_seconds'],
            'peak_force_norm_N': summ['peak_force_norm_N'], 'peak_hold_force_norm_N': summ['peak_hold_force_norm_N'],

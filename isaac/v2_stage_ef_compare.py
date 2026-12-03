@@ -14,6 +14,14 @@ sys.path.insert(0, str(HERE))
 from v2_common import rel
 
 
+SRC = ('skills.py', 'vision.py', 'control.py', 'fillet_tissue.py', 'agent.py', 'tools.py', 'meatrender.py', 'scene.py', 'config.py')
+
+
+def sha(X):
+    d = X.get('source_sha256') or X.get('provenance', {})
+    return tuple(d.get(f'sha256_{f}') for f in SRC)
+
+
 def load(name):
     p = R / f'{name}.json'
     return json.loads(p.read_text()) if p.exists() else None
@@ -22,38 +30,42 @@ def load(name):
 out = {'e': {}, 'f': {}}
 md = ['# Isaac v2 (knife_6 + chicken breast): step halving (e) and MuJoCo comparison (f)', '']
 # ---------------- e
-pairs = [('dual_arm_oracle', 'v2_d_oracle_dt0.001_seed0', 'v2_d_oracle_dt0.0005_seed0', 'peak_force_norm_N', 'sim_seconds'),
-         ('single_knife', 'v2_c_single_cut_dt0.001', 'v2_c_single_cut_dt0.0005', 'peak_wrist_force_norm_N', None)]
+DT_PAIRS = [('0.001', '0.0005'), ('0.0005', '0.00025')]
+pairs = [(f'dual_arm_oracle {a}->{b}', f'v2_d_oracle_dt{a}_seed0', f'v2_d_oracle_dt{b}_seed0', 'peak_force_norm_N', 'sim_seconds') for a, b in DT_PAIRS] + \
+        [(f'single_knife {a}->{b}', f'v2_c_single_cut_dt{a}', f'v2_c_single_cut_dt{b}', 'peak_wrist_force_norm_N', None) for a, b in DT_PAIRS]
 md += ['## e: Isaac step halving (gate 15 %, peak |F| over every physics step, no filtering)', '',
-       '| case | dt 1 ms peak |F| (N) | dt 0.5 ms peak |F| (N) | rel diff | duration 1 / 0.5 ms (s) | duration rel diff | separated both | verdict |', '|---|---|---|---|---|---|---|---|']
+       '| case | dt peak |F| (N) | dt/2 peak |F| (N) | rel diff | duration dt / dt/2 (s) | duration rel diff | separated both | same source | verdict |', '|---|---|---|---|---|---|---|---|---|']
 for name, a, b, key, dkey in pairs:
     A, B = load(a), load(b)
     if not A or not B:
         out['e'][name] = 'NOT_TESTED (missing ' + ', '.join(x for x, y in ((a, A), (b, B)) if not y) + ')'
-        md.append(f'| {name} | – | – | – | – | – | – | NOT_TESTED |'); continue
+        continue
     d = {'peak_1ms_N': A.get(key), 'peak_05ms_N': B.get(key), 'peak_rel_diff': rel(B[key], A[key])}
     if dkey:
         d['duration_1ms_s'] = A[dkey]; d['duration_05ms_s'] = B[dkey]; d['duration_rel_diff'] = rel(B[dkey], A[dkey])
     ma, mb = A.get('metrics', {}), B.get('metrics', {})
     d['separation_after_cut_start_s'] = [ma.get('separation_after_cut_start_s'), mb.get('separation_after_cut_start_s')]
     d['separated_both'] = bool(A.get('separated') and B.get('separated'))
+    d['same_source'] = sha(A) == sha(B)
     d['pass'] = d['peak_rel_diff'] < .15 and d['separated_both'] and (not dkey or d['duration_rel_diff'] < .15)
     out['e'][name] = d
     md.append(f"| {name} | {d['peak_1ms_N']:.3f} | {d['peak_05ms_N']:.3f} | {100 * d['peak_rel_diff']:.1f} % | "
               + (f"{d['duration_1ms_s']:.2f} / {d['duration_05ms_s']:.2f} | {100 * d['duration_rel_diff']:.1f} % |" if dkey else '– | – |')
-              + f" {d['separated_both']} | {'PASS' if d['pass'] else 'FAIL'} |")
-A, B = load('v2_mujoco_oracle_dt0.001'), load('v2_mujoco_oracle_dt0.0005')
-if A and B:
-    out['e']['mujoco_reference'] = {'peak_1ms_N': A['peak_force_norm_N'], 'peak_05ms_N': B['peak_force_norm_N'],
-                                    'peak_rel_diff': rel(B['peak_force_norm_N'], A['peak_force_norm_N'])}
-    md += ['', f"MuJoCo reference (same config): peak |F| {A['peak_force_norm_N']:.3f} N (1 ms) vs {B['peak_force_norm_N']:.3f} N (0.5 ms), "
-           f"rel diff {100 * out['e']['mujoco_reference']['peak_rel_diff']:.1f} %."]
+              + f" {d['separated_both']} | {d['same_source']} | {'PASS' if d['pass'] else 'FAIL'} |")
+for a, b in DT_PAIRS:
+    A, B = load(f'v2_mujoco_oracle_dt{a}'), load(f'v2_mujoco_oracle_dt{b}')
+    if A and B:
+        out['e'][f'mujoco_reference {a}->{b}'] = d = {'peak_1_N': A['peak_force_norm_N'], 'peak_half_N': B['peak_force_norm_N'],
+                                                     'peak_rel_diff': rel(B['peak_force_norm_N'], A['peak_force_norm_N'])}
+        md += ['', f"MuJoCo reference dt {a} -> {b}: peak |F| {d['peak_1_N']:.3f} vs {d['peak_half_N']:.3f} N, rel diff {100 * d['peak_rel_diff']:.1f} %."]
 # ---------------- f
 md += ['', '## f: Isaac vs MuJoCo, same config (fillet + knife6, seed 0)', '',
        '| config | engine | success | sim end (s) | separated at (s) | sep. after cut start (s) | peak knife |F| (N) | knife |F| p95 cut (N) | pad Fz mean cut (N) | pad |F| peak (N) |',
        '|---|---|---|---|---|---|---|---|---|---|']
-for cfgname, iso in (('oracle_dt0.001', 'v2_d_oracle_dt0.001_seed0'), ('oracle_dt0.0005', 'v2_d_oracle_dt0.0005_seed0'), ('rgbd_dt0.001', 'v2_d_rgbd_dt0.001_seed0')):
-    I, M = load(iso), load(f'v2_mujoco_{cfgname}')
+for cfgname in [f'{v}_dt{d}' for v in ('oracle', 'rgbd') for d in ('0.001', '0.0005', '0.00025')]:
+    I, M = load(f'v2_d_{cfgname}_seed0'), load(f'v2_mujoco_{cfgname}')
+    if not I and not M:
+        continue
     row = {}
     for eng, X in (('isaac', I), ('mujoco', M)):
         if not X:
@@ -67,10 +79,9 @@ for cfgname, iso in (('oracle_dt0.001', 'v2_d_oracle_dt0.001_seed0'), ('oracle_d
         md.append(f"| {cfgname} | {eng} | {r_['success']} | {f(r_['sim_seconds'])} | {f(r_['t_separated_s'])} | {f(r_['separation_after_cut_start_s'])} | "
                   f"{f(r_['peak_force_norm_N'], 3)} | {f(r_['knife_force_norm_cut_p95_N'], 3)} | {f(r_['pad_force_z_cut_mean_N'], 3)} | {f(r_['peak_hold_force_norm_N'], 3)} |")
     if I and M:
-        si = {k[7:]: v for k, v in I['provenance'].items() if k.startswith('sha256_')}; sm = {k[7:]: v for k, v in M.get('source_sha256', {}).items()}
-        row['same_source'] = bool(sm) and all(si.get(k) == v for k, v in sm.items())
-        row['source_mismatch'] = [k for k, v in sm.items() if si.get(k) != v]
-        md.append(f"| {cfgname} | source files identical (skills/vision/control/fillet_tissue/agent/tools/meatrender/scene): {row['same_source']} {row['source_mismatch'] or ''} | | | | | | | | |")
+        row['same_source'] = sha(I) == sha(M)
+        row['source_mismatch'] = [f for f, x, y in zip(SRC, sha(I), sha(M)) if x != y]
+        md.append(f"| {cfgname} | source files identical ({', '.join(SRC)}): {row['same_source']} {row['source_mismatch'] or ''} | | | | | | | | |")
     if isinstance(row.get('isaac'), dict) and isinstance(row.get('mujoco'), dict):
         i, m = row['isaac'], row['mujoco']
         row['isaac_minus_mujoco'] = {'peak_force_rel': (i['peak_force_norm_N'] - m['peak_force_norm_N']) / m['peak_force_norm_N'],

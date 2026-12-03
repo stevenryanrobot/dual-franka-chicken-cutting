@@ -6,7 +6,7 @@
   "provenance": {
     "isaac_sim": "5.1.0-rc.19+release.26219.9c81211b.gl",
     "python": "3.11.13",
-    "git_head": "7d4c7b9613e0b8b1dc84d6c307f9291a01ae3028",
+    "git_head": "7aaf683964edb5407e87a05f349c5c8de77d07fc",
     "argv": [
       "v2_stage_d_dual_arm.py",
       "--vision",
@@ -14,7 +14,7 @@
       "--dt",
       "0.001"
     ],
-    "utc": "2026-12-03T03:56:31Z",
+    "utc": "2026-12-03T05:32:49Z",
     "config": {
       "dt": 0.001,
       "control_hz": 100,
@@ -97,20 +97,28 @@
       "fl_cam_x": 0.66,
       "fl_cam_y": 0.12,
       "fl_cam_z": 0.7,
+      "fl_process_stab": 1.5,
+      "fl_verify_min_kerf": 0.0025,
       "fl_pad_offset": 0.04,
       "fillet_skin": 0,
       "knife_model": "knife6"
     },
-    "config_sha256": "68ffec2e74663d49b9db9cd4fa47b515a27eb0eea157feaa6dc3698a8166fa12",
-    "sha256_skills.py": "5a9d4c942221a7e3453d6c5e42944506281211211f4dcc2d3771bf373b8f42c9",
+    "config_sha256": "96f4a08ef690dd2164df817b0187588314406400d898ddc389d2a554e3b93703",
+    "sha256_skills.py": "f813777c76068abe0a374295182d0389bbd4e5e9535bc87acfff3b933da6935c",
     "sha256_vision.py": "c4cec668d5e1e3b74884c0bfad3beed818fd833a38e36fef208d97595903c305",
     "sha256_control.py": "6b07be23db4ef2dcc62973dfc8155f3ea8a31a70cfa2f3abf38d6d85f8d8ac47",
-    "sha256_fillet_tissue.py": "f0285830d9c98bbb6d98c7b071a199817c8f509b44a9e7793de5e153d2dff1db",
+    "sha256_fillet_tissue.py": "12610fc20f7a169e1f35fe5ad9f07158ae892315ed3eed32e00bb0898ca92d26",
     "sha256_agent.py": "277d15dc9c284265e6bc9e37ac8b4b8b05b1f36fbeaa8860514dc2b77c571ecf",
     "sha256_tools.py": "ac81317e0d52f961beb094696dd58e2c1dd7a109255cd868dda727352ec2e438",
     "sha256_meatrender.py": "918d1d020dd268c3d458417accf56a6d6cd0b6de53a984ef252eb9c3c922e87c",
     "sha256_scene.py": "2c6f0fd8f4678e9cca0dcc03c0ea1b7ba61903a8efde692b185c03d8ad14ddae",
-    "src_dirty": ""
+    "sha256_config.py": "b642c5601a1e0db76f7472d550254aa31f4bf15e6cd00e2ebfbdec63cd6332bf",
+    "sha256_simulation.py": "6e44caa76449f08f9e3bba6af5cdd2cb45e8741f7ef4d4f2415819099b8138dc",
+    "git_dirty_src": [
+      " M src/dualcut/isaac/v2_model.py",
+      ""
+    ],
+    "src_dirty": " M src/dualcut/isaac/v2_model.py\n"
   },
   "checks": {
     "task_complete_and_separated": true,
@@ -146,28 +154,28 @@
       "skill": "cut",
       "status": "OK",
       "detail": "bounded cutting stroke ended; separation still requires verification",
-      "sim_time": 19.700000000001094,
+      "sim_time": 22.20000000000415,
       "state": "CUT_DONE"
     },
     {
       "skill": "retract",
       "status": "OK",
       "detail": "knife clear",
-      "sim_time": 21.900000000003782,
+      "sim_time": 24.400000000006838,
       "state": "RETRACTED"
     },
     {
       "skill": "verify",
       "status": "OK",
       "detail": "oracle_graph: all seam connections severed",
-      "sim_time": 21.900000000003782,
+      "sim_time": 24.400000000006838,
       "state": "VERIFIED"
     },
     {
       "skill": "release",
       "status": "OK",
       "detail": "support released",
-      "sim_time": 24.10000000000647,
+      "sim_time": 26.600000000009526,
       "state": "COMPLETE"
     }
   ],
@@ -176,15 +184,15 @@
   "separated": true,
   "broken_fraction": 1.0,
   "components_mass_fraction": [
-    0.5206347169778689,
-    0.479365283022131
+    0.5209361948988407,
+    0.47906380510115926
   ],
-  "sim_seconds": 24.10000000000647,
-  "wall_seconds": 258.784591617994,
-  "peak_force_norm_N": 2.39027025471571,
-  "peak_abs_force_N": 2.2470701481652258,
-  "peak_hold_force_norm_N": 1.1369631847677886,
-  "max_lateral_error_m": 0.0005708462151897833,
+  "sim_seconds": 26.600000000009526,
+  "wall_seconds": 244.6974077259656,
+  "peak_force_norm_N": 2.6764725625796655,
+  "peak_abs_force_N": 2.389264388003534,
+  "peak_hold_force_norm_N": 1.192139432507871,
+  "max_lateral_error_m": 0.0007180944468520421,
   "forbidden_contact_events": 0,
   "force_bias_world_N": {
     "left_": [
@@ -212,7 +220,7 @@
   },
   "verify_log": [
     {
-      "t": 21.900000000003782,
+      "t": 24.400000000006838,
       "mode": "oracle_graph",
       "decision": true,
       "graph_truth_separated": true,
@@ -221,29 +229,29 @@
   ],
   "verification_mode": "oracle_graph",
   "vision_verified": false,
-  "observation_log_len": 91,
+  "observation_log_len": 116,
   "metrics": {
     "t_cut_start_s": 10.659999999999531,
-    "t_separated_s": 17.309999999998173,
-    "separation_after_cut_start_s": 6.649999999998641,
-    "cut_phase_duration_s": 9.040000000001562,
-    "knife_force_norm_cut_max_N_100Hz": 2.3777812561063247,
-    "knife_force_norm_cut_mean_N": 0.5454663083172578,
-    "knife_force_norm_cut_p95_N": 1.1179085782466547,
-    "pad_force_z_cut_mean_N": 1.00320211360158,
-    "pad_force_z_cut_std_N": 0.014650769279442994,
-    "pad_force_norm_cut_max_N": 1.1306877926829288,
-    "frac_cut_samples_lt_0.1N_before_separation": 0.36390977443609024
+    "t_separated_s": 19.970000000001424,
+    "separation_after_cut_start_s": 9.310000000001892,
+    "cut_phase_duration_s": 11.540000000004618,
+    "knife_force_norm_cut_max_N_100Hz": 2.649482195682706,
+    "knife_force_norm_cut_mean_N": 0.9456513827671086,
+    "knife_force_norm_cut_p95_N": 1.7916250657799928,
+    "pad_force_z_cut_mean_N": 1.0007605427250115,
+    "pad_force_z_cut_std_N": 0.01292515472623722,
+    "pad_force_norm_cut_max_N": 1.1875779711540366,
+    "frac_cut_samples_lt_0.1N_before_separation": 0.26745435016111707
   },
   "damage_audit": {
-    "physics_steps": 23700,
-    "energy_equals_logged_work_max_abs_err_J": 1.5009423825346202e-17,
-    "steps_with_damage_increase": 4169,
+    "physics_steps": 26200,
+    "energy_equals_logged_work_max_abs_err_J": 1.2874900798265365e-17,
+    "steps_with_damage_increase": 6689,
     "damage_steps_with_cut_disabled": 0,
     "damage_steps_with_rel_speed_lt_1e-4": 0,
-    "min_rel_speed_on_damage_steps_m_s": 0.014160708860804267,
+    "min_rel_speed_on_damage_steps_m_s": 0.004872874539348581,
     "damage_steps_with_knife_speed_lt_1e-4_info": 0,
-    "total_fracture_energy_J": 0.055237376026885,
+    "total_fracture_energy_J": 0.04981235227389886,
     "critical_energy_min_J": 0.00016670449007073545
   },
   "status": "PASS",

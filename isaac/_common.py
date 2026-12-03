@@ -26,6 +26,10 @@ def provenance(cfg=None):
          'argv': sys.argv, 'utc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
     if cfg is not None:
         d['config'] = cfg.dump(); d['config_sha256'] = cfg.digest()
+    import hashlib
+    for f in ('skills.py', 'vision.py', 'control.py', 'fillet_tissue.py', 'agent.py', 'tools.py', 'meatrender.py', 'scene.py', 'config.py', 'simulation.py'):
+        d[f'sha256_{f}'] = hashlib.sha256((ROOT / 'src/dualcut' / f).read_bytes()).hexdigest()
+    d['git_dirty_src'] = subprocess.run(['git', '-C', str(ROOT), 'status', '--porcelain', 'src'], capture_output=True, text=True).stdout.split('\n')
     return d
 
 

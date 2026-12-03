@@ -1,0 +1,108 @@
+{
+  "engine": "mujoco",
+  "source_sha256": {
+    "sha256_skills.py": "f813777c76068abe0a374295182d0389bbd4e5e9535bc87acfff3b933da6935c",
+    "sha256_vision.py": "c4cec668d5e1e3b74884c0bfad3beed818fd833a38e36fef208d97595903c305",
+    "sha256_control.py": "6b07be23db4ef2dcc62973dfc8155f3ea8a31a70cfa2f3abf38d6d85f8d8ac47",
+    "sha256_fillet_tissue.py": "12610fc20f7a169e1f35fe5ad9f07158ae892315ed3eed32e00bb0898ca92d26",
+    "sha256_agent.py": "277d15dc9c284265e6bc9e37ac8b4b8b05b1f36fbeaa8860514dc2b77c571ecf",
+    "sha256_tools.py": "ac81317e0d52f961beb094696dd58e2c1dd7a109255cd868dda727352ec2e438",
+    "sha256_meatrender.py": "918d1d020dd268c3d458417accf56a6d6cd0b6de53a984ef252eb9c3c922e87c",
+    "sha256_scene.py": "2c6f0fd8f4678e9cca0dcc03c0ea1b7ba61903a8efde692b185c03d8ad14ddae",
+    "sha256_config.py": "b642c5601a1e0db76f7472d550254aa31f4bf15e6cd00e2ebfbdec63cd6332bf"
+  },
+  "name": "oracle_dt0.001",
+  "vision": "oracle",
+  "config_sha256": "96f4a08ef690dd2164df817b0187588314406400d898ddc389d2a554e3b93703",
+  "overrides": {},
+  "dt": 0.001,
+  "success": true,
+  "failure": null,
+  "sim_seconds": 54.89999999996275,
+  "peak_force_norm_N": 2.5871932090220517,
+  "peak_hold_force_norm_N": 2.112941855372736,
+  "verify_log": [
+    {
+      "t": 52.69999999996788,
+      "mode": "oracle_graph",
+      "decision": true,
+      "graph_truth_separated": true,
+      "graph_truth_broken_fraction": 1.0
+    }
+  ],
+  "metrics": {
+    "t_cut_start_s": 10.659999999999531,
+    "t_separated_s": 26.040000000008842,
+    "separation_after_cut_start_s": 15.38000000000931,
+    "cut_phase_duration_s": 39.83999999997347,
+    "knife_force_norm_cut_max_N_100Hz": 2.4295200755966384,
+    "knife_force_norm_cut_mean_N": 0.9144347831613185,
+    "knife_force_norm_cut_p95_N": 2.0191867390574356,
+    "pad_force_z_cut_mean_N": 1.00634770441363,
+    "pad_force_z_cut_std_N": 0.02549705646187153,
+    "pad_force_norm_cut_max_N": 1.1410516690966728,
+    "frac_cut_samples_lt_0.1N_before_separation": 0.17540322580645162
+  },
+  "events": [
+    [
+      "observe",
+      "OK",
+      0.4,
+      "localized using oracle"
+    ],
+    [
+      "stabilize",
+      "OK",
+      7.63,
+      "support force 0.85 N"
+    ],
+    [
+      "align",
+      "OK",
+      10.65,
+      "knife aligned"
+    ],
+    [
+      "cut",
+      "FAILED",
+      22.35,
+      "TISSUE_SLIP"
+    ],
+    [
+      "recover",
+      "OK",
+      37.31,
+      "recovered from TISSUE_SLIP: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 0.95 N"
+    ],
+    [
+      "align",
+      "OK",
+      40.38,
+      "knife aligned"
+    ],
+    [
+      "cut",
+      "OK",
+      50.5,
+      "bounded cutting stroke ended; separation still requires verification"
+    ],
+    [
+      "retract",
+      "OK",
+      52.7,
+      "knife clear"
+    ],
+    [
+      "verify",
+      "OK",
+      52.7,
+      "oracle_graph: all seam connections severed"
+    ],
+    [
+      "release",
+      "OK",
+      54.9,
+      "support released"
+    ]
+  ]
+}
