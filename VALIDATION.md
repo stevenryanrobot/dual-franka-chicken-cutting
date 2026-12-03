@@ -1,4 +1,140 @@
-# 实际验证记录 — 2026-12-02
+# 实际验证记录 — DexLab 复现与修复（2026-12-02）
+
+本节是在 DexLab（Linux 6.11, Python 3.12.3, MuJoCo 4.1.0, RTX 4090 EGL, 32 核）上的实测结果。原 CodeX 环境的记录保留在文末「附录：原始记录」，未删改。
+
+## A. 基线复现（修改源码前，commit 8fe8772）
+
+| 命令 | 结果 |
+|---|---|
+| `dualcut doctor` | OK（无 OPENAI_API_KEY） |
+| `bash scripts/run_smoke.sh` | 29 passed（非渲染）+ oracle 任务成功，峰值 2.2077 N |
+| `MUJOCO_GL=egl python -m pytest -q` | 30 passed |
+| oracle episode，dt=0.5 ms | 成功，峰值 1.7458 N（与原记录逐位一致） |
+| `dualcut run --vision rgbd --video` | 成功，峰值 2.059 N（原记录 1.851 N；混沌敏感，见 B） |
+
+证据：`evidence/dexlab_baseline/`。
+
+## B. 物理步长收敛：已修复
+
+**根因（已用逐物理步记录证实）**：刀-组织过程区阻力是速度方向型（刚塑性、与速率无关）定律，被显式地施加到质量 1.6 g 的节点上。一步的冲量就让节点对的相对速度反号，下一步阻力消失，于是出现周期 2·dt 的开/关抖振；记录到的峰值是"开"那一拍的采样，随 dt 改变。另一个次要问题：刀速取上一拍位置差分，节点速度取积分后的 qvel，两者不在同一时刻。
+
+**修复（未改阈值、未滤峰值）**：
+1. `Simulation.step` 改为 `mj_step1` → 同一时刻读节点位置/速度、刀 TCP 位置与 TCP 处真实速度（`mj_objectVelocity`）→ 算力写入 `xfrc_applied` → `mj_step2`。
+2. `Tissue.cutting_forces` 改为弹塑性回映过程区：缩放坐标下 τ=(f_x/√s, f_z)，η=(√s·dx, dz)，弹性 τ=−k·η，屈服 |τ|≤M，单侧（只阻挡向下）。稳态滑移时与原定律完全相同，k→∞ 时回到原刚塑性定律；断裂能只计塑性耗散，过程区弹性能可恢复（`process_zone_energy()`）。新配置项 `process_stiffness = 1000 N/m`（弹性滑移 ≈ 0.3 mm）。两个能量契约单元测试相应加严为"刀做功 = 断裂能 + 过程区储能 + 非负 O(dt) 数值耗散（<1%）"。
+
+| 物理步长 | 修复前 峰值 N / 完成 s | 修复后 峰值 N / 完成 s |
+|---|---|---|
+| 1.00 ms | 2.2077 / 24.66 | 2.2829 / 25.71 |
+| 0.50 ms | 1.7458 / 25.39 | 2.2910 / 25.71 |
+| 0.25 ms | 2.0810 / 25.29 | 2.2952 / 25.70 |
+| 1 vs 0.5 ms 峰值差 | **20.9 %（FAIL）** | **0.35 %（PASS）** |
+
+三种步长的力曲线逐拍重合，断裂发生在同一时刻（图 `evidence/dt_convergence/convergence_before_after.png`）。完整验收重跑：`evidence/acceptance_v2`（仅修复后）与 `evidence/acceptance_v3`（含 C/D 全部改动的最终代码）均 12/12 + 两个步长门 PASS，`acceptance.py --full` 退出码 0。修复后位置扰动 100–104 的峰值几乎相同（1.965–1.970 N），因为过程不再混沌；原记录中 1.68–2.27 N 的离散主要来自抖振。
+
+## C. 撤刀后 RGB-D 视觉分离判定（vision_probe）
+
+rgbd 模式下 `verify` 不再读断裂图：刀撤离后，压板把它压住的那半块按 3 N 压紧、沿切面法向拖开 10 mm 再放回；感知相机 RGB-D 在拖动前后提取另一半上的青色标记点（两次稳健直线拟合去掉杂散像素），沿切线分 3 个等点数段，取最大 |跟随比|（标记法向位移 / 压板位移）。< 0.03 判为分离。只用相机输出、标定与机器人自身状态。阈值只用开发种子 0 选定。上层工具结果只含视觉判断，断裂图真值仅写入 `verify_log` 供离线评估。oracle 模式仍为 `oracle_graph`，并如实标注。
+
+混淆矩阵（`scripts/verify_confusion.py`，评估种子 500–550，每次 max_recoveries=0 只判一次）：
+
+| | 真值：已分离 | 真值：未分离 |
+|---|---:|---:|
+| 视觉：分离 | TP 13 | FP 0 |
+| 视觉：未分离 | FN 0 | TN 16 |
+
+负例全部是物理产生的"未切透"：提前停刀（0/33/67 % 断开）、材料过硬（Gc 60/80）、刀刃过短（端部 6 条连接完好）、关闭偏航对齐的消融（只剩一端 3 条连接，断开 86 %）。正例最大跟随比 0.021，负例最小 0.106；正例余量不大，需在更多场景下继续观察。证据 `evidence/verify_confusion_v2/CONFUSION.md`。
+
+开发中发现并修复：滑移后组织转了约 5°，旧代码只沿世界 x 锯切，导致一端未切透，且旧的中值判据出现假阳性。现在 stabilize/align/cut 按视觉观测的切线方向对齐（刀与压板绕 z 转），视觉标记偏移沿切面法向扣除，并改为分段判据。消融 `align_yaw=0` 保留用来生成负例。另修复切割开始时参考点可能跳变（重新观测中心被刀遮挡偏移 2 cm → 惯性尖峰 11.5 N）：xy 参考限速 60 mm/s。
+
+## D. 显式 recover 技能
+
+故障时立即停止进刀（过程区关闭、退出切割循环）。只对 `OBSERVATION_UNCERTAIN / TISSUE_SLIP / LATERAL_DEVIATION` 提供 `recover`，且受 `max_recoveries` 预算限制。流程：沿竖直方向撤离路径逐点 IK + 碰撞预检（被挡则拒绝移动）→ 撤刀并停放到 +y 侧 → RGB-D 重新观测（最多 6 次，每次间隔 1 s，压板持续压持）→ 压板抬起，按新观测位置/偏航重新压持（力闭环）→ STABILIZED，由规划器继续 align/cut。碰撞、超载、关节限位、非有限状态、规划失败只允许 `abort`，abort 不做盲目撤退。扰动注入通过配置声明（`dist_*`，默认关闭）。
+
+| 场景 | 期望 | 结果 |
+|---|---|---|
+| 标记遮挡 2.5 s / 6 s | recover → 完成 | 完成，vision_verified |
+| 侧推 3.5 N（t=13 s、16 s、seed 501 带偏航） | recover → 完成 | 完成，vision_verified |
+| 持续遮挡 | recover 安全失败 → 中止 | ABORT：RECOVER_FAILED |
+| 侧推 5 N（组织被推出工作区） | recover 安全失败 → 中止 | ABORT：RECOVER_FAILED |
+| 刀具外力 15 N 超载 | 不提供 recover → 中止 | ABORT：KNIFE_OVERLOAD |
+
+证据 `evidence/recover_scenarios/RECOVER.md`。新增测试 `tests/test_recover_verify.py`（恢复门控、预算、偏航、稳健拟合、参考限速、遮挡恢复端到端）；全量 `pytest` **42 passed**。
+
+## E. 视频
+
+`~/Documents/chicken_cutting/videos/`（H.264 1280×720，25 fps，视频 1 秒 = 仿真 1 秒，每个视频旁有一行 .txt 说明和 .json 运行摘要）：
+- `mujoco_rgbd_force_full_cut_vision_verified.mp4`：RGB-D + 力反馈完整切割，vision_verified；最后 ~8 s 是 COMPLETE 之后的展示步骤（压板把它那半块拉开 30 mm）。
+- `mujoco_recover_slip_push_then_full_cut.mp4`：滑移 → recover → 切透。
+- `mujoco_recover_marker_occlusion_then_full_cut.mp4`：标记遮挡 → recover → 切透。
+- `isaac_dual_arm_cut_rgbd_vision_probe.mp4`：Isaac 后端，见 G 节。
+展示视角里两半颜色不同只是为了看得清，感知相机不变；画面上的断裂比例来自评估器，不进入控制。
+
+## F. 规模实验（§13）
+
+`python scripts/formal_experiment.py`：全部 RGB-D、规则规划器，同一材料、力限幅、视觉输入和种子；所有组共用同一安全 watchdog。nominal = seeds 200–229（位置抖动 4 mm）；扰动 = seeds 300–329（位置 4 mm、偏航 ±0.08 rad、力噪声 0.05 N、Gc ∈ [8,18]，并在 t∈[12,17] s 注入一次扰动：标记遮挡 2–4 s 或 3.5 N 侧推 0.4 s，按种子确定）。A=固定进刀 + 规则顺序（不恢复），B=力反馈 + 规则顺序（不恢复），C=力反馈 + 规则 + recover（≤2 次），D=力反馈 + GPT → **BLOCKED**（未运行，未替代）。失败全部保留。
+
+**v1（预先冻结，主结果）** `evidence/formal_v1/`：
+
+| 组 | nominal | 扰动 |
+|---|---:|---:|
+| A 固定速度 | 30/30 | 5/30 |
+| B 力反馈 | 30/30 | 0/30 |
+| C 力反馈 + recover | 30/30 | **23/30（目标 ≥24，未达到）** |
+
+C 的 7 次失败全部是侧推之后 RECOVER_FAILED（标记无法重新获取）；15 次遮挡扰动全部恢复成功。
+
+**v2（事后版本，同一批种子，需如实看待）** `evidence/formal_v2/`：只用调参种子 1000–1009 诊断（`evidence/tuning_push/`）。侧推失败有两类：组织被推下砧板（无法恢复，中止是正确的），以及组织转过 18–25°，超过视觉模块 ±11.5° 的方向限制。这个限制是为"只沿世界 x 锯切"设计的，现在刀和压板已按观测偏航对齐，所以放宽到 ±27°；同时把 recover 的刀停放位置再挪远一些，给重新压持留出空间（原位置被双臂碰撞预检拒绝，属于安全拒绝）。改动之后重跑：A/B/C nominal 30/30；扰动 A 5/30、B 0/30、**C 25/30**。C 剩下 5 次是组织被推出工作区或推下砧板，属于安全中止。由于 v2 在看过 v1 结果之后才修改并复用同一批测试种子，**不能把 v2 当作无偏统计**；预注册结论仍以 v1 为准。
+
+所有 360 次（v1+v2）均无非有限状态、无允许集合之外的工具调用（REJECTED = 0）、无不允许的碰撞（forbidden_contact_events = 0）。nominal 力峰值均值：固定速度 2.36 N，力反馈 1.97 N（同一材料、同一视觉）。
+
+## G. Isaac Sim 后端
+
+由小兵 cut_w1 实现，管家核对。代码在 `src/dualcut/isaac/`，脚本与结果在 `isaac/`；详细记录见 `docs/ISAAC_PORT.md` 末尾「实测结果（Isaac Sim 5.1.0）」。Isaac Sim 5.1.0 独立版，headless，PhysX CPU TGS，dt = 1 ms。
+
+方案 A：两台 Panda 是关节驱动的 PhysX articulation（从同一 Menagerie MJCF 直接用 USD/PhysX schema 构建，因为自带 MJCF 导入器在这些网格上崩溃）。126 个组织节点是 PhysX 刚体。每个物理步调用同一个 `dualcut.tissue.Tissue.elastic_forces / cutting_forces`，节点力和等大反向的刀具力/力矩通过 `apply_forces_and_torques_at_position` 施加。腕部力/力矩读 `get_link_incoming_joint_force`。SkillExecutor、RulePlanner、导纳控制和视觉代码不改直接运行。`set_dof_positions` 只用于初始化。
+
+| ISAAC_PORT 阶段 | 结果 |
+|---|---|
+| 1 空场景 + 单 Panda 运动 | PASS |
+| 2 刀具已知载荷：偏置、力符号、偏心力矩 | PASS |
+| 3 试块静置 5 s、力平衡、零运动不损伤、步长减半 | PASS |
+| 4 关节驱动单刀动态切割 | PASS（1 / 0.5 ms 峰值力差 0.65 %） |
+| 5 双臂完整任务（压持闭环 1.00 N，完全切开） | PASS |
+| 6 RTX RGB-D 横向误差 0.8 mm；遮挡、超载、预检、PhysX 碰撞看门狗 | PASS |
+| 7 与 MuJoCo 同配置对比（default / half_step / noisy / stiffer / rgbd+vision_probe） | 两引擎都完成切割；峰值刀力相差 −19 %~+14 %，分离时间相差 −3 %~−5 %，压板力均值一致。是定性一致，没有对接触模型做标定对齐 |
+
+与管家指令不一致的地方（有证据，`isaac/results/probe_velocity.json`）：PhysX 报告的求解后速度不等于它积分位置时用的速度，静止刀具会报告 ~0.7 mm/s，导致过程区产生虚假断裂功（0.5 ms 下 FAIL）。因此节点和刀具都改用同一时刻的位移速度 (x_{n+1}−x_n)/dt。PhysX 速度版本的结果作为证据保留。Isaac 压板峰值力对步长更敏感（半步时 +30 %），尚未深究。
+
+**Mac 端验收意见「Isaac 视频刀力只有 0.00~0.08 N」的结论**：反力确实施加到刀 link，并被腕部传感器读到。腕部 Fz 与材料反力逐样本一致（相关 0.9997，最大偏差 0.025 N）；偏置只扣了刀具重量 1.7658 N。切割期两引擎的力谱相同：MuJoCo 峰值 2.13 N、均值 0.38 N、59 % 样本 < 0.1 N；Isaac 峰值 1.85 N、均值 0.33 N、62 % 样本 < 0.1 N（`evidence/force_audit/`、`isaac/results/force_audit.json`）。低值来自材料模型：过程区半宽 8 mm 小于连接行距 15 mm，行与行之间几乎没有阻力，所以只有 3 个力峰；全部断开后力为 0 是正确的。v1 视频的帧大多落在力峰之间，且叠加只显示 Fz。v2 视频改为显示 |F|，加了实时力曲线和沿切缝方向的视角。
+
+视频：`videos/isaac_dual_arm_cut_rgbd_vision_probe.mp4`（v2：RGB-D + vision_probe；最后是标明"仅展示"的拖开步骤）；`videos/isaac_dual_arm_cut_oracle.mp4`（v1，已被取代）。简化：颗粒之间、刀与组织之间没有几何接触，刀只通过过程区模型作用；皮肤网格只用于渲染。
+
+## H. 阶段状态
+
+| 阶段 | 状态 |
+|---|---|
+| 环境、机器人资源、源码、启动脚本 | DexLab PASS |
+| 材料基本力学与稳定性 | PASS；**步长力峰值收敛 PASS**（0.35 %） |
+| 双臂 IK、固定工具、动态执行与碰撞守卫 | 已测试场景 PASS；局部航点+IK+预检，不是通用全局避障 |
+| 腕部传感器、力反馈与完整切割 | PASS |
+| RGB-D 有标记定位/跟踪（含切线偏航） | 已测试场景 PASS；任意肉块无标记识别未实现 |
+| 视觉独立完成判定 | **IMPLEMENTED + 评估**：vision_probe，29 次混淆矩阵 0 误判；oracle 模式仍为 oracle_graph |
+| GPT 结构化工具调用代码 | IMPLEMENTED；协议使用 mock 测试 |
+| 真实 GPT 服务调用 | **BLOCKED**：DexLab 无 OPENAI_API_KEY；未用 mock 或其他模型冒充 |
+| 未切透后的有限重试 | IMPLEMENTED |
+| 视觉丢失/滑移后的自动恢复 | **IMPLEMENTED + 扰动场景 8/8 符合预期**；碰撞/超载后保持中止 |
+| 30 次 nominal + 30 次扰动正式实验 | **RUN**：v1 nominal 3×30/30，C 扰动 23/30（未达 24）；事后 v2 C 25/30（非无偏）；GPT 组 BLOCKED |
+| Isaac Sim 后端 | **IMPLEMENTED（方案 A）**：ISAAC_PORT 阶段 1–7 PASS（阶段 7 为定性一致，峰值力相差 −19%~+14%） |
+
+## I. 仍不能宣称
+
+材料模型的过程区不是连续的（行间几乎无阻力，切割力集中为 3 个峰）、真实鸡肉参数、任意三维软体切割/FEM 精度、组织体积与自接触、刀面-组织全接触（刀刃仍是预设切面的过程区模型）、无标记视觉、真实 GPT 验收。vision_probe 依赖可见标记和一次主动拖动探测，不是被动图像分割。
+
+---
+
+# 附录：原始记录（CodeX 环境）
+
+## 原始记录 — 2026-12-02
 
 **工程可以完成端到端演示；完整实验验收尚未全部通过。** 30 项自动测试通过；12 个集成任务全部完成切割；力峰值的物理步长收敛检查未通过。真实 GPT 服务和目标电脑尚未验证。
 
