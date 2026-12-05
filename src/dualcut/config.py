@@ -5,6 +5,7 @@ import json
 import math
 
 ROOT = Path(__file__).resolve().parents[2]
+FILLET_MESHES = ('fillet_v1','fillet_s1','fillet_s2','fillet_s3')
 
 @dataclass
 class Config:
@@ -99,12 +100,20 @@ class Config:
     fl_pad_offset: float = 0.040    # support pad centre distance from the cut line (fillet)
     fillet_skin: int = 0            # 1 = fixed-topology preview skin instead of the cut-aware meatrender mesh
     knife_model: str = 'knife6'
+    # v3 scene randomisation (defaults = v2 scene, physics unchanged).
+    # fl_mesh: tet-mesh asset in assets/fillet/<name>.npz (shape variant);
+    # fl_scale_*: anisotropic scale of the fillet in its local frame
+    # (x width, y length, z thickness) applied to nodes and render surface.
+    fl_mesh: str = 'fillet_v1'
+    fl_scale_x: float = 1.0
+    fl_scale_y: float = 1.0
+    fl_scale_z: float = 1.0
 
     def __post_init__(self):
         if self.dt is None:self.dt=0.0005 if self.tissue_model=='fillet' else 0.001
 
     def validate(self):
-        CHOICES={'tissue_model':('box','fillet'),'knife_model':('box','knife6')}
+        CHOICES={'tissue_model':('box','fillet'),'knife_model':('box','knife6'),'fl_mesh':FILLET_MESHES}
         for key,allowed in CHOICES.items():
             if getattr(self,key) not in allowed:raise ValueError(f'{key} must be one of {allowed}')
         for key,value in self.dump().items():
@@ -113,7 +122,7 @@ class Config:
                 raise ValueError(f'{key} must be finite and numeric')
         for key in ('control_hz','camera_hz','nx','ny_half','nz','image_width','image_height','max_agent_steps','recover_observe_attempts'):
             if not isinstance(getattr(self,key),int) or getattr(self,key)<=0:raise ValueError(f'{key} must be a positive integer')
-        for key in ('length','width','height','node_radius','spring_c','process_stiffness','seam_k','cut_band','seam_tolerance','filter_tau','feed_limit','cut_timeout','max_episode_time','verify_probe_force','verify_probe_distance','verify_follow_ratio','fl_density','fl_node_radius','fl_k','fl_k_ratio','fl_c','fl_bulk','fl_gc','fl_gc_ratio','fl_band','fl_contact_k','fl_contact_margin','fl_sep_mass_fraction'):
+        for key in ('length','width','height','node_radius','spring_c','process_stiffness','seam_k','cut_band','seam_tolerance','filter_tau','feed_limit','cut_timeout','max_episode_time','verify_probe_force','verify_probe_distance','verify_follow_ratio','fl_density','fl_node_radius','fl_k','fl_k_ratio','fl_c','fl_bulk','fl_gc','fl_gc_ratio','fl_band','fl_contact_k','fl_contact_margin','fl_sep_mass_fraction','fl_scale_x','fl_scale_y','fl_scale_z'):
             if getattr(self,key)<=0:raise ValueError(f'{key} must be positive')
         if min(self.force_noise,self.position_jitter,self.max_recoveries,self.yaw_jitter)<0:raise ValueError('noise, jitter and recoveries cannot be negative')
         if self.align_yaw not in (0,1):raise ValueError('align_yaw must be 0 or 1')

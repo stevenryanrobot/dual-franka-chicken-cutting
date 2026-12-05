@@ -47,7 +47,12 @@ def blade_profile(cfg):
 class FilletTissue:
     def __init__(self,cfg,mesh_path=None):
         self.cfg=cfg; c=cfg
-        d=fgeom.load(mesh_path or ROOT/'assets/fillet/fillet_v1.npz')
+        d=fgeom.load(mesh_path or ROOT/f'assets/fillet/{getattr(c,"fl_mesh","fillet_v1")}.npz')
+        S=np.array([getattr(c,'fl_scale_x',1.),getattr(c,'fl_scale_y',1.),getattr(c,'fl_scale_z',1.)])
+        if np.any(S!=1.):
+            # v3 shape/size randomisation: linear map, so the barycentric
+            # render-surface embedding stays exact.
+            d=dict(d);d['nodes']=d['nodes']*S;d['surf_v']=d['surf_v']*S
         rng=np.random.default_rng(c.seed)
         shift=rng.uniform(-c.position_jitter,c.position_jitter,2)
         self.yaw=c.tissue_yaw+(rng.uniform(-c.yaw_jitter,c.yaw_jitter) if c.yaw_jitter>0 else 0.)
