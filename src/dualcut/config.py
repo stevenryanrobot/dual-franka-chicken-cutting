@@ -108,6 +108,11 @@ class Config:
     fl_scale_x: float = 1.0
     fl_scale_y: float = 1.0
     fl_scale_z: float = 1.0
+    # v3: 1 = the knife-tissue model (blade faces + process zone) is active
+    # for the whole episode, whatever the controller does (needed so an
+    # end-to-end policy and the skill executor face the same physics; in v2
+    # only the cut skill enabled it). 0 = v2 behaviour.
+    knife_contact_always: int = 0
 
     def __post_init__(self):
         if self.dt is None:self.dt=0.0005 if self.tissue_model=='fillet' else 0.001

@@ -85,7 +85,7 @@ class Simulation:
         velocity=np.zeros(6)
         mj.mj_objectVelocity(self.model,d,mj.mjtObj.mjOBJ_SITE,self.right.site,velocity,0)
         kv=velocity[3:].copy();self.last_knife=kp.copy();self.knife_velocity=kv
-        cut,kf=self.tissue.cutting_forces(p,v,kp,kv,kR,c.dt,self.cut_enabled,velocity[:3])
+        cut,kf=self.tissue.cutting_forces(p,v,kp,kv,kR,c.dt,self.cut_enabled or bool(getattr(c,'knife_contact_always',0)),velocity[:3])
         d.xfrc_applied[self.ids,:3]=forces+cut
         d.xfrc_applied[self.right.body,:3]+=kf
         d.xfrc_applied[self.right.body,3:]+=np.cross(kp-d.xipos[self.right.body],kf)+self.tissue.last_knife_torque
