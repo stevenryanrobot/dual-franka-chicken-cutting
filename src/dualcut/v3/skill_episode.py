@@ -1,0 +1,117 @@
+"""v3 skill-level episode (SM = RulePlanner, AG = GPTPlannerV3) with the unified
+v3 outputs (docs/V3_DESIGN.md §3 and preview conventions).
+
+Separate from dualcut.run.episode (whose v1/v2 behaviour is unchanged):
+vision = rgbd, controller = force, config from dualcut.v3.scenarios overrides,
+overview.mp4 (sim.render('overview') at the camera rate, no overlay, H.264) +
+frames.json (sim time of every frame), evaluation by the method-independent
+dualcut.v3.evaluator after the method has finished.
+
+Task time = sim time + GPT waiting time (the simulation is paused at skill
+boundaries while the planner decides; GPT latency is reported separately).
+"""
+import csv,hashlib,json,subprocess,time
+from pathlib import Path
+import numpy as np
+from ..config import Config
+from ..simulation import Simulation
+from ..skills import SkillExecutor
+from ..agent import RulePlanner,validate_choice
+from .evaluator import evaluate,force_metrics
+from .agentic import GPTPlannerV3,PlannerFailure,GOAL_HALVES,INSTRUCTIONS,TOOL
+
+REPO=Path(__file__).resolve().parents[3]
+METHOD={'rule':'SM','gpt':'AG'}
+
+def _json(path,obj):Path(path).write_text(json.dumps(obj,indent=2,ensure_ascii=False,allow_nan=False,default=_conv)+'\n')
+def _conv(o):
+    if isinstance(o,np.generic):return o.item()
+    if isinstance(o,np.ndarray):return o.tolist()
+    raise TypeError(type(o))
+
+def git_commit():
+    try:
+        h=subprocess.run(['git','rev-parse','HEAD'],cwd=REPO,capture_output=True,text=True).stdout.strip()
+        dirty=subprocess.run(['git','status','--porcelain','--untracked-files=no'],cwd=REPO,capture_output=True,text=True).stdout.strip()
+        return h+('+dirty' if dirty else '')
+    except Exception:return None
+
+class H264Writer:
+    """Raw RGB frames piped to ffmpeg (libx264, yuv420p). No overlay."""
+    def __init__(self,path,w,h,fps):
+        self.p=subprocess.Popen(['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}','-r',str(fps),
+                                 '-i','-','-c:v','libx264','-pix_fmt','yuv420p','-crf','20',str(path)],stdin=subprocess.PIPE)
+    def write(self,rgb):self.p.stdin.write(np.ascontiguousarray(rgb,dtype=np.uint8).tobytes())
+    def close(self):
+        self.p.stdin.close();rc=self.p.wait()
+        if rc:raise RuntimeError(f'ffmpeg exited {rc}')
+
+def run_skill_episode(overrides,out,planner='rule',suite='preview',scenario_kind='',instruction_id='halves',
+                      goal=GOAL_HALVES,video=True,gpt_tag=''):
+    out=Path(out);out.mkdir(parents=True,exist_ok=True);t0=time.perf_counter()
+    cfg=Config.load(**overrides);_json(out/'config.json',cfg.dump())
+    sim=Simulation(cfg);frames=[];writer=None;provider=None;failure=None;events=[];last_result=None;error=None
+    if video:writer=H264Writer(out/'overview.mp4',cfg.image_width,cfg.image_height,cfg.camera_hz)
+    def frame(s):
+        writer.write(s.render('overview'));frames.append(float(s.data.time))
+    try:
+        if writer:frame(sim)
+        executor=SkillExecutor(sim,'rgbd','force',frame if writer else None)
+        provider=GPTPlannerV3(goal,tag=gpt_tag or f'{suite}/{out.name}') if planner=='gpt' else RulePlanner(cfg.max_recoveries)
+        for _ in range(cfg.max_agent_steps):
+            snap=executor.snapshot();st=float(sim.data.time);t=time.perf_counter()
+            if planner=='gpt':choice=provider.choose(snap,sim_time=st,last_result=last_result)
+            else:choice=provider.choose(snap)
+            dec=time.perf_counter()-t
+            validate_choice({'skill':choice},snap['allowed_skills'])
+            r=executor.execute(choice);last_result=r.dump()
+            ev={'skill':choice,'sim_time_start':st,'decision_wall_s':dec,**{k:v for k,v in last_result.items() if k!='skill'}}
+            if planner=='gpt':
+                d=[x for x in provider.trace if x['kind']=='decision'][-1];ev['reason']=d['reason'];ev['response_id']=d['response_id']
+            events.append(ev)
+            print(f"{r.sim_time:6.2f}s {choice:10s} {r.status:8s} {r.detail}",flush=True)
+            if executor.state in ('COMPLETE','ABORTED'):break
+        else:
+            failure='MAX_AGENT_STEPS'
+        final_state=executor.state
+        if failure is None and final_state!='COMPLETE':
+            fault=executor.fault or next((e['detail'].split(':')[0] for e in reversed(events) if e['status']=='FAILED'),None)
+            failure=fault or ('RELEASED_UNVERIFIED' if events and events[-1]['skill']=='release' else 'METHOD_ABORTED')
+    except PlannerFailure as e:
+        failure=e.reason;error=str(e);final_state=getattr(locals().get('executor'),'state',None)
+    except Exception as e:
+        import traceback
+        failure=f'{type(e).__name__}';error=str(e);final_state=getattr(locals().get('executor'),'state',None)
+        (out/'error.txt').write_text(traceback.format_exc())
+    finally:
+        if writer:
+            try:writer.close()
+            except Exception as e:error=(error or '')+f' | video: {e}'
+    ev_=evaluate(sim,instruction_id);fm=force_metrics(sim.rows)
+    success=bool(ev_['success'] and failure is None)
+    if failure is None and not ev_['success']:failure='EVAL_FAILED_AFTER_METHOD_COMPLETE'
+    sim_s=float(sim.data.time);wall=time.perf_counter()-t0
+    if sim.rows:
+        with (out/'timeseries.csv').open('w',newline='') as f:
+            w=csv.DictWriter(f,fieldnames=list(sim.rows[0]));w.writeheader();w.writerows(sim.rows)
+    if writer:_json(out/'frames.json',{'fps':cfg.camera_hz,'camera':'overview','sim_time_s':frames})
+    executor=locals().get('executor')
+    res={'method':METHOD[planner],'planner':planner,'suite':suite,'scenario_kind':scenario_kind,'instruction_id':instruction_id,
+         'goal':goal,'seed':cfg.seed,'overrides':overrides,'config_sha256':cfg.digest(),'git_commit':git_commit(),
+         'vision':'rgbd','controller':'force','success':success,'eval':ev_,'failure_reason':failure,'error':error,
+         'method_final_state':final_state,'method_verified':bool(getattr(executor,'verified',False)),
+         'verify_log':getattr(executor,'verify_log',[]),'recover_log':getattr(executor,'recover_log',[]),
+         'sim_seconds':sim_s,'wall_seconds':wall,'peak_knife_force_N':fm.get('peak_knife_force_norm_N_100Hz'),
+         'peak_knife_force_norm_N_physics':float(sim.peak_force),'peak_hold_force_norm_N':float(sim.peak_hold_force),
+         'hold_force_std_N':fm.get('hold_force_std_N'),'hold_force_mean_N':fm.get('hold_force_mean_N'),'force_metrics':fm,
+         'recoveries':int(getattr(executor,'recoveries',0)),'skills':events,
+         'video':{'file':'overview.mp4','frames':len(frames),'fps':cfg.camera_hz,'overlay':False} if writer else None}
+    if planner=='gpt' and isinstance(provider,GPTPlannerV3):
+        g=provider.summary(sim_s);res['gpt']=g;res['task_seconds']=sim_s+g['latency_s_total']
+        _json(out/'gpt_trace.json',{'model':provider.model,'goal':goal,'instructions_sha256':hashlib.sha256(INSTRUCTIONS.encode()).hexdigest(),'instructions':INSTRUCTIONS,'tool':TOOL,
+                                    'calls':provider.trace,'summary':g})
+    elif planner=='gpt':
+        res['gpt']={'calls':0,'model':None,'note':'planner could not be constructed'}
+    else:res['task_seconds']=sim_s
+    _json(out/'result.json',res);sim.close()
+    return res
