@@ -49,5 +49,28 @@
 
 对应的改进（标准 DP 做法，见 `VARIANTS.md`）：更多演示（200 条）、更长观测历史（V1，0.8 s 力/位置历史能反映进给趋势）、更长动作块（V2，一次承诺 1.6 s 轨迹，减少在两种模式间跳变）。不允许的做法（强制下到某个 z、强制不准提前结束等）没有用。
 
-## 4. 全面阶段验证 rollout（200 条演示）
-（训练与验证 rollout 完成后补）
+## 4. 全面阶段验证 rollout（200 条演示；种子 30500–30519，每个候选 20 次）
+
+失败分类：未切开 = 有效块 <2；位置 = 两块但切线误差 >8 mm；肉条 = 有额外肉条；看门狗。刀最低点 = 执行的刀指令 z；切线误差只统计有断裂连接的回合。
+
+| 变体 | 候选 | 成功 | 未切开 | 位置 >8 mm | 其他 | 刀最低点中位 (mm) [范围] | 回合时长中位 (s) [范围] | 切线误差中位 / 最大 (mm) |
+|---|---|---:|---:|---:|---|---|---|---|
+| DP-state V0 | best 55k（**选定**） | 17 | 2 | 1 | — | 120.6 [120.5–138.3] | 29.9 [21.1–43.6] | 5.2 / 10.5 |
+| DP-state V0 | last 65k | 16 | 1 | 3 | — | 120.6 [120.5–125.6] | 29.7 [26.1–47.9] | 5.4 / 13.7 |
+| DP-state V1 | best 55k | 7 | 13（其中超时 6） | 0 | — | 124.0 [120.5–129.1] | 60.4 [26.7–119.9] | 5.0 / 11.6 |
+| DP-state V1 | last 65k | 10 | 9（超时 4） | 1（超时） | — | 123.6 [120.5–131.6] | 114.5 [25.9–119.9] | 5.1 / 8.3 |
+| DP-state V2 | best 33k | 5 | 1 | 14 | — | 120.5 [120.5–121.3] | 30.7 [25.9–58.0] | 11.2 / 20.0 |
+| DP-state V2 | last 43k | 7 | 0 | 13 | — | 120.5 [120.5–121.9] | 30.7 [25.9–57.7] | 10.3 / 19.9 |
+| DP-state V2 | mid 20k | 7 | 1 | 12 | — | 120.5 [120.5–138.4] | 29.1 [21.0–35.5] | 10.1 / 19.6 |
+| DP-image V0 | best 71k | 2 | 17 | 0 | 肉条 1 | 128.5 [120.5–150.7] | 25.6 [14.8–67.3] | 3.7 / 6.7 |
+| DP-image V0 | last 72k | 5 | 13 | 2（1 超时） | — | 127.4 [120.5–151.8] | 25.9 [14.3–119.9] | 3.1 / 12.5 |
+| DP-image V2 | best 69k（**选定**） | 18 | 0 | 1 | KNIFE_OVERLOAD 1 | 120.7 [120.5–122.4] | 29.1 [24.3–47.4] | 3.3 / 10.3 |
+
+观察（只写数据）：
+- 200 条演示后，"提前抬刀"大幅减少：两个选定模型的刀最低点中位都在 120.6–120.7 mm（到板），而预览是 139 mm。
+- **剩下的两种失败方式**：(a) 仍有少数回合没切到底就结束（DP-state V1、DP-image V0 最明显，刀最低点中位 124–128 mm）；(b) 切开但切线位置偏 >8 mm。DP-state 没有相机，看不到肉的摆放（±10 mm、±0.15 rad 随机）；V0 的位置误差中位 5.2 mm，V2（3.2 s 动作块）中位 10–11 mm、20 次里 12–14 次超差。DP-image V2 的位置误差中位 3.3 mm。
+- 更长观测历史（V1）对 DP-state 反而变差：更多回合停在 124 mm 左右、拖到超时（中位时长 60–115 s）。
+- 更长动作块（V2）对 DP-image 是决定性的（18/20 vs V0 的 2–5/20），对 DP-state 则因位置误差变差（5–7/20）。
+- 注意：DP-image 两个变体都没有按判据收敛（时间上限停止），DP-state 三个都收敛了。
+
+English summary (for the paper writers; numbers as above): With 200 demonstrations the early-lift failure of the preview largely disappears (median lowest knife command 120.6–120.7 mm for both selected policies, i.e. down to the board, vs 139 mm in the preview). Selected: DP-state V0 (obs 2 / pred 16 / exec 8) best@55k, 17/20 validation successes; DP-image V2 (pred 32 / exec 16) best@69k, 18/20. Remaining failure modes on validation scenes: stopping before cutting through (V1 state, V0 image), and cut-line error > 8 mm (DP-state has no camera; V2-state median error 10–11 mm). Longer action chunks helped DP-image (18/20 vs 2–5/20) but hurt DP-state through cut-position error; a longer observation history hurt DP-state (more stalls near 124 mm and timeouts).
