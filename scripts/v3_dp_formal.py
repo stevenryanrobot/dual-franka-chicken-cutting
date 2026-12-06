@@ -88,7 +88,9 @@ if __name__=='__main__':
     vbase=(Path(a.out)/'videos') if a.dev else VID
     import shutil
     jobs=[]
+    EXCLUDED={('S1',70007)}   # DEVIATIONS D3: scene cannot be built for any method (ValueError in Config/Simulation), excluded for all methods
     for kind,seed,ov,task in trials(a.suite,a.dev):
+        if not a.dev and (a.suite,seed) in EXCLUDED:print(f'skip {a.suite} seed {seed}: excluded (DEVIATIONS D3)',flush=True);continue
         rel=Path(a.suite)/a.method/kind/f'seed_{seed}';d=base/rel
         tmp=d.with_name(d.name+'.tmp')
         if (d/'result.json').exists():continue
