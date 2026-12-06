@@ -23,7 +23,7 @@ def sha256(p):
 def done(trial_dir):return (Path(trial_dir)/'result.json').exists()
 
 def run_trial(method,ckpt,overrides,trial_dir,*,suite,scenario_kind,instruction_id=None,task='halves',
-              video_path=None,posthoc=False,max_time=None,repo_root=None,extra=None,sampler_seed=0):
+              video_path=None,posthoc=False,max_time=None,repo_root=None,extra=None,sampler_seed=0,dev=None):
     from ...config import Config
     from ...simulation import Simulation
     from ..evaluator import evaluate,force_metrics
@@ -46,7 +46,8 @@ def run_trial(method,ckpt,overrides,trial_dir,*,suite,scenario_kind,instruction_
     def frame(s):
         times.append(float(s.data.time))
         if ff:ff.stdin.write(np.ascontiguousarray(s.render('overview')).tobytes())
-    runner=DPRunner(sim,str(ckpt),frame_cb=frame,seed=sampler_seed)
+    dev=dev or os.environ.get('DUALCUT_DP_DEVICE','cuda')
+    runner=DPRunner(sim,str(ckpt),dev=dev,frame_cb=frame,seed=sampler_seed)
     dp=runner.run(max_time=max_time)
     if ff:ff.stdin.close();ff.wait()
     ev=evaluate(sim,task);fm=force_metrics(sim.rows)      # oracle evaluation BEFORE any post-hoc probe
@@ -75,7 +76,7 @@ def run_trial(method,ckpt,overrides,trial_dir,*,suite,scenario_kind,instruction_
          'recoveries':None,'skills':None,'gpt':None,
          'dp':{'inference_hz':dp['inference_hz'],'latency_ms_mean':dp['latency_ms_mean'],'latency_ms_p95':dp['latency_ms_p95'],
                'steps':dp['policy_steps'],'inferences':dp['inferences'],'policy_rate_hz':10,'action_horizon_executed':runner.act_h,
-               'ik_nonconverged_ticks':dp['ik_nonconverged_ticks'],'sampler_seed':sampler_seed,
+               'ik_nonconverged_ticks':dp['ik_nonconverged_ticks'],'sampler_seed':sampler_seed,'device':dev,
                'inference_hz_note':'1000/latency_ms_mean (achievable inference rate, DDIM 10 steps, batch 1); policy runs at 10 Hz sim time'}}
     if posthoc:res['posthoc_pre']={k:v for k,v in (pre or {}).items() if k!='observation'};res['posthoc_probe']=ph
     if video_path:
