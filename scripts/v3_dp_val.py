@@ -22,8 +22,15 @@ def one(job):
     from dualcut.v3.scenarios import train_overrides
     from dualcut.v3.dp.episode import run_trial
     run,cand,ckpt,seed,d=job
-    r=run_trial(run.split('_')[0],ckpt,train_overrides(seed),d,suite='DP_val',scenario_kind='normal',
-                extra={'dp_run':run,'candidate':cand})
+    for attempt in range(20):
+        try:
+            r=run_trial(run.split('_')[0],ckpt,train_overrides(seed),d,suite='DP_val',scenario_kind='normal',
+                        extra={'dp_run':run,'candidate':cand});break
+        except Exception as e:     # CUDA OOM while trainings share the GPU: the interrupted trial has no
+            if 'out of memory' not in str(e).lower():raise    # result; it restarts from scratch (same scene, same sampler seed)
+            print(f'{run} {cand} seed {seed}: CUDA OOM, retry {attempt+1} in 60 s',flush=True)
+            import gc;gc.collect();torch.cuda.empty_cache();time.sleep(60)
+    else:raise RuntimeError(f'{run} {cand} seed {seed}: CUDA OOM 20 times')
     print(f"{run} {cand} seed {seed}: success={r['success']} ended={r['ended_by']} sim={r['sim_seconds']:.1f}s wall={r['wall_seconds']:.0f}s "
           f"broken={r['eval']['broken_links_total']} wd={r['watchdog']}",flush=True)
     return run,cand
