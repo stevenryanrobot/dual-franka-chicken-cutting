@@ -23,7 +23,8 @@ def cat(r):
 
 def main():
     md=['# DP formal trials — quick facts (round 1, PREREGISTRATION v3-prereg-r1)','',
-        'Authoritative aggregate: `evidence/v3/aggregate/` (cut_w3). Failure category: success / watchdog / pieces short / extra strips / cut position.','']
+        'Authoritative aggregate: `evidence/v3/aggregate/` (cut_w3). Failure category: success / watchdog / pieces short / extra strips / cut position.',
+        'S1 seed 70007 is excluded for all methods (scene cannot be built; DEVIATIONS D3), so S1 N = 29 per method. S3: DP has no instruction input (unchanged policy, Chinese goal not consumed).','']
     for suite in ('S1','S2','S3'):
         for m in ('DPstate','DPimage'):
             d=F/suite/m
@@ -52,4 +53,23 @@ def main():
             md.append('')
     (ROOT/'evidence/v3/dp/FORMAL_SUMMARY.md').write_text('\n'.join(md)+'\n');print('\n'.join(md))
 
-if __name__=='__main__':main()
+def figure():
+    import matplotlib;matplotlib.use('Agg');import matplotlib.pyplot as plt
+    plt.rcParams['font.sans-serif']=['Noto Sans CJK SC','DejaVu Sans']
+    cols=[];data={}
+    for suite in ('S1','S2','S3'):
+        for m in ('DPstate','DPimage'):
+            for p in sorted((F/suite/m).glob('*/seed_*/result.json')):
+                r=json.loads(p.read_text());c=f"{suite}\n{r['instruction_id'] or r['scenario_kind']}"
+                if c not in cols:cols.append(c)
+                k,n=data.get((m,c),(0,0));data[(m,c)]=(k+r['success'],n+1)
+    fig,ax=plt.subplots(figsize=(max(8,.9*len(cols)),4));x=np.arange(len(cols));w=.38
+    for j,(m,lab,col) in enumerate((('DPstate','DP-state (V0 best@55k)','tab:blue'),('DPimage','DP-image (V2 best@69k)','tab:orange'))):
+        rate=[data.get((m,c),(0,0)) for c in cols]
+        ax.bar(x+(j-.5)*w,[k/n if n else 0 for k,n in rate],w,color=col,label=lab)
+        for i,(k,n) in enumerate(rate):ax.text(x[i]+(j-.5)*w,(k/n if n else 0)+.02,f'{k}/{n}',ha='center',fontsize=7)
+    ax.set_xticks(x);import textwrap;ax.set_xticklabels([c.split('\n')[0]+'\n'+textwrap.fill(c.split('\n')[1].replace('_',' '),13) for c in cols],fontsize=7);ax.set_ylim(0,1.12);ax.set_ylabel('success rate')
+    ax.set_title('Diffusion Policy, formal round 1 (S1 N=29: seed 70007 unbuildable, D3)');ax.legend(fontsize=8,loc='upper right')
+    fig.tight_layout();fig.savefig(ROOT/'evidence/v3/dp/formal_success_en.png',dpi=130);plt.close(fig)
+
+if __name__=='__main__':main();figure()
