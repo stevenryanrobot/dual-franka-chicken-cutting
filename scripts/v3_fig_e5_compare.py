@@ -32,6 +32,9 @@ GOAL_EN={'I1_three_pieces':'"Cut the chicken breast into three pieces (two cuts)
          'I2_cut_at_third':'"Make one cut at 1/3 of the length from the left end"',
          'I3_trim_tip_then_halve':'"First trim off the thin end (about 1/5 at the tip), then cut it in half"'}
 
+def api(g):return (g or {}).get('failure_reasons',{}).get('API_ERROR',0)
+API_NOTE=('AG 的 API_ERROR = OpenAI 账户额度用完（02:21 起所有请求 429），按预注册计为失败；是否重跑由管家定。',
+          'AG API_ERROR = OpenAI account out of credits (every request returned 429 from 02:21); counted as failures as preregistered.')
 def pct(x):return f'{100*x:.0f}%'
 def rate_txt(g):
     lo,hi=g['wilson95'];return f"{g['successes']}/{g['n']} ({pct(g['success_rate'])}; 95% CI {pct(lo)}–{pct(hi)})"
@@ -56,8 +59,8 @@ def conclusion(cfile,name,auto):
 # ----------------------------------------------------------------------------- E5a
 def fig_s1(S,agg,cfile):
     G=S['groups'];rows=[m for m in METHODS]
-    fig=plt.figure(figsize=(10,4.6));fig.patch.set_facecolor('white')
-    ax=fig.add_axes([.24,.16,.48,.6])
+    fig=plt.figure(figsize=(11,5.4));fig.patch.set_facecolor('white')
+    ax=fig.add_axes([.22,.22,.45,.53])
     auto=[]
     for i,m in enumerate(rows):
         g=G.get(f'S1/{m}/normal');y=len(rows)-1-i
@@ -69,6 +72,7 @@ def fig_s1(S,agg,cfile):
         tr=blended_transform_factory(ax.transAxes,ax.transData)
         ax.text(1.03,y+.12,f"{g['successes']}/{g['n']}  ({pct(r)})",transform=tr,va='center',fontsize=12,fontweight='bold',color=INK,clip_on=False)
         ax.text(1.03,y-.22,f"CI {pct(lo)}–{pct(hi)} · {n_txt(g)}",transform=tr,va='center',fontsize=9.5,color=MUTED,clip_on=False)
+        if api(g):ax.text(1.03,y-.48,L(f'含 {api(g)} 个 API_ERROR（账户额度用完）',f'incl. {api(g)} API_ERROR (account out of credits)'),transform=tr,va='center',fontsize=9,color='#b03a2e',clip_on=False)
         auto.append(f"{m} {g['successes']}/{g['n']}")
     ax.set_yticks(range(len(rows)));ax.set_yticklabels([mname(m) for m in rows[::-1]],fontsize=12)
     for t,m in zip(ax.get_yticklabels(),rows[::-1]):t.set_color(C[m])
@@ -77,6 +81,7 @@ def fig_s1(S,agg,cfile):
     header(fig,L('S1 标准场景：两半切割成功率','S1 nominal scenes: halving success rate'),
            L('成功 = 断裂图 2 块各 ≥15% 质量、无额外肉条、切线误差 ≤8 mm，且方法没有失败/看门狗。','success = link graph gives 2 pieces ≥15% mass each, no extra strip, cut-line error ≤8 mm, and no method failure / watchdog stop.'),
            conclusion(cfile,'E5a_S1_success',L('结果：','Result: ')+', '.join(auto)))
+    if any(api(v) for v in S['groups'].values()):fig.text(.012,.04,L(*API_NOTE),fontsize=9,color='#b03a2e')
     footer(fig,agg,S);return fig
 
 # ----------------------------------------------------------------------------- grid helper (E5b / E5c)
@@ -88,8 +93,9 @@ def grid(ax,rows,cols,cell,row_labels,col_labels,note_rows=()):
             if n:
                 fc=cmap(.15+.65*k/n)
                 ax.add_patch(Rectangle((j,y),1,1,fc=fc,ec='white',lw=2))
-                ax.text(j+.5,y+.6,f'{k}/{n}',ha='center',va='center',fontsize=14,fontweight='bold',color='white' if k/n>.6 else INK)
-                if sub:ax.text(j+.5,y+(.2 if '\n' in sub else .24),sub,ha='center',va='center',fontsize=8.6,color='white' if k/n>.6 else MUTED)
+                two=bool(sub) and '\n' in sub
+                ax.text(j+.5,y+(.7 if two else .6),f'{k}/{n}',ha='center',va='center',fontsize=14,fontweight='bold',color='white' if k/n>.6 else INK)
+                if sub:ax.text(j+.5,y+(.3 if two else .24),sub,linespacing=1.15,ha='center',va='center',fontsize=8.2 if two else 8.6,color='white' if k/n>.6 else MUTED)
             else:
                 ax.add_patch(Rectangle((j,y),1,1,fc='#f4f5f7',ec='white',lw=2))
                 ax.text(j+.5,y+.5,sub or L('未运行','not run'),ha='center',va='center',fontsize=9.5,color=MUTED,style='italic')
@@ -109,10 +115,12 @@ def fig_s2(S,agg,cfile):
             lo,hi=g['wilson95'];return g['successes'],g['n'],f"CI {pct(lo)}–{pct(hi)}"+('' if g.get('complete') in (None,True) else '\n'+L('进行中 ','in progress ')+f"{g['n']}/{g['expected']}")
         g=G.get(f'S2/{m}/{r}')
         if not g or not g['n']:return 0,0,None
-        return g['successes'],g['n'],None if g.get('complete') in (None,True) else L('进行中 ',f'in progress ')+f"{g['n']}/{g['expected']}"
+        sub=[] if g.get('complete') in (None,True) else [L('进行中 ','in progress ')+f"{g['n']}/{g['expected']}"]
+        if api(g):sub.append(f"{api(g)} API_ERROR")
+        return g['successes'],g['n'],'\n'.join(sub) or None
     rows=list(S2K)+['ALL']
     fig=plt.figure(figsize=(11,8.2));fig.patch.set_facecolor('white')
-    ax=fig.add_axes([.27,.06,.62,.7])
+    ax=fig.add_axes([.27,.1,.62,.66])
     grid(ax,rows,METHODS,cell,[kname(k) for k in S2K]+[L('S2 合计','all S2 pooled')],[mname(m) for m in METHODS])
     ax.axhline(1,color=INK,lw=1.2)
     auto=[]
@@ -123,6 +131,7 @@ def fig_s2(S,agg,cfile):
            L('每格 = 成功次数 / 已完成 trial（每类预注册 5 个种子）；颜色深浅 = 成功比例；最后一行合并 8 类并给 Wilson 95% 区间。n=5 的单格区间很宽，只看大的差别。',
              'cell = successes / completed trials (5 preregistered seeds per class); shade = success fraction; last row pools the 8 classes with a Wilson 95% interval.\nWith n = 5 per cell the per-class intervals are wide: only large differences are meaningful.'),
            conclusion(cfile,'E5b_S2_by_category',L('合计：','Pooled: ')+', '.join(auto)))
+    if any(api(v) for v in S['groups'].values()):fig.text(.012,.04,L(*API_NOTE),fontsize=9,color='#b03a2e')
     footer(fig,agg,S);return fig
 
 # ----------------------------------------------------------------------------- E5c
@@ -132,9 +141,14 @@ def fig_s3(S,agg,cfile):
         d=s3.get(r,{}).get(m)
         if not d:return 0,0,None
         note=d.get('note');note={'需改规则':'needs new rules','需重录演示':'needs new demonstrations'}.get(note,note) if FC.LANG=='en' else note
-        return d['successes'],d['n'],(L('0 次成功：','0 successes: ')+note) if (d['successes']==0 and note) else None
+        sub=[];g_=S['groups'].get(f'S3/{m}/{r}') or {}
+        if g_.get('complete') is False:sub.append(L('进行中 ','in progress ')+f"{g_['n']}/{g_['expected']}")
+        if d['successes']==0 and note:sub.append(note)
+        a_=(S['groups'].get(f'S3/{m}/{r}') or {}).get('failure_reasons',{}).get('API_ERROR',0)
+        if a_:sub.append(f'{a_} API_ERROR')
+        return d['successes'],d['n'],'\n'.join(sub) or None
     fig=plt.figure(figsize=(12.5,5.6));fig.patch.set_facecolor('white')
-    ax=fig.add_axes([.42,.08,.52,.6])
+    ax=fig.add_axes([.42,.13,.52,.55])
     labels=[kname(k)+'\n'+(GOAL_EN[k] if FC.LANG=='en' else '') for k in S3K]
     grid(ax,list(S3K),METHODS,cell,labels,[mname(m) for m in METHODS])
     for t in ax.get_yticklabels():t.set_fontsize(10.5)
@@ -146,6 +160,7 @@ def fig_s3(S,agg,cfile):
            L('指令原文（中文）原样交给规划器；状态机与 DP 没有为这些指令改规则或重录演示。AG 每条指令 10 个种子，SM/DP 各 3 个。',
              'Instruction text (given to the planner verbatim in Chinese; English translation shown). SM and DP were not given new rules or demonstrations.\nAG: 10 seeds per instruction; SM / DP: 3 seeds each.'),
            conclusion(cfile,'E5c_S3_capability',L('合计：','Totals: ')+', '.join(auto)))
+    if any(api(v) for v in S['groups'].values()):fig.text(.012,.04,L(*API_NOTE),fontsize=9,color='#b03a2e')
     footer(fig,agg,S);return fig
 
 # ----------------------------------------------------------------------------- E5d
@@ -201,6 +216,7 @@ def fig_eff(S,rows,agg,cfile):
     header(fig,L('效率：完成时间、刀力与决策开销','Efficiency: time to complete, knife force and decision overhead'),
            L('AG 的任务时间 = 仿真时间 + GPT 等待（等待时仿真暂停，计入任务时间）。','AG task time = simulated time + GPT wait (the simulation pauses during the wait; the wait counts as task time).'),
            conclusion(cfile,'E5d_efficiency',L('任务时间中位数：','Median task time: ')+', '.join(auto)))
+    if any(api(v) for v in S['groups'].values()):fig.text(.012,.04,L(*API_NOTE),fontsize=9,color='#b03a2e')
     footer(fig,agg,S);return fig
 
 def main():
