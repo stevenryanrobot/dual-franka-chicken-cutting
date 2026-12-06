@@ -1,0 +1,403 @@
+{
+  "method": "AG",
+  "planner": "gpt",
+  "suite": "S3",
+  "scenario_kind": "I3_trim_tip_then_halve",
+  "instruction_id": "I3_trim_tip_then_halve",
+  "goal": "先把薄的那头修掉（切掉尖端约 1/5），再从中间切开",
+  "seed": 72303,
+  "overrides": {
+    "seed": 72303,
+    "position_jitter": 0.01,
+    "yaw_jitter": 0.15,
+    "knife_contact_always": 1,
+    "fl_mesh": "fillet_s2",
+    "fl_scale_x": 1.0235543883685638,
+    "fl_scale_y": 1.041652297890678,
+    "fl_scale_z": 1.0481917772371596,
+    "tissue_friction": 0.9717966904756713,
+    "fl_k": 29.229845379552735,
+    "max_agent_steps": 48,
+    "max_episode_time": 240.0
+  },
+  "config_sha256": "58d38f58d6284955debc723b8d481dd5038a76f4d92e2c59c937d1785417a7b6",
+  "git_commit": "db58271f0c1dfce634770f7c29fbf710ebf23c41",
+  "vision": "rgbd",
+  "controller": "force",
+  "success": true,
+  "eval": {
+    "task": "I3_trim_tip_then_halve",
+    "success": true,
+    "graph_components": 4,
+    "mass_fractions": [
+      0.5808063446059715,
+      0.36979474199837453,
+      0.04381376032934401
+    ],
+    "valid_pieces": 3,
+    "target_pieces": 3,
+    "extra_strips": 0,
+    "cuts": [
+      {
+        "target_y_m": 0.0605379770565648,
+        "broken_links": 81,
+        "median_y_m": 0.05919934996949856,
+        "error_m": 0.0013386270870662381
+      },
+      {
+        "target_y_m": 0.0,
+        "broken_links": 160,
+        "median_y_m": 0.0038480131527445106,
+        "error_m": 0.0038480131527445106
+      }
+    ],
+    "cut_position_ok": true,
+    "cut_pos_tol_m": 0.008,
+    "broken_links_total": 241,
+    "graph_separated_2x15": true
+  },
+  "failure_reason": null,
+  "error": null,
+  "method_final_state": "COMPLETE",
+  "method_verified": true,
+  "verify_log": [
+    {
+      "t": 69.06000000014772,
+      "mode": "vision_probe",
+      "decision": true,
+      "pad_dy_m": -0.0099172381869947,
+      "marker_dy_m": 0.0,
+      "follow_ratio": 0.0,
+      "segment_follow_ratios": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "segment_shift_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "segment_kerf_m": [
+        0.018359951138041737,
+        0.01757137534692873,
+        0.017652401706465745
+      ],
+      "min_kerf_m": 0.01757137534692873,
+      "graph_truth_separated": false,
+      "graph_truth_broken_fraction": 1.0
+    },
+    {
+      "t": 96.36000000027808,
+      "mode": "vision_probe",
+      "decision": true,
+      "pad_dy_m": -0.009970410140994881,
+      "marker_dy_m": 0.0,
+      "follow_ratio": 0.0,
+      "segment_follow_ratios": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "segment_shift_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "segment_kerf_m": [
+        0.0032800759007763566,
+        0.004703754759882009,
+        0.007560267235984432
+      ],
+      "min_kerf_m": 0.0032800759007763566,
+      "graph_truth_separated": true,
+      "graph_truth_broken_fraction": 1.0
+    }
+  ],
+  "recover_log": [
+    {
+      "fault": "TISSUE_SLIP",
+      "t_start": 28.789999999978253,
+      "retract_path": "confirmed",
+      "knife_parked": true,
+      "pad_cleared": true,
+      "observe_attempts": 1,
+      "t_end": 43.49000000002563,
+      "support_force_N": 0.9944671914634489
+    }
+  ],
+  "sim_seconds": 98.56000000028858,
+  "wall_seconds": 478.68607168299786,
+  "peak_knife_force_N": 2.60801830239013,
+  "peak_knife_force_norm_N_physics": 2.630875698497856,
+  "peak_hold_force_norm_N": 3.1501296808811325,
+  "hold_force_std_N": 0.0460755433841779,
+  "hold_force_mean_N": 0.9829362719689066,
+  "force_metrics": {
+    "peak_knife_force_norm_N_100Hz": 2.60801830239013,
+    "contact_samples": 1794,
+    "hold_force_mean_N": 0.9829362719689066,
+    "hold_force_std_N": 0.0460755433841779
+  },
+  "recoveries": 1,
+  "skills": [
+    {
+      "skill": "observe",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 2.346815864999371,
+      "status": "OK",
+      "detail": "localized using rgbd",
+      "sim_time": 0.4000000000000003,
+      "state": "OBSERVED",
+      "reason": "先观察鸡胸肉长轴及两端厚度，确定较薄尖端后切掉约五分之一。",
+      "response_id": "resp_010dc4be2ba69e7c006b150640653c87d284cd0b6af5b359f3"
+    },
+    {
+      "skill": "stabilize",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 2.1663440339980298,
+      "status": "OK",
+      "detail": "support force 0.74 N",
+      "sim_time": 7.7099999999984465,
+      "state": "STABILIZED",
+      "reason": "右端更薄，先压稳鸡肉以准备修掉右侧尖端约五分之一。",
+      "response_id": "resp_010dc4be2ba69e7c006b150642bc2487d2815d3d8d260900d0"
+    },
+    {
+      "skill": "align",
+      "cut_position": 0.8,
+      "sim_time_start": 7.7099999999984465,
+      "decision_wall_s": 1.9932900230014639,
+      "status": "OK",
+      "detail": "knife aligned at cut_position 0.800 of the observed long axis (from the left end); support pad on the left side (re-placed)",
+      "sim_time": 20.589999999997364,
+      "state": "ALIGNED",
+      "reason": "将刀对准从左端起五分之四处，以切掉较薄的右端约五分之一。",
+      "response_id": "resp_010dc4be2ba69e7c006b1506612c8887d2bda4c7f3fe3dd75c"
+    },
+    {
+      "skill": "cut",
+      "cut_position": null,
+      "sim_time_start": 20.589999999997364,
+      "decision_wall_s": 1.6271260700013954,
+      "status": "FAILED",
+      "detail": "TISSUE_SLIP",
+      "sim_time": 28.789999999978253,
+      "state": "PAUSED",
+      "reason": "沿已对准的切线执行受控切割，修掉薄尖端。",
+      "response_id": "resp_010dc4be2ba69e7c006b1506958c8487d29080a887345a22a2"
+    },
+    {
+      "skill": "recover",
+      "cut_position": null,
+      "sim_time_start": 28.789999999978253,
+      "decision_wall_s": 2.20711967799798,
+      "status": "OK",
+      "detail": "recovered from TISSUE_SLIP: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 0.99 N",
+      "sim_time": 43.49000000002563,
+      "state": "STABILIZED",
+      "reason": "检测到鸡肉滑移，先安全撤刀并重新观察、压稳后再恢复修尖端。",
+      "response_id": "resp_010dc4be2ba69e7c006b1506c06b3c87d2b0c2a0ee6ba6a233"
+    },
+    {
+      "skill": "align",
+      "cut_position": 0.8,
+      "sim_time_start": 43.49000000002563,
+      "decision_wall_s": 1.9329181729990523,
+      "status": "OK",
+      "detail": "knife aligned at cut_position 0.800 of the observed long axis (from the left end); support pad on the left side (re-placed)",
+      "sim_time": 54.5200000000783,
+      "state": "ALIGNED",
+      "reason": "恢复后按新观察重新对准左端起五分之四处，继续修掉较薄的右尖端。",
+      "response_id": "resp_010dc4be2ba69e7c006b1506f5de9c87d29068ed8cd986972d"
+    },
+    {
+      "skill": "cut",
+      "cut_position": null,
+      "sim_time_start": 54.5200000000783,
+      "decision_wall_s": 2.757065372999932,
+      "status": "OK",
+      "detail": "bounded cutting stroke ended; separation still requires verification",
+      "sim_time": 63.48000000012108,
+      "state": "CUT_DONE",
+      "reason": "鸡肉已重新压稳且刀已对准，执行薄尖端的受控切割。",
+      "response_id": "resp_010dc4be2ba69e7c006b15071c457c87d296e2aa3b1ebb9ccc"
+    },
+    {
+      "skill": "retract",
+      "cut_position": null,
+      "sim_time_start": 63.48000000012108,
+      "decision_wall_s": 1.6650338469989947,
+      "status": "OK",
+      "detail": "knife clear",
+      "sim_time": 65.68000000013159,
+      "state": "RETRACTED",
+      "reason": "切割行程已结束，先抬刀以便验证薄尖端是否完全分离。",
+      "response_id": "resp_010dc4be2ba69e7c006b150744bca887d289dda2662d51ff5d"
+    },
+    {
+      "skill": "verify",
+      "cut_position": null,
+      "sim_time_start": 65.68000000013159,
+      "decision_wall_s": 2.384997544999351,
+      "status": "OK",
+      "detail": "vision_probe: pad dragged 9.9 mm, free half followed 0.0 mm (|ratio| 0.00 < 0.03?), narrowest open kerf 17.6 mm (>= 2.5?) -> free half independent and kerf open: separated",
+      "sim_time": 69.06000000014772,
+      "state": "VERIFIED",
+      "reason": "验证第一刀是否已将薄尖端完全切离，再开始中间切割。",
+      "response_id": "resp_010dc4be2ba69e7c006b15074d42a887d288752db9dd85a5dd"
+    },
+    {
+      "skill": "observe",
+      "cut_position": null,
+      "sim_time_start": 69.06000000014772,
+      "decision_wall_s": 1.4699439619980694,
+      "status": "OK",
+      "detail": "localized using rgbd",
+      "sim_time": 69.06000000014772,
+      "state": "OBSERVED",
+      "reason": "薄尖端已验证分离，重新观察以开始从中间切开的第二刀。",
+      "response_id": "resp_010dc4be2ba69e7c006b15075b0a8087d288c82c425333bd65"
+    },
+    {
+      "skill": "stabilize",
+      "cut_position": null,
+      "sim_time_start": 69.06000000014772,
+      "decision_wall_s": 1.8566533630000777,
+      "status": "OK",
+      "detail": "support force 0.81 N",
+      "sim_time": 75.47000000017833,
+      "state": "STABILIZED",
+      "reason": "第二刀需要从中间切开，先在新观察的中央切线旁压稳鸡肉。",
+      "response_id": "resp_010dc4be2ba69e7c006b15075c810087d2b9d39d55cbf53f8d"
+    },
+    {
+      "skill": "align",
+      "cut_position": null,
+      "sim_time_start": 75.47000000017833,
+      "decision_wall_s": 1.7207862670002214,
+      "status": "OK",
+      "detail": "knife aligned",
+      "sim_time": 77.06000000018592,
+      "state": "ALIGNED",
+      "reason": "按要求从中间切开，将刀对准默认中央切线。",
+      "response_id": "resp_010dc4be2ba69e7c006b15077a848c87d2a75666062c72ed9d"
+    },
+    {
+      "skill": "cut",
+      "cut_position": null,
+      "sim_time_start": 77.06000000018592,
+      "decision_wall_s": 1.6065195250012039,
+      "status": "OK",
+      "detail": "bounded cutting stroke ended; separation still requires verification",
+      "sim_time": 90.76000000025134,
+      "state": "CUT_DONE",
+      "reason": "刀已对准中央切线且支撑稳定，执行从中间切开的第二刀。",
+      "response_id": "resp_010dc4be2ba69e7c006b1507846d9487d29bb1bdaf9fa089b3"
+    },
+    {
+      "skill": "retract",
+      "cut_position": null,
+      "sim_time_start": 90.76000000025134,
+      "decision_wall_s": 1.758310832999996,
+      "status": "OK",
+      "detail": "knife clear",
+      "sim_time": 92.96000000026184,
+      "state": "RETRACTED",
+      "reason": "中央切割行程已结束，抬刀后验证切口是否完全分离。",
+      "response_id": "resp_010dc4be2ba69e7c006b1507ebc1d087d29c45803b50f0e749"
+    },
+    {
+      "skill": "verify",
+      "cut_position": null,
+      "sim_time_start": 92.96000000026184,
+      "decision_wall_s": 2.850620749002701,
+      "status": "OK",
+      "detail": "vision_probe: pad dragged 10.0 mm, free half followed 0.0 mm (|ratio| 0.00 < 0.03?), narrowest open kerf 3.3 mm (>= 2.5?) -> free half independent and kerf open: separated",
+      "sim_time": 96.36000000027808,
+      "state": "VERIFIED",
+      "reason": "验证中间这一刀已完全分离，确认后才能释放支撑结束任务。",
+      "response_id": "resp_010dc4be2ba69e7c006b1507fa9d3887d2a66dff196310d967"
+    },
+    {
+      "skill": "release",
+      "cut_position": null,
+      "sim_time_start": 96.36000000027808,
+      "decision_wall_s": 1.6750606360001257,
+      "status": "OK",
+      "detail": "support released",
+      "sim_time": 98.56000000028858,
+      "state": "COMPLETE",
+      "reason": "修薄尖端和中间切开均已验证分离，释放支撑并结束任务。",
+      "response_id": "resp_010dc4be2ba69e7c006b1508105b8c87d2a3b942746d4bce23"
+    }
+  ],
+  "cuts_log": [
+    {
+      "cut_number": 1,
+      "cut_position": 0.8,
+      "verified": true,
+      "t": 69.06000000014772
+    }
+  ],
+  "cuts_started": 2,
+  "video": {
+    "file": "/home/steven/Documents/chicken_cutting/data_v3/formal_videos/S3/AG/I3_trim_tip_then_halve/seed_72303/overview.mp4",
+    "frames": 982,
+    "fps": 10,
+    "overlay": false,
+    "sha256": "a92fb662f6aba5ec5266c8136a439410a339e528a8d238874c66d80eb9f48c59"
+  },
+  "trial_path": "S3/AG/I3_trim_tip_then_halve/seed_72303",
+  "test_round": 1,
+  "posthoc_pre": {
+    "status": "OK",
+    "t": 0.4000000000000003,
+    "observation": {
+      "center": [
+        0.44213839984256564,
+        0.008542029051428014
+      ],
+      "surface_z": 0.14758868154044918,
+      "direction": [
+        0.9953960051167319,
+        0.09584775948164488,
+        0.0
+      ],
+      "confidence": 1.0,
+      "mode": "rgbd",
+      "timestamp": 0.4000000000000003,
+      "support_offset": 0.04,
+      "support_z": 0.14918214797471346
+    },
+    "visible_centroid_xy": [
+      0.44515546830089514,
+      0.008832545841175135
+    ],
+    "visible_points": 7384
+  },
+  "posthoc_probe": {
+    "status": "SKIPPED",
+    "vision_separated": null,
+    "reason": "task I3_trim_tip_then_halve: probe only for single-cut halves"
+  },
+  "gpt": {
+    "calls": 16,
+    "decisions_with_response": 16,
+    "input_tokens": 105329,
+    "output_tokens": 775,
+    "cached_tokens": 91936,
+    "latency_s_total": 31.92471106200901,
+    "illegal_choices": 0,
+    "api_errors": 0,
+    "model": "gpt-6-astra",
+    "cost_usd_est": 0.264616,
+    "price_source": "developers.openai.com/api/docs/pricing + /models/gpt-6-astra, read 2026-12-05 (cache writes not included)",
+    "price_verified": true,
+    "budget_warning_ge_3000": false,
+    "latency_frac_of_task": 0.2446624650666324
+  },
+  "task_seconds": 130.4847110622976
+}

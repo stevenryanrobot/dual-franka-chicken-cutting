@@ -1,0 +1,154 @@
+{
+  "method": "AG",
+  "planner": "gpt",
+  "suite": "S3",
+  "scenario_kind": "I2_cut_at_third",
+  "instruction_id": "I2_cut_at_third",
+  "goal": "在离左端 1/3 处切一刀",
+  "seed": 72207,
+  "overrides": {
+    "seed": 72207,
+    "position_jitter": 0.01,
+    "yaw_jitter": 0.15,
+    "knife_contact_always": 1,
+    "fl_mesh": "fillet_s1",
+    "fl_scale_x": 0.9817917906612552,
+    "fl_scale_y": 1.0980010264470825,
+    "fl_scale_z": 1.0107747502714601,
+    "tissue_friction": 0.7274965825893134,
+    "fl_k": 22.244679494553065,
+    "max_agent_steps": 48,
+    "max_episode_time": 240.0
+  },
+  "config_sha256": "ff1d3392d048b71a7ad656bfe1c9daa8e9412c6b7bfb2f5e8fe1cbf2043edc5f",
+  "git_commit": "db58271f0c1dfce634770f7c29fbf710ebf23c41",
+  "vision": "rgbd",
+  "controller": "force",
+  "success": false,
+  "eval": {
+    "task": "I2_cut_at_third",
+    "success": false,
+    "graph_components": 1,
+    "mass_fractions": [
+      1.0000000000000002
+    ],
+    "valid_pieces": 1,
+    "target_pieces": 2,
+    "extra_strips": 0,
+    "cuts": [
+      {
+        "target_y_m": -0.020733268291669334,
+        "broken_links": 0,
+        "median_y_m": null,
+        "error_m": null
+      }
+    ],
+    "cut_position_ok": false,
+    "cut_pos_tol_m": 0.008,
+    "broken_links_total": 0,
+    "graph_separated_2x15": false
+  },
+  "failure_reason": "API_ERROR",
+  "error": "API_ERROR: RateLimitError after 3 attempt(s)",
+  "method_final_state": "STABILIZED",
+  "method_verified": false,
+  "verify_log": [],
+  "recover_log": [],
+  "sim_seconds": 7.699999999998452,
+  "wall_seconds": 36.53500710099979,
+  "peak_knife_force_N": 0.0,
+  "peak_knife_force_norm_N_physics": 0.0,
+  "peak_hold_force_norm_N": 2.033475404635225,
+  "hold_force_std_N": null,
+  "hold_force_mean_N": null,
+  "force_metrics": {
+    "peak_knife_force_norm_N_100Hz": 0.0,
+    "contact_samples": 0
+  },
+  "recoveries": 0,
+  "skills": [
+    {
+      "skill": "observe",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 1.7731457610025245,
+      "status": "OK",
+      "detail": "localized using rgbd",
+      "sim_time": 0.4000000000000003,
+      "state": "OBSERVED",
+      "reason": "先观察鸡胸肉的长轴和左端，以便在距左端三分之一处规划切线。",
+      "response_id": "resp_08e79130d0119f93006b150cea6a4087d2954d224747b420a5"
+    },
+    {
+      "skill": "stabilize",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 2.074890627998684,
+      "status": "OK",
+      "detail": "support force 0.65 N",
+      "sim_time": 7.699999999998452,
+      "state": "STABILIZED",
+      "reason": "先用支撑垫稳定鸡胸肉，确保随后对准和切割时肉块不滑动。",
+      "response_id": "resp_08e79130d0119f93006b150cec294887d2bfcec399a861efc6"
+    }
+  ],
+  "cuts_log": [],
+  "cuts_started": 1,
+  "video": {
+    "file": "/home/steven/Documents/chicken_cutting/data_v3/formal_videos/S3/AG/I2_cut_at_third/seed_72207/overview.mp4",
+    "frames": 74,
+    "fps": 10,
+    "overlay": false,
+    "sha256": "1e7f957999bd6fc7bd234533519d6bfbb1d886531a542b8158030801d88ca20e"
+  },
+  "trial_path": "S3/AG/I2_cut_at_third/seed_72207",
+  "test_round": 1,
+  "posthoc_pre": {
+    "status": "OK",
+    "t": 0.4000000000000003,
+    "observation": {
+      "center": [
+        0.44898872652880084,
+        0.00024543855313330435
+      ],
+      "surface_z": 0.14234825448559582,
+      "direction": [
+        0.9869953610235875,
+        0.1607487397086456,
+        0.0
+      ],
+      "confidence": 1.0,
+      "mode": "rgbd",
+      "timestamp": 0.4000000000000003,
+      "support_offset": 0.04,
+      "support_z": 0.1436789849160295
+    },
+    "visible_centroid_xy": [
+      0.45050258393352544,
+      0.0004919956085339608
+    ],
+    "visible_points": 7118
+  },
+  "posthoc_probe": {
+    "status": "SKIPPED",
+    "vision_separated": null,
+    "reason": "task I2_cut_at_third: probe only for single-cut halves"
+  },
+  "gpt": {
+    "calls": 5,
+    "decisions_with_response": 2,
+    "input_tokens": 2964,
+    "output_tokens": 104,
+    "cached_tokens": 2180,
+    "latency_s_total": 4.642736933001288,
+    "illegal_choices": 0,
+    "api_errors": 3,
+    "model": "gpt-6-astra",
+    "cost_usd_est": 0.01522,
+    "price_source": "developers.openai.com/api/docs/pricing + /models/gpt-6-astra, read 2026-12-05 (cache writes not included)",
+    "price_verified": true,
+    "budget_warning_ge_3000": false,
+    "latency_frac_of_task": 0.37615133160526104
+  },
+  "task_seconds": 12.34273693299974
+}

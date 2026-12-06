@@ -1,0 +1,214 @@
+{
+  "method": "SM",
+  "planner": "rule",
+  "suite": "S3",
+  "scenario_kind": "I2_cut_at_third",
+  "instruction_id": "I2_cut_at_third",
+  "goal": "在离左端 1/3 处切一刀",
+  "seed": 72202,
+  "overrides": {
+    "seed": 72202,
+    "position_jitter": 0.01,
+    "yaw_jitter": 0.15,
+    "knife_contact_always": 1,
+    "fl_mesh": "fillet_s1",
+    "fl_scale_x": 1.0504657849900871,
+    "fl_scale_y": 1.0299247886061085,
+    "fl_scale_z": 1.1071235707768754,
+    "tissue_friction": 0.7454033248654967,
+    "fl_k": 20.11974304200833,
+    "max_agent_steps": 48,
+    "max_episode_time": 240.0
+  },
+  "config_sha256": "946b7c6a3ada5a694da12717efbda576583cbad2cd28f0029f8defe081c6bfe4",
+  "git_commit": "db58271f0c1dfce634770f7c29fbf710ebf23c41",
+  "vision": "rgbd",
+  "controller": "force",
+  "success": false,
+  "eval": {
+    "task": "I2_cut_at_third",
+    "success": false,
+    "graph_components": 2,
+    "mass_fractions": [
+      0.5629580330431793,
+      0.43704196695682096
+    ],
+    "valid_pieces": 2,
+    "target_pieces": 2,
+    "extra_strips": 0,
+    "cuts": [
+      {
+        "target_y_m": -0.01944780236818875,
+        "broken_links": 119,
+        "median_y_m": -0.0022709348014922754,
+        "error_m": 0.017176867566696476
+      }
+    ],
+    "cut_position_ok": false,
+    "cut_pos_tol_m": 0.008,
+    "broken_links_total": 119,
+    "graph_separated_2x15": true
+  },
+  "failure_reason": "EVAL_FAILED_AFTER_METHOD_COMPLETE",
+  "error": null,
+  "method_final_state": "COMPLETE",
+  "method_verified": true,
+  "verify_log": [
+    {
+      "t": 34.139999999980986,
+      "mode": "vision_probe",
+      "decision": true,
+      "pad_dy_m": -0.009960513102578792,
+      "marker_dy_m": 0.0,
+      "follow_ratio": 0.0,
+      "segment_follow_ratios": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "segment_shift_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "segment_kerf_m": [
+        0.010700163852366273,
+        0.01096331411546234,
+        0.009163613622661135
+      ],
+      "min_kerf_m": 0.009163613622661135,
+      "graph_truth_separated": true,
+      "graph_truth_broken_fraction": 1.0
+    }
+  ],
+  "recover_log": [],
+  "sim_seconds": 36.33999999999149,
+  "wall_seconds": 132.7716844120023,
+  "peak_knife_force_N": 2.2344150864519587,
+  "peak_knife_force_norm_N_physics": 2.4812490671832608,
+  "peak_hold_force_norm_N": 3.0162036504342544,
+  "hold_force_std_N": 0.02460536680457699,
+  "hold_force_mean_N": 0.9917589418363263,
+  "force_metrics": {
+    "peak_knife_force_norm_N_100Hz": 2.2344150864519587,
+    "contact_samples": 1276,
+    "hold_force_mean_N": 0.9917589418363263,
+    "hold_force_std_N": 0.02460536680457699
+  },
+  "recoveries": 0,
+  "skills": [
+    {
+      "skill": "observe",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 1.7472999388701282e-05,
+      "status": "OK",
+      "detail": "localized using rgbd",
+      "sim_time": 0.4000000000000003,
+      "state": "OBSERVED"
+    },
+    {
+      "skill": "stabilize",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 2.734999725362286e-06,
+      "status": "OK",
+      "detail": "support force 0.62 N",
+      "sim_time": 7.749999999998424,
+      "state": "STABILIZED"
+    },
+    {
+      "skill": "align",
+      "cut_position": null,
+      "sim_time_start": 7.749999999998424,
+      "decision_wall_s": 6.342001142911613e-06,
+      "status": "OK",
+      "detail": "knife aligned",
+      "sim_time": 10.530000000001378,
+      "state": "ALIGNED"
+    },
+    {
+      "skill": "cut",
+      "cut_position": null,
+      "sim_time_start": 10.530000000001378,
+      "decision_wall_s": 4.237999746692367e-06,
+      "status": "OK",
+      "detail": "bounded cutting stroke ended; separation still requires verification",
+      "sim_time": 28.27999999997944,
+      "state": "CUT_DONE"
+    },
+    {
+      "skill": "retract",
+      "cut_position": null,
+      "sim_time_start": 28.27999999997944,
+      "decision_wall_s": 2.5350000214530155e-06,
+      "status": "OK",
+      "detail": "knife clear",
+      "sim_time": 30.479999999974314,
+      "state": "RETRACTED"
+    },
+    {
+      "skill": "verify",
+      "cut_position": null,
+      "sim_time_start": 30.479999999974314,
+      "decision_wall_s": 2.314000084879808e-06,
+      "status": "OK",
+      "detail": "vision_probe: pad dragged 10.0 mm, free half followed 0.0 mm (|ratio| 0.00 < 0.03?), narrowest open kerf 9.2 mm (>= 2.5?) -> free half independent and kerf open: separated",
+      "sim_time": 34.139999999980986,
+      "state": "VERIFIED"
+    },
+    {
+      "skill": "release",
+      "cut_position": null,
+      "sim_time_start": 34.139999999980986,
+      "decision_wall_s": 3.5670018405653536e-06,
+      "status": "OK",
+      "detail": "support released",
+      "sim_time": 36.33999999999149,
+      "state": "COMPLETE"
+    }
+  ],
+  "cuts_log": [],
+  "cuts_started": 1,
+  "video": {
+    "file": "/home/steven/Documents/chicken_cutting/data_v3/formal_videos/S3/SM/I2_cut_at_third/seed_72202/overview.mp4",
+    "frames": 360,
+    "fps": 10,
+    "overlay": false,
+    "sha256": "23baac6787e6db6b95171d88c831f92818520afd26c7f8251b03a0ad78237ad5"
+  },
+  "trial_path": "S3/SM/I2_cut_at_third/seed_72202",
+  "test_round": 1,
+  "posthoc_pre": {
+    "status": "OK",
+    "t": 0.4000000000000003,
+    "observation": {
+      "center": [
+        0.4522477931617479,
+        0.008474398112885764
+      ],
+      "surface_z": 0.14414440767894898,
+      "direction": [
+        0.9956018272739887,
+        0.09368565273666533,
+        0.0
+      ],
+      "confidence": 1.0,
+      "mode": "rgbd",
+      "timestamp": 0.4000000000000003,
+      "support_offset": 0.04,
+      "support_z": 0.14557855903289124
+    },
+    "visible_centroid_xy": [
+      0.45411659718357167,
+      0.008650251671833968
+    ],
+    "visible_points": 7373
+  },
+  "posthoc_probe": {
+    "status": "SKIPPED",
+    "vision_separated": null,
+    "reason": "task I2_cut_at_third: probe only for single-cut halves"
+  },
+  "task_seconds": 36.33999999999149
+}
