@@ -61,7 +61,7 @@ def main():
     goal=tr.get('goal','');goal_en=T.get('goal')
     info=[f"{res.get('suite')} / {kname(kind)} / seed {res.get('seed')}   ·   model {tr.get('model')}   ·   "
           +L(f"调用 {g.get('calls')} 次，GPT 等待 {g.get('latency_s_total',0):.1f} s（任务时间的 {100*(g.get('latency_frac_of_task') or 0):.0f}%），费用 ${g.get('cost_usd_est',0):.3f}，非法选择 {g.get('illegal_choices')}",
-             f"{g.get('calls')} calls, GPT wait {g.get('latency_s_total',0):.1f} s ({100*(g.get('latency_frac_of_task') or 0):.0f}% of task time), cost ${g.get('cost_usd_est',0):.3f}, illegal choices {g.get('illegal_choices')}"),
+             f"{g.get('calls')} calls, GPT wait {g.get('latency_s_total',0):.1f} s ({100*(g.get('latency_frac_of_task') or 0):.0f}% of task time), "+(f"cost ${g.get('cost_usd_est',0):.3f}" if g.get('price_verified') else f"tokens in/out {g.get('input_tokens')}/{g.get('output_tokens')} (price not verified)")+f", illegal choices {g.get('illegal_choices')}"),
           L('指令（原文）：','instruction (original): ')+goal+(f'   →   "{goal_en}" (translated)' if goal_en else ''),
           L(f"结果（统一评估器）：{'成功' if res.get('success') else '失败'}；有效块 {e.get('valid_pieces')}/{e.get('target_pieces')}，额外肉条 {e.get('extra_strips')}，失败原因 {res.get('failure_reason')}",
             f"outcome (unified evaluator): {'success' if res.get('success') else 'failure'}; valid pieces {e.get('valid_pieces')}/{e.get('target_pieces')}, extra strips {e.get('extra_strips')}, failure reason {res.get('failure_reason')}")]
