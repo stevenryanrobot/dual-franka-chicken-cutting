@@ -36,6 +36,16 @@ def setup_font():
 INK='#1d2733';MUTED='#5b6878';GRID='#e3e8ee'
 C={'AG':'#2f6fd0','SM':'#e07a1f','DPstate':'#2a9d74','DPimage':'#8a5cc2','oracle':'#444444'}
 NAME={'AG':'Agentic（GPT）','SM':'固定状态机 SM','DPstate':'DP-state','DPimage':'DP-image'}
+NAME_EN={'AG':'Agentic (GPT)','SM':'State machine (SM)','DPstate':'DP-state','DPimage':'DP-image'}
+METHODS=('AG','SM','DPstate','DPimage')
+def mname(m):return NAME_EN.get(m,m) if LANG=='en' else NAME.get(m,m)
+KIND={'normal':('标准场景','nominal'),'slip_push_weak':('弱推动','weak push'),'slip_push_strong':('强推动（滑移）','strong push (slip)'),
+      'lens_occlusion':('相机遮挡','camera occlusion'),'lateral_offset':('横向偏移 25–35 mm','lateral offset 25–35 mm'),
+      'shape_ood':('新形状（分布外）','unseen shape (OOD)'),'stiffness_ood':('低刚度（分布外）','low stiffness (OOD)'),
+      'push_occlusion_sync':('推动 + 遮挡同时','push + occlusion together'),'bump_after_cut':('切后碰撞','bump after the cut'),
+      'I1_three_pieces':('I1 切成三段','I1 three pieces'),'I2_cut_at_third':('I2 在 1/3 处切','I2 cut at one third'),
+      'I3_trim_tip_then_halve':('I3 先修尖再对半','I3 trim tip, then halve')}
+def kname(k):return KIND[k][1 if LANG=='en' else 0] if k in KIND else k
 PHASE_COLORS={'observe':'#dfe7f3','stabilize':'#d9efe4','align':'#fbe8c8','cut':'#f7d2d0','retract':'#e6dff3',
               'verify':'#d6ecf3','release':'#ececec','recover':'#f9d9ec','abort':'#f3c4c4','move':'#f4f4f4'}
 PHASE_CN={'observe':'观测','stabilize':'压持','align':'对刀','cut':'切割','retract':'抬刀','verify':'验证',
