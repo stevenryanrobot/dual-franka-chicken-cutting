@@ -73,7 +73,10 @@ def summarise(rs):
     strips=[get(r,'eval','extra_strips',default=0) for r in rs]
     cm=Counter(posthoc_cell(r) for r in rs)
     ok=cm['TP']+cm['TN']+cm['FP']+cm['FN']
+    na=sum(reason_key(r.get('failure_reason'))=='API_ERROR' for r in rs);nv=n-na;kv=sum(bool(r.get('success')) for r in rs if reason_key(r.get('failure_reason'))!='API_ERROR')
     out={'n':n,'successes':k,'success_rate':k/n if n else None,'wilson95':[lo,hi],
+         # DEVIATIONS D1: API_ERROR (OpenAI account out of credits) trials are failures as preregistered; also report the valid-trial rate
+         'api_error_trials':int(na),'valid_n':int(nv),'valid_successes':int(kv),'valid_success_rate':kv/nv if nv else None,'valid_wilson95':list(wilson(kv,nv)) if nv else [None,None],
          'cut_error_mm':stats(errs),'peak_knife_force_N':stats([peak_force(r) for r in rs]),
          'hold_force_mean_N':stats([r.get('hold_force_mean_N') for r in rs]),'hold_force_std_N':stats([r.get('hold_force_std_N') for r in rs]),
          'sim_seconds':stats([r.get('sim_seconds') for r in rs]),'task_seconds':stats([r.get('task_seconds',r.get('sim_seconds')) for r in rs]),
@@ -84,17 +87,18 @@ def summarise(rs):
                     'determined':ok,'agreement':(cm['TP']+cm['TN'])/ok if ok else None},
          'method_verify_vs_oracle':Counter(f"{bool(r.get('method_verified'))}/{bool(get(r,'eval','graph_separated_2x15'))}" for r in rs if r.get('method_verified') is not None)}
     out['method_verify_vs_oracle']=dict(out['method_verify_vs_oracle'])
-    ag=[r for r in rs if r.get('gpt')]
-    if ag:
+    ag_all=[r for r in rs if r.get('gpt')]
+    ag=[r for r in ag_all if reason_key(r.get('failure_reason'))!='API_ERROR']   # D1: call/latency/cost stats over valid trials only
+    if ag_all:
         g=lambda k:[get(r,'gpt',k) for r in ag]
-        out['gpt']={'trials':len(ag),'calls':stats(g('calls')),'calls_total':int(sum(x or 0 for x in g('calls'))),
+        out['gpt']={'trials':len(ag),'note':'stats over valid trials (no API_ERROR); API_ERROR trials counted separately (DEVIATIONS D1)','calls':stats(g('calls')),'calls_total':int(sum(x or 0 for x in g('calls'))),
                     'latency_s_total':stats(g('latency_s_total')),'latency_frac_of_task':stats(g('latency_frac_of_task')),
                     'input_tokens_total':int(sum(x or 0 for x in g('input_tokens'))),'cached_tokens_total':int(sum(x or 0 for x in g('cached_tokens'))),
                     'output_tokens_total':int(sum(x or 0 for x in g('output_tokens'))),'cost_usd_total':float(sum(x or 0 for x in g('cost_usd_est'))),
                     'cost_usd_per_task':stats(g('cost_usd_est')),'illegal_choices_total':int(sum(x or 0 for x in g('illegal_choices'))),
                     'api_errors_total':int(sum(x or 0 for x in g('api_errors'))),
-                    'api_error_trials':int(sum(reason_key(r.get('failure_reason'))=='API_ERROR' for r in ag)),
-                    'models':dict(Counter(g('model')))}
+                    'api_error_trials':int(len(ag_all)-len(ag)),
+                    'models':dict(Counter(get(r,'gpt','model') for r in ag_all))}
     dp=[r for r in rs if r.get('dp')]
     if dp:
         d=lambda k:[get(r,'dp',k) for r in dp]
@@ -108,12 +112,19 @@ def auto_expected():
     e=Counter()
     for s in ('S1','S2','S3'):
         for m in METHODS:
-            for t in formal_trials(s,m):e[f"{s}/{m}/{t['kind']}"]+=1;e[f'{s}/{m}/ALL']+=1
+            for t in formal_trials(s,m):
+                if s=='S1' and t.get('seed')==70007:continue   # DEVIATIONS D3: scene cannot be built, excluded for every method
+                e[f"{s}/{m}/{t['kind']}"]+=1;e[f'{s}/{m}/ALL']+=1
     return dict(e)
 
 def fmt_rate(s):
     if not s['n']:return '–'
     lo,hi=s['wilson95'];return f"{s['successes']}/{s['n']} ({100*s['success_rate']:.0f}%, [{100*lo:.0f}, {100*hi:.0f}])"
+def fmt_valid(s):
+    if not s['n']:return '–'
+    if not s.get('api_error_trials'):return 'same'
+    if not s['valid_n']:return f"no valid trial (+{s['api_error_trials']} API_ERROR)"
+    lo,hi=s['valid_wilson95'];return f"{s['valid_successes']}/{s['valid_n']} ({100*s['valid_success_rate']:.0f}%, [{100*lo:.0f}, {100*hi:.0f}]) +{s['api_error_trials']} API_ERROR"
 def fmt_q(s,f='{:.1f}'):
     return '–' if not s.get('n') else (f+' ['+f+'–'+f+']').format(s['median'],s['q1'],s['q3'])
 
@@ -132,7 +143,8 @@ def main():
     s3={}
     for (s,m,g),v in by.items():
         if s!='S3' or g=='ALL':continue
-        k=sum(bool(r.get('success')) for r in v);s3.setdefault(g,{})[m]={'successes':k,'n':len(v),
+        k=sum(bool(r.get('success')) for r in v);na=sum(reason_key(r.get('failure_reason'))=='API_ERROR' for r in v)
+        s3.setdefault(g,{})[m]={'successes':k,'n':len(v),'api_error_trials':int(na),'valid_n':len(v)-int(na),
             'note':(S3_NOTE.get(m) if k==0 else None)}
     res={'root':str(root),'trials_found':len(rows),'in_progress_or_unreadable':tmp,'groups':groups,'s3_capability':s3,
          'notes':{'success':'evaluator success AND no method failure (result.json "success")',
@@ -173,19 +185,20 @@ def main():
     with (out/'s3_capability.csv').open('w',newline='') as f:
         w=csv.writer(f);w.writerow(['instruction']+list(METHODS))
         for ins,d in sorted(s3.items()):
-            w.writerow([ins]+[('–' if m not in d else f"{d[m]['successes']}/{d[m]['n']}"+(f" ({d[m]['note']})" if d[m]['note'] else '')) for m in METHODS])
+            w.writerow([ins]+[('–' if m not in d else f"{d[m]['successes']}/{d[m]['n']}"+(f" (valid {d[m]['successes']}/{d[m]['valid_n']}, {d[m]['api_error_trials']} API_ERROR)" if d[m].get('api_error_trials') else '')+(f" ({d[m]['note']})" if d[m]['note'] else '')) for m in METHODS])
     # Markdown
     L=[f'# v3 results summary (auto-generated by scripts/v3_aggregate.py, {time.strftime("%Y-%m-%d %H:%M %Z")})','',f'- data: `{root}`; completed trials: **{len(rows)}**; in progress / unreadable: {len(tmp)}',
-       '- success rate: k/n (%, Wilson 95% interval); n = completed trials found, "/E" = preregistered cell size when known; cut error and peak force: median [IQR]; peak knife force = right-wrist force norm logged at 100 Hz.','- cells with n < expected are **in progress**; nothing is extrapolated.','']
+       '- success rate: k/n (%, Wilson 95% interval); n = completed trials found, "/E" = preregistered cell size when known; cut error and peak force: median [IQR]; peak knife force = right-wrist force norm logged at 100 Hz.','- cells with n < expected are **in progress**; nothing is extrapolated.',
+       '- API_ERROR = the OpenAI account ran out of credits (HTTP 429 insufficient_quota from 02:21:45 EST); these trials count as failures as preregistered, and the valid-trial rate (k/(n − API_ERROR), Wilson recomputed) is given next to it (DEVIATIONS D1). S1 seed 70007 cannot be built and is excluded for every method (D3), so S1 expects 29 per method.','']
     for suite in ('S1','S2'):
         keys=[k for k in groups if k.startswith(suite+'/')]
         if not keys:continue
-        L+=[f'## {suite}','','| method | group | n | success [95% CI] | cut error mm | peak knife force N | hold force mean/std N | sim time s | task time s | recoveries | extra strips | post-hoc agreement (TP/FN/FP/TN/UND) | main failure reasons |',
-            '|'+'---|'*13]
+        L+=[f'## {suite}','','| method | group | n | success [95% CI] (API_ERROR = failure, prereg) | valid trials only (DEVIATIONS D1) | cut error mm | peak knife force N | hold force mean/std N | sim time s | task time s | recoveries | extra strips | post-hoc agreement (TP/FN/FP/TN/UND) | main failure reasons |',
+            '|'+'---|'*14]
         for m in METHODS:
             for k in sorted(x for x in keys if x.split('/')[1]==m):
                 v=groups[k];c=v['posthoc']['confusion'];ag=v['posthoc']['agreement']
-                L.append(f"| {m} | {k.split('/')[2]} | {v['n']}{'' if v['expected'] is None else '/'+str(v['expected'])} | {fmt_rate(v)} | {fmt_q(v['cut_error_mm'])} | {fmt_q(v['peak_knife_force_N'],'{:.2f}')} | "
+                L.append(f"| {m} | {k.split('/')[2]} | {v['n']}{'' if v['expected'] is None else '/'+str(v['expected'])} | {fmt_rate(v)} | {fmt_valid(v)} | {fmt_q(v['cut_error_mm'])} | {fmt_q(v['peak_knife_force_N'],'{:.2f}')} | "
                          f"{get(v,'hold_force_mean_N','median',default=float('nan')):.2f} / {get(v,'hold_force_std_N','median',default=float('nan')):.3f} | {fmt_q(v['sim_seconds'])} | {fmt_q(v['task_seconds'])} | "
                          f"{v['recoveries_total']} | {v['extra_strips_total']} | {'–' if ag is None else f'{100*ag:.0f}%'} ({c['TP']}/{c['FN']}/{c['FP']}/{c['TN']}/{c['UNDETERMINED']}) | "
                          f"{', '.join(f'{a}×{b}' for a,b in list(v['failure_reasons'].items())[:3]) or '–'} |")
@@ -193,7 +206,7 @@ def main():
     if s3:
         L+=['## S3 capability table (not averaged into success rates)','','| instruction | '+' | '.join(METHODS)+' |','|---|'+'---|'*len(METHODS)]
         for ins,d in sorted(s3.items()):
-            L.append(f'| {ins} | '+' | '.join(('–' if m not in d else f"{d[m]['successes']}/{d[m]['n']}"+(f" ({d[m]['note']})" if d[m]['note'] else '')) for m in METHODS)+' |')
+            L.append(f'| {ins} | '+' | '.join(('–' if m not in d else f"{d[m]['successes']}/{d[m]['n']}"+(f" (valid {d[m]['successes']}/{d[m]['valid_n']}, {d[m]['api_error_trials']} API_ERROR)" if d[m].get('api_error_trials') else '')+(f" ({d[m]['note']})" if d[m]['note'] else '')) for m in METHODS)+' |')
         L.append('')
     agk=[k for k in groups if k.split('/')[1]=='AG' and k.endswith('/ALL')]
     if agk:

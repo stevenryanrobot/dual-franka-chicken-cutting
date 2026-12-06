@@ -33,13 +33,28 @@ GOAL_EN={'I1_three_pieces':'"Cut the chicken breast into three pieces (two cuts)
          'I3_trim_tip_then_halve':'"First trim off the thin end (about 1/5 at the tip), then cut it in half"'}
 
 def api(g):return (g or {}).get('failure_reasons',{}).get('API_ERROR',0)
-API_NOTE=('AG 的 API_ERROR = OpenAI 账户额度用完（02:21 起所有请求 429），按预注册计为失败；是否重跑由管家定。',
-          'AG API_ERROR = OpenAI account out of credits (every request returned 429 from 02:21); counted as failures as preregistered.')
+API_NOTE=('成功率按"有效 trial"口径（DEVIATIONS D1）：AG 的 API_ERROR trial（OpenAI 账户额度用完，02:21 起所有请求 429，GPT 未作任何决策）不进分母，单列为 +N；\n按预注册把它们计为失败的数字见 evidence/v3/aggregate/summary.md。',
+          'Success rates use valid trials only (DEVIATIONS D1): AG trials that ended in API_ERROR (OpenAI account out of credits, every request 429 from 02:21 EST;\nGPT made no decision) are left out of n and listed as +N. Counting them as failures, as preregistered, is reported in evidence/v3/aggregate/summary.md.')
+def V(g):
+    """valid-trial basis (DEVIATIONS D1): k, n_valid, (lo, hi), n_api"""
+    na=g.get('api_error_trials',api(g));nv=g.get('valid_n',g['n']-na);kv=g.get('valid_successes',g['successes'])
+    lo,hi=g.get('valid_wilson95') or (None,None)
+    if lo is None and nv:lo,hi=AGG.wilson(kv,nv)
+    return kv,nv,(lo,hi),na
+HOLD=Path.home()/'Documents/chicken_cutting/v3_jobs/state'
+def stopped(g):
+    """cell incomplete because its runner job is on hold after the credit outage (D1), i.e. not running"""
+    k=g.get('_key','').split('/')
+    return g.get('complete') is False and len(k)==3 and k[1]=='AG' and (HOLD/f'w1_{k[0]}_AG.hold').exists()
+def prog_txt(g):
+    return L(f'已停 {g["n"]}/{g["expected"]}（D1）',f'stopped at {g["n"]}/{g["expected"]} (D1)') if stopped(g) else L('进行中 ','in progress ')+f"{g['n']}/{g['expected']}"
 def pct(x):return f'{100*x:.0f}%'
 def rate_txt(g):
     lo,hi=g['wilson95'];return f"{g['successes']}/{g['n']} ({pct(g['success_rate'])}; 95% CI {pct(lo)}–{pct(hi)})"
 def n_txt(g):
-    e=g.get('expected');return f"n={g['n']}" if e is None or g['n']>=e else L(f'进行中：{g["n"]}/{e}',f'in progress: {g["n"]} of {e}')
+    e=g.get('expected')
+    if e is None or g['n']>=e:return f"n={V(g)[1]}"
+    return L(f'已停：已跑 {g["n"]}/{e}（额度，D1）',f'stopped: {g["n"]} of {e} run (credits, D1)') if stopped(g) else L(f'进行中：{g["n"]}/{e}',f'in progress: {g["n"]} of {e}')
 
 def header(fig,title,sub,concl):
     fig.text(.012,.975,title,fontsize=16,fontweight='bold',color=INK,va='top')
@@ -66,14 +81,18 @@ def fig_s1(S,agg,cfile):
         g=G.get(f'S1/{m}/normal');y=len(rows)-1-i
         if not g or not g['n']:
             ax.text(.02,y,L('尚未运行','not run yet'),va='center',fontsize=11,color=MUTED,style='italic');continue
-        r=g['success_rate'];lo,hi=g['wilson95']
+        k,nv,(lo,hi),na=V(g)
+        if not nv:
+            ax.text(.02,y,L(f'没有有效 trial：已跑的 {na} 个全是 API_ERROR（账户额度用完，D1）',f'no valid trial: all {na} trials run ended in API_ERROR (account out of credits, D1)'),va='center',fontsize=10.5,color='#b03a2e',style='italic')
+            auto.append(f"{m} no valid trial");continue
+        r=k/nv
         ax.barh(y,r,height=.56,color=C[m],alpha=.85,zorder=2)
         ax.plot([lo,hi],[y,y],color=INK,lw=1.8,zorder=3);ax.plot([lo,lo],[y-.12,y+.12],color=INK,lw=1.8);ax.plot([hi,hi],[y-.12,y+.12],color=INK,lw=1.8)
         tr=blended_transform_factory(ax.transAxes,ax.transData)
-        ax.text(1.03,y+.12,f"{g['successes']}/{g['n']}  ({pct(r)})",transform=tr,va='center',fontsize=12,fontweight='bold',color=INK,clip_on=False)
+        ax.text(1.03,y+.12,f"{k}/{nv}  ({pct(r)})",transform=tr,va='center',fontsize=12,fontweight='bold',color=INK,clip_on=False)
         ax.text(1.03,y-.22,f"CI {pct(lo)}–{pct(hi)} · {n_txt(g)}",transform=tr,va='center',fontsize=9.5,color=MUTED,clip_on=False)
-        if api(g):ax.text(1.03,y-.48,L(f'含 {api(g)} 个 API_ERROR（账户额度用完）',f'incl. {api(g)} API_ERROR (account out of credits)'),transform=tr,va='center',fontsize=9,color='#b03a2e',clip_on=False)
-        auto.append(f"{m} {g['successes']}/{g['n']}")
+        if na:ax.text(1.03,y-.48,L(f'+{na} 个 API_ERROR 未计入（额度用完）',f'+{na} API_ERROR not counted (out of credits)'),transform=tr,va='center',fontsize=9,color='#b03a2e',clip_on=False)
+        auto.append(f"{m} {k}/{nv}")
     ax.set_yticks(range(len(rows)));ax.set_yticklabels([mname(m) for m in rows[::-1]],fontsize=12)
     for t,m in zip(ax.get_yticklabels(),rows[::-1]):t.set_color(C[m])
     ax.set_xlim(0,1);ax.set_ylim(-.6,len(rows)-.4);ax.set_xticks(np.linspace(0,1,6));ax.set_xticklabels([pct(x) for x in np.linspace(0,1,6)])
@@ -112,12 +131,15 @@ def fig_s2(S,agg,cfile):
         if r=='ALL':
             g=G.get(f'S2/{m}/ALL')
             if not g or not g['n']:return 0,0,None
-            lo,hi=g['wilson95'];return g['successes'],g['n'],f"CI {pct(lo)}–{pct(hi)}"+('' if g.get('complete') in (None,True) else '\n'+L('进行中 ','in progress ')+f"{g['n']}/{g['expected']}")
+            k,nv,(lo,hi),na=V(g)
+            if not nv:return 0,0,f"{na} API_ERROR"
+            return k,nv,f"CI {pct(lo)}–{pct(hi)}"+(f" · +{na} API_ERROR" if na else '')+('' if g.get('complete') in (None,True) else '\n'+prog_txt(g))
         g=G.get(f'S2/{m}/{r}')
         if not g or not g['n']:return 0,0,None
-        sub=[] if g.get('complete') in (None,True) else [L('进行中 ','in progress ')+f"{g['n']}/{g['expected']}"]
-        if api(g):sub.append(f"{api(g)} API_ERROR")
-        return g['successes'],g['n'],'\n'.join(sub) or None
+        k,nv,_,na=V(g)
+        sub=[] if g.get('complete') in (None,True) else [prog_txt(g)]
+        if na:sub.append(f"+{na} API_ERROR")
+        return k,nv,'\n'.join(sub) or None
     rows=list(S2K)+['ALL']
     fig=plt.figure(figsize=(11,8.2));fig.patch.set_facecolor('white')
     ax=fig.add_axes([.27,.1,.62,.66])
@@ -126,10 +148,10 @@ def fig_s2(S,agg,cfile):
     auto=[]
     for m in METHODS:
         g=G.get(f'S2/{m}/ALL')
-        if g and g['n']:auto.append(f"{m} {g['successes']}/{g['n']}")
+        if g and g['n']:k,nv,_,na=V(g);auto.append(f"{m} {k}/{nv}"+(f" (+{na} API_ERROR)" if na else ''))
     header(fig,L('S2 扰动 / 分布外场景：按类别的成功次数','S2 disturbed / out-of-distribution scenes: successes per class'),
-           L('每格 = 成功次数 / 已完成 trial（每类预注册 5 个种子）；颜色深浅 = 成功比例；最后一行合并 8 类并给 Wilson 95% 区间。n=5 的单格区间很宽，只看大的差别。',
-             'cell = successes / completed trials (5 preregistered seeds per class); shade = success fraction; last row pools the 8 classes with a Wilson 95% interval.\nWith n = 5 per cell the per-class intervals are wide: only large differences are meaningful.'),
+           L('每格 = 成功次数 / 有效 trial（每类预注册 5 个种子）；颜色深浅 = 成功比例；最后一行合并 8 类并给 Wilson 95% 区间。n=5 的单格区间很宽，只看大的差别。',
+             'cell = successes / valid completed trials (5 preregistered seeds per class); shade = success fraction; last row pools the 8 classes with a Wilson 95% interval.\nWith n = 5 per cell the per-class intervals are wide: only large differences are meaningful.'),
            conclusion(cfile,'E5b_S2_by_category',L('合计：','Pooled: ')+', '.join(auto)))
     if any(api(v) for v in S['groups'].values()):fig.text(.012,.04,L(*API_NOTE),fontsize=9,color='#b03a2e')
     footer(fig,agg,S);return fig
@@ -142,11 +164,11 @@ def fig_s3(S,agg,cfile):
         if not d:return 0,0,None
         note=d.get('note');note={'需改规则':'needs new rules','需重录演示':'needs new demonstrations'}.get(note,note) if FC.LANG=='en' else note
         sub=[];g_=S['groups'].get(f'S3/{m}/{r}') or {}
-        if g_.get('complete') is False:sub.append(L('进行中 ','in progress ')+f"{g_['n']}/{g_['expected']}")
+        if g_.get('complete') is False:sub.append(prog_txt(g_))
         if d['successes']==0 and note:sub.append(note)
         a_=(S['groups'].get(f'S3/{m}/{r}') or {}).get('failure_reasons',{}).get('API_ERROR',0)
-        if a_:sub.append(f'{a_} API_ERROR')
-        return d['successes'],d['n'],'\n'.join(sub) or None
+        if a_:sub.append(f'+{a_} API_ERROR')
+        return d['successes'],d['n']-a_,'\n'.join(sub) or None
     fig=plt.figure(figsize=(12.5,5.6));fig.patch.set_facecolor('white')
     ax=fig.add_axes([.42,.13,.52,.55])
     labels=[kname(k)+'\n'+(GOAL_EN[k] if FC.LANG=='en' else '') for k in S3K]
@@ -154,8 +176,9 @@ def fig_s3(S,agg,cfile):
     for t in ax.get_yticklabels():t.set_fontsize(10.5)
     auto=[]
     for m in METHODS:
-        k=sum(s3.get(i,{}).get(m,{}).get('successes',0) for i in S3K);n=sum(s3.get(i,{}).get(m,{}).get('n',0) for i in S3K)
-        if n:auto.append(f'{m} {k}/{n}')
+        k=sum(s3.get(i,{}).get(m,{}).get('successes',0) for i in S3K);n=sum(s3.get(i,{}).get(m,{}).get('n',0)-s3.get(i,{}).get(m,{}).get('api_error_trials',0) for i in S3K)
+        na=sum(s3.get(i,{}).get(m,{}).get('api_error_trials',0) for i in S3K)
+        if n:auto.append(f'{m} {k}/{n}'+(f' (+{na} API_ERROR)' if na else ''))
     header(fig,L('S3 新自然语言指令：能力覆盖（不并入成功率均值）','S3 new natural-language instructions: capability coverage (not averaged)'),
            L('指令原文（中文）原样交给规划器；状态机与 DP 没有为这些指令改规则或重录演示。AG 每条指令 10 个种子，SM/DP 各 3 个。',
              'Instruction text (given to the planner verbatim in Chinese; English translation shown). SM and DP were not given new rules or demonstrations.\nAG: 10 seeds per instruction; SM / DP: 3 seeds each.'),
@@ -202,10 +225,12 @@ def fig_eff(S,rows,agg,cfile):
     G=S['groups'];lines=[(L('决策开销（S1+S2）','Decision overhead (S1+S2)'),INK,'bold')]
     for suite in ('S1','S2'):
         g=G.get(f'{suite}/AG/ALL',{}).get('gpt')
+        if g and not g['trials']:
+            lines.append((f'AG {suite}: '+L(f"无有效 trial（{g['api_error_trials']} 个 API_ERROR）",f"no valid trial ({g['api_error_trials']} API_ERROR)"),C['AG'],'normal'));continue
         if g:
             lines+=[(f'AG {suite}: '+L(f"GPT 调用 {g['calls']['median']:.0f} 次/任务（中位）",f"{g['calls']['median']:.0f} GPT calls/task (median)"),C['AG'],'normal'),
                     ('   '+L(f"等待 {g['latency_s_total']['median']:.1f} s/任务 = 任务时间 {pct(g['latency_frac_of_task']['median'])}",f"wait {g['latency_s_total']['median']:.1f} s/task = {pct(g['latency_frac_of_task']['median'])} of task time"),C['AG'],'normal'),
-                    ('   '+L(f"费用 ${g['cost_usd_per_task']['median']:.3f}/任务；非法选择 {g['illegal_choices_total']}；API 错误 trial {g['api_error_trials']}",f"cost ${g['cost_usd_per_task']['median']:.3f}/task; illegal choices {g['illegal_choices_total']}; API-error trials {g['api_error_trials']}"),C['AG'],'normal')]
+                    ('   '+L(f"费用 ${g['cost_usd_per_task']['median']:.3f}/任务；非法选择 {g['illegal_choices_total']}；有效 {g['trials']} 个（另 {g['api_error_trials']} 个 API_ERROR）",f"cost ${g['cost_usd_per_task']['median']:.3f}/task; illegal choices {g['illegal_choices_total']}; {g['trials']} valid (+{g['api_error_trials']} API_ERROR)"),C['AG'],'normal')]
     lines.append(('SM: '+L('规则决策，耗时可忽略','rule decisions, negligible time'),C['SM'],'normal'))
     for m in ('DPstate','DPimage'):
         ds=[G[k]['dp'] for k in (f'S1/{m}/ALL',f'S2/{m}/ALL') if k in G and 'dp' in G[k]]
@@ -216,7 +241,7 @@ def fig_eff(S,rows,agg,cfile):
     header(fig,L('效率：完成时间、刀力与决策开销','Efficiency: time to complete, knife force and decision overhead'),
            L('AG 的任务时间 = 仿真时间 + GPT 等待（等待时仿真暂停，计入任务时间）。','AG task time = simulated time + GPT wait (the simulation pauses during the wait; the wait counts as task time).'),
            conclusion(cfile,'E5d_efficiency',L('任务时间中位数：','Median task time: ')+', '.join(auto)))
-    if any(api(v) for v in S['groups'].values()):fig.text(.012,.04,L(*API_NOTE),fontsize=9,color='#b03a2e')
+    pass   # E5d shows no success rates; the overhead table states valid / API_ERROR counts
     footer(fig,agg,S);return fig
 
 def main():
@@ -225,7 +250,9 @@ def main():
     ap.add_argument('--figdir',default=None,help='override output dir (testing)');a=ap.parse_args()
     FC.set_lang();setup_font()
     if a.figdir:FC.FIGS=Path(a.figdir)
-    S=json.loads((Path(a.agg)/'summary.json').read_text());rows,_=AGG.load(a.root);cfile=Path(a.agg)/'e5_conclusions.json'
+    S=json.loads((Path(a.agg)/'summary.json').read_text())
+    for k_,g_ in S['groups'].items():g_['_key']=k_
+    rows,_=AGG.load(a.root);cfile=Path(a.agg)/'e5_conclusions.json'
     for name,fig in (('E5a_S1_success',fig_s1(S,a.agg,cfile)),('E5b_S2_by_category',fig_s2(S,a.agg,cfile)),
                      ('E5c_S3_capability',fig_s3(S,a.agg,cfile)),('E5d_efficiency',fig_eff(S,rows,a.agg,cfile))):
         print(name,'overlaps:',check_text_overlap(fig));print(' ',[str(p) for p in save(fig,name)][0])
