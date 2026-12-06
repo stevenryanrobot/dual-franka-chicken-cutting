@@ -17,7 +17,7 @@ TASKS={
  # target cut lines as fractions of the rest long-axis extent from the left (-y) end;
  # None -> plan centroid (local y = 0). piece_min: mass fraction of a valid piece.
  'halves':{'cuts':[None],'pieces':2,'piece_min':.15},
- 'I1_three_pieces':{'cuts':[1/3,2/3],'pieces':3,'piece_min':.15},
+ 'I1_three_pieces':{'cuts':[1/3,2/3],'pieces':3,'piece_min':.05},   # prereg: the right length-third is only 12.1-12.5 % of the mass (dev 40300-40315), 15 % made I1 infeasible for any method
  'I2_cut_at_third':{'cuts':[1/3],'pieces':2,'piece_min':.15},
  'I3_trim_tip_then_halve':{'cuts':[.8,None],'pieces':3,'piece_min':.03},
 }
