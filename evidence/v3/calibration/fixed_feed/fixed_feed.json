@@ -1,0 +1,214 @@
+{
+  "fixed_feed_speed_mps": 0.0029220887176395357,
+  "definition": "Ablation G, group A: calibrate the fixed feed speed (development seeds only).\n\n  .venv/bin/python scripts/v3_ablation_calib.py --seeds 44000-44009 --workers 6\n\nRuns SM (RulePlanner, rgbd, force admittance; = group B) on train_overrides(seed) and logs\nevery feed-admittance update of the cutting loop (wrist force, commanded speed) through\ndualcut.v3.ablation.RecordingFeed. Per cut stroke:\n  z_ref(k) = max(bottom, z_ref(k-1) - v_k dt)  (reconstructed; z_ref(0) = knife z of the first cut row)\n  in-meat window = first cut tick whose knife-tissue force (material_force_z) > 0.05 N ...\n                   ... to the earlier of: z_ref reaching the bottom, the last tick with contact.\n  mean in-meat feed = (z_ref at window start - z_ref at window end) / window duration\n                    = time-average of the effective z-reference descent rate in the window.\nThe fixed feed speed for group A = mean over seeds of the FIRST stroke's in-meat feed\n(first stroke = the nominal through-cut; re-cuts after a failed verify are reported, not used).",
+  "dev_seeds": [
+    44000,
+    44001,
+    44002,
+    44003,
+    44004,
+    44005,
+    44006,
+    44007,
+    44008,
+    44009
+  ],
+  "scene": "train_overrides(seed) (= G_nominal definition), SM rgbd force admittance, no video",
+  "n_seeds_used": 10,
+  "first_stroke_feed_mps": [
+    0.0027988735432054805,
+    0.0026836859522509715,
+    0.002303910611160944,
+    0.0034821753474352448,
+    0.002689356995555937,
+    0.0035475326232154714,
+    0.002977434929888342,
+    0.0030973132968329454,
+    0.00262391981446866,
+    0.0030166840623813626
+  ],
+  "first_stroke_std_mps": 0.0003865550163338726,
+  "first_stroke_min_max_mps": [
+    0.002303910611160944,
+    0.0035475326232154714
+  ],
+  "all_strokes_mean_mps": 0.0029220887176395357,
+  "all_strokes_n": 10,
+  "admittance": {
+    "target_force_N": 2.0,
+    "force_gain": 0.004,
+    "feed_limit_mps": 0.008,
+    "retract_limit_mps": 0.004,
+    "ref_accel_mps2": 0.1
+  },
+  "episodes": [
+    {
+      "seed": 44000,
+      "success": true,
+      "failure_reason": null,
+      "sim_seconds": 31.24999999997252,
+      "peak_knife_force_N": 2.6049129956605697,
+      "skills": [
+        "observe",
+        "stabilize",
+        "align",
+        "cut",
+        "retract",
+        "verify",
+        "release"
+      ]
+    },
+    {
+      "seed": 44001,
+      "success": true,
+      "failure_reason": null,
+      "sim_seconds": 33.31999999997707,
+      "peak_knife_force_N": 2.5134378923757454,
+      "skills": [
+        "observe",
+        "stabilize",
+        "align",
+        "cut",
+        "retract",
+        "verify",
+        "release"
+      ]
+    },
+    {
+      "seed": 44002,
+      "success": true,
+      "failure_reason": null,
+      "sim_seconds": 35.569999999987814,
+      "peak_knife_force_N": 2.3344744578533425,
+      "skills": [
+        "observe",
+        "stabilize",
+        "align",
+        "cut",
+        "retract",
+        "verify",
+        "release"
+      ]
+    },
+    {
+      "seed": 44003,
+      "success": true,
+      "failure_reason": null,
+      "sim_seconds": 30.569999999974105,
+      "peak_knife_force_N": 2.5855774317143645,
+      "skills": [
+        "observe",
+        "stabilize",
+        "align",
+        "cut",
+        "retract",
+        "verify",
+        "release"
+      ]
+    },
+    {
+      "seed": 44004,
+      "success": true,
+      "failure_reason": null,
+      "sim_seconds": 31.75999999997133,
+      "peak_knife_force_N": 2.6345570312879025,
+      "skills": [
+        "observe",
+        "stabilize",
+        "align",
+        "cut",
+        "retract",
+        "verify",
+        "release"
+      ]
+    },
+    {
+      "seed": 44005,
+      "success": true,
+      "failure_reason": null,
+      "sim_seconds": 30.79999999997357,
+      "peak_knife_force_N": 2.638868463506491,
+      "skills": [
+        "observe",
+        "stabilize",
+        "align",
+        "cut",
+        "retract",
+        "verify",
+        "release"
+      ]
+    },
+    {
+      "seed": 44006,
+      "success": true,
+      "failure_reason": null,
+      "sim_seconds": 52.850000000070324,
+      "peak_knife_force_N": 2.633484878953059,
+      "skills": [
+        "observe",
+        "stabilize",
+        "align",
+        "cut",
+        "retract",
+        "verify",
+        "observe",
+        "stabilize",
+        "align",
+        "cut",
+        "retract",
+        "verify",
+        "release"
+      ]
+    },
+    {
+      "seed": 44007,
+      "success": true,
+      "failure_reason": null,
+      "sim_seconds": 30.76999999997364,
+      "peak_knife_force_N": 2.377302774727644,
+      "skills": [
+        "observe",
+        "stabilize",
+        "align",
+        "cut",
+        "retract",
+        "verify",
+        "release"
+      ]
+    },
+    {
+      "seed": 44008,
+      "success": true,
+      "failure_reason": null,
+      "sim_seconds": 33.879999999979745,
+      "peak_knife_force_N": 2.6017556318046093,
+      "skills": [
+        "observe",
+        "stabilize",
+        "align",
+        "cut",
+        "retract",
+        "verify",
+        "release"
+      ]
+    },
+    {
+      "seed": 44009,
+      "success": true,
+      "failure_reason": null,
+      "sim_seconds": 31.659999999971564,
+      "peak_knife_force_N": 2.639143556069418,
+      "skills": [
+        "observe",
+        "stabilize",
+        "align",
+        "cut",
+        "retract",
+        "verify",
+        "release"
+      ]
+    }
+  ],
+  "git_commit": "cf1f30495cee3ab092f2626f830e0962039bc652+dirty",
+  "created": "2026-12-05 21:49:30 EST"
+}
