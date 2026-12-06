@@ -1,0 +1,362 @@
+{
+  "method": "AG",
+  "planner": "gpt",
+  "suite": "S2",
+  "scenario_kind": "shape_ood",
+  "instruction_id": "halves",
+  "goal": "把鸡胸横着切成两半",
+  "seed": 71401,
+  "overrides": {
+    "seed": 71401,
+    "position_jitter": 0.01,
+    "yaw_jitter": 0.15,
+    "knife_contact_always": 1,
+    "fl_mesh": "fillet_s3",
+    "fl_scale_x": 1.2236181446827932,
+    "fl_scale_y": 1.2236181446827932,
+    "fl_scale_z": 1.2236181446827932,
+    "tissue_friction": 0.61508878224569,
+    "fl_k": 20.717576260647487
+  },
+  "config_sha256": "8b51c7b98d9c4f2b5389c49deef36a85e81ef442d74becfa08a2a64235217787",
+  "git_commit": "db58271f0c1dfce634770f7c29fbf710ebf23c41",
+  "vision": "rgbd",
+  "controller": "force",
+  "success": false,
+  "eval": {
+    "task": "halves",
+    "success": false,
+    "graph_components": 1,
+    "mass_fractions": [
+      1.0000000000000002
+    ],
+    "valid_pieces": 1,
+    "target_pieces": 2,
+    "extra_strips": 0,
+    "cuts": [
+      {
+        "target_y_m": 0.0,
+        "broken_links": 121,
+        "median_y_m": 0.0056241044289036726,
+        "error_m": 0.0056241044289036726
+      }
+    ],
+    "cut_position_ok": true,
+    "cut_pos_tol_m": 0.008,
+    "broken_links_total": 121,
+    "graph_separated_2x15": false
+  },
+  "failure_reason": "TISSUE_SLIP",
+  "error": null,
+  "method_final_state": "ABORTED",
+  "method_verified": false,
+  "verify_log": [],
+  "recover_log": [
+    {
+      "fault": "TISSUE_SLIP",
+      "t_start": 28.239999999979535,
+      "retract_path": "confirmed",
+      "knife_parked": true,
+      "pad_cleared": true,
+      "observe_attempts": 1,
+      "t_end": 43.18000000002415,
+      "support_force_N": 0.8729695876930184
+    },
+    {
+      "fault": "TISSUE_SLIP",
+      "t_start": 54.02000000007591,
+      "retract_path": "confirmed",
+      "knife_parked": true,
+      "pad_cleared": true,
+      "observe_attempts": 1,
+      "t_end": 68.9500000001472,
+      "support_force_N": 0.8703035763536597
+    }
+  ],
+  "sim_seconds": 79.09000000019562,
+  "wall_seconds": 540.850429782,
+  "peak_knife_force_N": 2.4039030317266015,
+  "peak_knife_force_norm_N_physics": 2.62545817862334,
+  "peak_hold_force_norm_N": 2.1145344179534757,
+  "hold_force_std_N": 0.03950619474521016,
+  "hold_force_mean_N": 1.000381199447062,
+  "force_metrics": {
+    "peak_knife_force_norm_N_100Hz": 2.4039030317266015,
+    "contact_samples": 2107,
+    "hold_force_mean_N": 1.000381199447062,
+    "hold_force_std_N": 0.03950619474521016
+  },
+  "recoveries": 2,
+  "skills": [
+    {
+      "skill": "observe",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 1.5488739709981019,
+      "status": "OK",
+      "detail": "localized using rgbd",
+      "sim_time": 0.4000000000000003,
+      "state": "OBSERVED",
+      "reason": "先观察鸡胸的位置和长轴，确定横向居中切成两半的切线。",
+      "response_id": "resp_0fb424fe3e694318006b15093c95dc87d2ae4300d6c2980d51"
+    },
+    {
+      "skill": "stabilize",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 2.0577346840000246,
+      "status": "OK",
+      "detail": "support force 0.61 N",
+      "sim_time": 7.619999999998496,
+      "state": "STABILIZED",
+      "reason": "用支撑垫固定鸡胸，防止横向切割时滑动。",
+      "response_id": "resp_0fb424fe3e694318006b15093e297c87d2b3bcf7e40bfa023b"
+    },
+    {
+      "skill": "align",
+      "cut_position": null,
+      "sim_time_start": 7.619999999998496,
+      "decision_wall_s": 1.6031426769986865,
+      "status": "OK",
+      "detail": "knife aligned",
+      "sim_time": 10.340000000001146,
+      "state": "ALIGNED",
+      "reason": "将刀对准鸡胸中间的默认横向切线，以切成两半。",
+      "response_id": "resp_0fb424fe3e694318006b15096a58c887d2a07ab540301b2c69"
+    },
+    {
+      "skill": "cut",
+      "cut_position": null,
+      "sim_time_start": 10.340000000001146,
+      "decision_wall_s": 1.8186249650025275,
+      "status": "FAILED",
+      "detail": "TISSUE_SLIP",
+      "sim_time": 28.239999999979535,
+      "state": "PAUSED",
+      "reason": "沿已对准的中央横向切线执行受控切割。",
+      "response_id": "resp_0fb424fe3e694318006b150979a65887d283e803b50b1803be"
+    },
+    {
+      "skill": "recover",
+      "cut_position": null,
+      "sim_time_start": 28.239999999979535,
+      "decision_wall_s": 1.5329998879969935,
+      "status": "OK",
+      "detail": "recovered from TISSUE_SLIP: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 0.87 N",
+      "sim_time": 43.18000000002415,
+      "state": "STABILIZED",
+      "reason": "检测到鸡胸滑动，先安全退刀、重新观察并固定后再继续。",
+      "response_id": "resp_0fb424fe3e694318006b1509f0127c87d296a57a6d7c59e142"
+    },
+    {
+      "skill": "align",
+      "cut_position": null,
+      "sim_time_start": 43.18000000002415,
+      "decision_wall_s": 1.660469432001264,
+      "status": "OK",
+      "detail": "knife aligned",
+      "sim_time": 46.12000000003819,
+      "state": "ALIGNED",
+      "reason": "恢复固定后，重新对准中央横向切线。",
+      "response_id": "resp_0fb424fe3e694318006b150a50677887d28a32062f24b66d87"
+    },
+    {
+      "skill": "cut",
+      "cut_position": null,
+      "sim_time_start": 46.12000000003819,
+      "decision_wall_s": 1.6263764120012638,
+      "status": "FAILED",
+      "detail": "TISSUE_SLIP",
+      "sim_time": 54.02000000007591,
+      "state": "PAUSED",
+      "reason": "鸡胸已重新固定且刀已对齐，继续执行中央横向切割。",
+      "response_id": "resp_0fb424fe3e694318006b150a65036c87d2b39e4363ccc24ed7"
+    },
+    {
+      "skill": "recover",
+      "cut_position": null,
+      "sim_time_start": 54.02000000007591,
+      "decision_wall_s": 1.707074478003051,
+      "status": "OK",
+      "detail": "recovered from TISSUE_SLIP: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 0.87 N",
+      "sim_time": 68.9500000001472,
+      "state": "STABILIZED",
+      "reason": "再次检测到滑动，先沿安全路径退刀并重新定位固定鸡胸。",
+      "response_id": "resp_0fb424fe3e694318006b150aa6c10087d2a3f7e54f4d9f2f65"
+    },
+    {
+      "skill": "align",
+      "cut_position": null,
+      "sim_time_start": 68.9500000001472,
+      "decision_wall_s": 1.7105117669998435,
+      "status": "OK",
+      "detail": "knife aligned",
+      "sim_time": 71.89000000016124,
+      "state": "ALIGNED",
+      "reason": "重新固定成功后，将刀对准当前观测的中央横向切线。",
+      "response_id": "resp_0fb424fe3e694318006b150b055d6887d29f9f063e352b4efb"
+    },
+    {
+      "skill": "cut",
+      "cut_position": null,
+      "sim_time_start": 71.89000000016124,
+      "decision_wall_s": 1.9212500699977682,
+      "status": "FAILED",
+      "detail": "TISSUE_SLIP",
+      "sim_time": 79.09000000019562,
+      "state": "PAUSED",
+      "reason": "在重新固定并对齐后，执行受控横向切割。",
+      "response_id": "resp_0fb424fe3e694318006b150b1b792887d2aab96b56d8dfcf92"
+    },
+    {
+      "skill": "abort",
+      "cut_position": null,
+      "sim_time_start": 79.09000000019562,
+      "decision_wall_s": 1.557864418002282,
+      "status": "OK",
+      "detail": "episode halted",
+      "sim_time": 79.09000000019562,
+      "state": "ABORTED",
+      "reason": "鸡胸反复滑动且当前仅允许停止，终止操作以确保安全。",
+      "response_id": "resp_0fb424fe3e694318006b150b54a17087d28216a411e2cb2b37"
+    }
+  ],
+  "cuts_log": [],
+  "cuts_started": 1,
+  "video": {
+    "file": "/home/steven/Documents/chicken_cutting/data_v3/formal_videos/S2/AG/shape_ood/seed_71401/overview.mp4",
+    "frames": 787,
+    "fps": 10,
+    "overlay": false,
+    "sha256": "14bff1a6c36138c94501661ac83634579972e5b57bad6a7fe4c9378a525c78fb"
+  },
+  "trial_path": "S2/AG/shape_ood/seed_71401",
+  "test_round": 1,
+  "posthoc_pre": {
+    "status": "OK",
+    "t": 0.4000000000000003,
+    "observation": {
+      "center": [
+        0.4464909236911759,
+        0.008361059786943636
+      ],
+      "surface_z": 0.15323793511214678,
+      "direction": [
+        0.9998619947016611,
+        0.01661299344534787,
+        0.0
+      ],
+      "confidence": 1.0,
+      "mode": "rgbd",
+      "timestamp": 0.4000000000000003,
+      "support_offset": 0.04,
+      "support_z": 0.15623257640354427
+    },
+    "visible_centroid_xy": [
+      0.4503227599874232,
+      0.008424726844608127
+    ],
+    "visible_points": 10634
+  },
+  "posthoc_probe": {
+    "status": "OK",
+    "vision_separated": false,
+    "t_method_end": 79.09000000019562,
+    "oracle_before": {
+      "graph_separated_2x15": false,
+      "broken_links": 121
+    },
+    "line": {
+      "center_xy": [
+        0.4470107717555661,
+        -0.02292627709866549
+      ],
+      "direction": [
+        0.9998619947016611,
+        0.01661299344534787,
+        0.0
+      ],
+      "slip_shift_n_m": -0.03129165529983429,
+      "post_visible_centroid_xy": [
+        0.44696056425216996,
+        -0.022927111310715998
+      ],
+      "surface_z": 0.15268857688964776,
+      "support_z": 0.1561355067526483
+    },
+    "info": {
+      "pad_dy_m": -0.009839895192351905,
+      "marker_dy_m": -0.0027018216054456156,
+      "follow_ratio": 0.27457829099090575,
+      "segment_follow_ratios": [
+        0.07991734413266603,
+        0.27457829099090575,
+        0.15545636203528
+      ],
+      "segment_shift_m": [
+        -0.0007863782903165533,
+        -0.0027018216054456156,
+        -0.0015296743094114686
+      ],
+      "segment_kerf_m": [
+        0.0002171242972645272,
+        0.0003895374670337074,
+        0.0002714541731405908
+      ],
+      "min_kerf_m": 0.0002171242972645272
+    },
+    "thresholds": {
+      "verify_follow_ratio": 0.03,
+      "fl_verify_min_kerf_m": 0.0025,
+      "verify_probe_force_N": 3.0,
+      "verify_probe_distance_m": 0.01
+    },
+    "steps": [
+      {
+        "knife_lifted_from_z": 0.005658582224885439
+      },
+      "knife_parked",
+      "pad_parked",
+      "stabilize: support force 0.59 N"
+    ],
+    "probe_samples": {
+      "samples": 1972,
+      "t_start": 79.10000000019566,
+      "t_end": 98.81000000028978,
+      "peak_knife_force_N": 2.16029897361217,
+      "peak_hold_force_N": 3.030557785112917,
+      "phases": [
+        "move",
+        "posthoc_settle",
+        "probe_drag",
+        "probe_press",
+        "probe_settle",
+        "settle",
+        "stabilize"
+      ]
+    },
+    "sim_seconds_probe": 19.72000000009416,
+    "oracle_after": {
+      "graph_separated_2x15": false,
+      "broken_links": 123
+    },
+    "graph_changed_by_probe": true
+  },
+  "gpt": {
+    "calls": 11,
+    "decisions_with_response": 11,
+    "input_tokens": 48557,
+    "output_tokens": 489,
+    "cached_tokens": 40363,
+    "latency_s_total": 18.673215019993222,
+    "illegal_choices": 0,
+    "api_errors": 0,
+    "model": "gpt-6-astra",
+    "cost_usd_est": 0.146753,
+    "price_source": "developers.openai.com/api/docs/pricing + /models/gpt-6-astra, read 2026-12-05 (cache writes not included)",
+    "price_verified": true,
+    "budget_warning_ge_3000": false,
+    "latency_frac_of_task": 0.19100451039930574
+  },
+  "task_seconds": 97.76321502018884
+}

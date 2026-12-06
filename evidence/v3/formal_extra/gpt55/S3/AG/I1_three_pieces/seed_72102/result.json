@@ -1,0 +1,294 @@
+{
+  "method": "AG",
+  "planner": "gpt",
+  "suite": "S3",
+  "scenario_kind": "I1_three_pieces",
+  "instruction_id": "I1_three_pieces",
+  "goal": "把鸡胸切成三段（两刀）",
+  "seed": 72102,
+  "overrides": {
+    "seed": 72102,
+    "position_jitter": 0.01,
+    "yaw_jitter": 0.15,
+    "knife_contact_always": 1,
+    "fl_mesh": "fillet_v1",
+    "fl_scale_x": 0.9771644100461441,
+    "fl_scale_y": 1.0762622083015512,
+    "fl_scale_z": 0.9608614270324924,
+    "tissue_friction": 0.7941996623878154,
+    "fl_k": 22.508889210749185,
+    "max_agent_steps": 48,
+    "max_episode_time": 240.0
+  },
+  "config_sha256": "5600a273025b3ac64d7d21888fcb028e258870dab949705d19eeef20bdf7861f",
+  "git_commit": "db58271f0c1dfce634770f7c29fbf710ebf23c41",
+  "vision": "rgbd",
+  "controller": "force",
+  "success": false,
+  "eval": {
+    "task": "I1_three_pieces",
+    "success": false,
+    "graph_components": 3,
+    "mass_fractions": [
+      0.5536891311962432,
+      0.3744161465514613,
+      0.0718947222522955
+    ],
+    "valid_pieces": 3,
+    "target_pieces": 3,
+    "extra_strips": 0,
+    "cuts": [
+      {
+        "target_y_m": -0.02032277983300773,
+        "broken_links": 127,
+        "median_y_m": -0.02137163019552009,
+        "error_m": 0.0010488503625123574
+      },
+      {
+        "target_y_m": 0.03887164162357758,
+        "broken_links": 73,
+        "median_y_m": 0.0518939462718908,
+        "error_m": 0.013022304648313221
+      }
+    ],
+    "cut_position_ok": false,
+    "cut_pos_tol_m": 0.008,
+    "broken_links_total": 200,
+    "graph_separated_2x15": true
+  },
+  "failure_reason": "API_ERROR",
+  "error": "API_ERROR: RateLimitError after 3 attempt(s)",
+  "method_final_state": "CUT_DONE",
+  "method_verified": false,
+  "verify_log": [
+    {
+      "t": 35.95999999998968,
+      "mode": "vision_probe",
+      "decision": true,
+      "pad_dy_m": -0.009964904562535792,
+      "marker_dy_m": 1.1028292828653419e-05,
+      "follow_ratio": 0.0011067133417529715,
+      "segment_follow_ratios": [
+        -0.0,
+        -0.0,
+        -0.0011067133417529715
+      ],
+      "segment_shift_m": [
+        0.0,
+        0.0,
+        1.1028292828653419e-05
+      ],
+      "segment_kerf_m": [
+        0.004475236067627975,
+        0.0027850919965244666,
+        0.00472655067258193
+      ],
+      "min_kerf_m": 0.0027850919965244666,
+      "graph_truth_separated": true,
+      "graph_truth_broken_fraction": 1.0
+    }
+  ],
+  "recover_log": [],
+  "sim_seconds": 75.8600000001802,
+  "wall_seconds": 425.194066054999,
+  "peak_knife_force_N": 2.4289282328493593,
+  "peak_knife_force_norm_N_physics": 3.2493441366518065,
+  "peak_hold_force_norm_N": 3.030330841881837,
+  "hold_force_std_N": 0.020082126712120178,
+  "hold_force_mean_N": 0.9951663793216279,
+  "force_metrics": {
+    "peak_knife_force_norm_N_100Hz": 2.4289282328493593,
+    "contact_samples": 2180,
+    "hold_force_mean_N": 0.9951663793216279,
+    "hold_force_std_N": 0.020082126712120178
+  },
+  "recoveries": 0,
+  "skills": [
+    {
+      "skill": "observe",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 1.2869153469982848,
+      "status": "OK",
+      "detail": "localized using rgbd",
+      "sim_time": 0.4000000000000003,
+      "state": "OBSERVED",
+      "reason": "First observe the chicken breast to plan the first of two cuts for three pieces.",
+      "response_id": "resp_05177bdfadb0e382006b150bd3da8887d2aaee03126e0befd5"
+    },
+    {
+      "skill": "stabilize",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 2.470459200001642,
+      "status": "OK",
+      "detail": "support force 0.55 N",
+      "sim_time": 7.7099999999984465,
+      "state": "STABILIZED",
+      "reason": "Stabilize the meat before aligning the first cut at one-third length.",
+      "response_id": "resp_05177bdfadb0e382006b150bd5140087d2a8f6ddcf1108f1e4"
+    },
+    {
+      "skill": "align",
+      "cut_position": 0.3333333333333333,
+      "sim_time_start": 7.7099999999984465,
+      "decision_wall_s": 1.4082265159995586,
+      "status": "OK",
+      "detail": "knife aligned at cut_position 0.333 of the observed long axis (from the left end); support pad on the left side (re-placed)",
+      "sim_time": 18.350000000002584,
+      "state": "ALIGNED",
+      "reason": "Align the knife at one-third of the meat length for the first cut of three portions.",
+      "response_id": "resp_05177bdfadb0e382006b150bfe969887d286f50a54a88a767a"
+    },
+    {
+      "skill": "cut",
+      "cut_position": null,
+      "sim_time_start": 18.350000000002584,
+      "decision_wall_s": 1.3025865240015264,
+      "status": "OK",
+      "detail": "bounded cutting stroke ended; separation still requires verification",
+      "sim_time": 29.999999999975433,
+      "state": "CUT_DONE",
+      "reason": "Execute the first saw cut along the aligned one-third line.",
+      "response_id": "resp_05177bdfadb0e382006b150c33ec7487d28a7eb1ffa01778ed"
+    },
+    {
+      "skill": "retract",
+      "cut_position": null,
+      "sim_time_start": 29.999999999975433,
+      "decision_wall_s": 2.313725641997735,
+      "status": "OK",
+      "detail": "knife clear",
+      "sim_time": 32.19999999997172,
+      "state": "RETRACTED",
+      "reason": "Retract the knife after the first cut so the cut can be safely verified.",
+      "response_id": "resp_05177bdfadb0e382006b150c85f1b887d2bcf56c74c5a6675b"
+    },
+    {
+      "skill": "verify",
+      "cut_position": null,
+      "sim_time_start": 32.19999999997172,
+      "decision_wall_s": 1.5464664190003532,
+      "status": "OK",
+      "detail": "vision_probe: pad dragged 10.0 mm, free half followed 0.0 mm (|ratio| 0.00 < 0.03?), narrowest open kerf 2.8 mm (>= 2.5?) -> free half independent and kerf open: separated",
+      "sim_time": 35.95999999998968,
+      "state": "VERIFIED",
+      "reason": "Verify that the first one-third cut has fully separated before planning the second cut.",
+      "response_id": "resp_05177bdfadb0e382006b150c921f5c87d2bdf87da351080356"
+    },
+    {
+      "skill": "observe",
+      "cut_position": null,
+      "sim_time_start": 35.95999999998968,
+      "decision_wall_s": 2.212639967998257,
+      "status": "OK",
+      "detail": "localized using rgbd",
+      "sim_time": 35.95999999998968,
+      "state": "OBSERVED",
+      "reason": "Start planning the second cut after the first cut has been verified separated.",
+      "response_id": "resp_05177bdfadb0e382006b150ca4090c87d29c3a5158f813b14e"
+    },
+    {
+      "skill": "stabilize",
+      "cut_position": null,
+      "sim_time_start": 35.95999999998968,
+      "decision_wall_s": 2.0808960590002243,
+      "status": "OK",
+      "detail": "support force 0.60 N",
+      "sim_time": 42.360000000020236,
+      "state": "STABILIZED",
+      "reason": "Stabilize the meat before aligning the second cut at two-thirds length.",
+      "response_id": "resp_05177bdfadb0e382006b150ca6336c87d297b1676d6cb2bde0"
+    },
+    {
+      "skill": "align",
+      "cut_position": 0.6666666666666666,
+      "sim_time_start": 42.360000000020236,
+      "decision_wall_s": 1.2311036060018523,
+      "status": "OK",
+      "detail": "knife aligned at cut_position 0.667 of the observed long axis (from the left end); support pad on the left side (re-placed)",
+      "sim_time": 55.48000000008288,
+      "state": "ALIGNED",
+      "reason": "Align the knife at two-thirds of the meat length for the second cut to make three pieces.",
+      "response_id": "resp_05177bdfadb0e382006b150cc4671c87d290406a1f26d9821c"
+    },
+    {
+      "skill": "cut",
+      "cut_position": null,
+      "sim_time_start": 55.48000000008288,
+      "decision_wall_s": 1.5682266479998361,
+      "status": "OK",
+      "detail": "bounded cutting stroke ended; separation still requires verification",
+      "sim_time": 75.8600000001802,
+      "state": "CUT_DONE",
+      "reason": "Execute the second saw cut along the aligned two-thirds line.",
+      "response_id": "resp_05177bdfadb0e382006b150cfdf44c87d2ae47e3272c4cf643"
+    }
+  ],
+  "cuts_log": [
+    {
+      "cut_number": 1,
+      "cut_position": 0.3333333333333333,
+      "verified": true,
+      "t": 35.95999999998968
+    }
+  ],
+  "cuts_started": 2,
+  "video": {
+    "file": "/home/steven/Documents/chicken_cutting/data_v3/formal_extra_videos/gpt55/S3/AG/I1_three_pieces/seed_72102/overview.mp4",
+    "frames": 755,
+    "fps": 10,
+    "overlay": false,
+    "sha256": "924a4cf4242e8e9ef5a156efc1ee651c47d92ceeba082a1bd8a4dcf65ca3808a"
+  },
+  "trial_path": "S3/AG/I1_three_pieces/seed_72102",
+  "test_round": 1,
+  "posthoc_pre": {
+    "status": "OK",
+    "t": 0.4000000000000003,
+    "observation": {
+      "center": [
+        0.44787608426323733,
+        0.002817521784849074
+      ],
+      "surface_z": 0.14337767972195073,
+      "direction": [
+        0.9890793713251058,
+        0.14738384314141734,
+        0.0
+      ],
+      "confidence": 1.0,
+      "mode": "rgbd",
+      "timestamp": 0.4000000000000003,
+      "support_offset": 0.04,
+      "support_z": 0.1448904595684516
+    },
+    "visible_centroid_xy": [
+      0.44982162058540975,
+      0.0031074283671174256
+    ],
+    "visible_points": 7034
+  },
+  "posthoc_probe": {
+    "status": "SKIPPED",
+    "vision_separated": null,
+    "reason": "task I1_three_pieces: probe only for single-cut halves"
+  },
+  "gpt": {
+    "calls": 13,
+    "decisions_with_response": 10,
+    "input_tokens": 43121,
+    "output_tokens": 721,
+    "cached_tokens": 28032,
+    "latency_s_total": 18.22349406799185,
+    "illegal_choices": 0,
+    "api_errors": 3,
+    "model": "gpt-5.5",
+    "cost_usd_est": null,
+    "price_source": "UNVERIFIED: no price configured",
+    "price_verified": false,
+    "budget_warning_ge_3000": false,
+    "latency_frac_of_task": 0.19369491161528582
+  },
+  "task_seconds": 94.08349406817204
+}
