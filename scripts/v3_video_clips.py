@@ -43,6 +43,8 @@ def hexrgb(h):return tuple(int(h[i:i+2],16) for i in (1,3,5))
 FPS=30;W,H=1280,720;CROP=(110,100,550,430)   # 4:3 region of the 640x480 overview frame around the board (zoom ~1.45x)
 BG=(250,251,253);INK=(29,39,51);MUTED=(91,104,120);GREEN=(27,122,62);RED=(170,40,40)
 
+PREVIEW=False
+PREVIEW_TAG=('预览：开发种子，GPT 为 gpt-6.2-sol，不是正式结果','PREVIEW: development seed, GPT gpt-6.2-sol, not a formal result')
 def T(zh,en):return en if FC.LANG=='en' else zh
 
 class Ep:
@@ -79,7 +81,9 @@ class Ep:
         cat=AGG.reason_key(r.get('failure_reason'))
         return False,T(f"失败：{cat}；有效块 {e.get('valid_pieces')}/{e.get('target_pieces')}",f"FAILURE: {cat}; valid pieces {e.get('valid_pieces')}/{e.get('target_pieces')}")
     def scen(s):
-        k=s.r['_group'];return f"{s.r['_suite']} · {FC.kname(k)} · seed {s.r.get('seed')}"
+        k=s.r['_group']
+        if PREVIEW:return f"{ {'S1':'preview P1','S2':'preview P2'}.get(s.r['_suite'],s.r['_suite'])} · {FC.kname(k)} · dev seed {s.r.get('seed')}"
+        return f"{s.r['_suite']} · {FC.kname(k)} · seed {s.r.get('seed')}"
 
 def sparkline(ep,w,h):
     im=Image.new('RGB',(w,h),(255,255,255));d=ImageDraw.Draw(im);tmax=ep.t[-1];fmax=max(3.,float(np.nanmax(ep.kf))*1.05)
@@ -87,6 +91,9 @@ def sparkline(ep,w,h):
         if k=='cut':d.rectangle([a/tmax*w,0,b/tmax*w,h],fill=(247,215,213))
     pts=[(x/tmax*w,h-1-min(y,fmax)/fmax*(h-2)) for x,y in zip(ep.t[::5],ep.kf[::5])];d.line(pts,fill=(192,57,43),width=2)
     d.rectangle([0,0,w-1,h-1],outline=(200,208,220));return im,tmax,fmax
+
+def tag(d,y=10):
+    t=T(*PREVIEW_TAG);w=int(d.textlength(t,font=F(18,True)))+24;d.rectangle([10,y,10+w,y+30],fill=(240,200,40));d.text((22,y+15),t,font=F(18,True),fill=INK,anchor='lm')
 
 def draw_outcome(d,ok,txt,x,y,w):
     col=GREEN if ok else RED;d.rectangle([x,y,x+w,y+54],fill=col);d.text((x+w//2,y+27),txt,font=F(26,True),fill=(255,255,255),anchor='mm')
@@ -104,7 +111,9 @@ def single_frames(ep,speed=3.,hold_s=2.5,extra_note=None):
 def frame_single(ep,fr,t,sp,tmax,fmax,speed,note,outcome):
     im=Image.new('RGB',(W,H),BG);im.paste(fr.crop(CROP).resize((960,720),Image.LANCZOS),(0,0));d=ImageDraw.Draw(im);x=980
     d.text((x,22),FC.mname(ep.m),font=F(28,True),fill=hexrgb(C[ep.m]))
-    d.text((x,64),ep.scen(),font=F(17),fill=MUTED)
+    sc=ep.scen();fz=17
+    while d.textlength(sc,font=F(fz))>290 and fz>12:fz-=1
+    d.text((x,66),sc,font=F(fz),fill=MUTED)
     d.text((x,112),T('当前技能','current skill'),font=F(16),fill=MUTED);d.text((x,134),ep.skill_at(t),font=F(26,True),fill=INK)
     kf=float(np.interp(t,ep.t,ep.kf));hf=float(np.interp(t,ep.t,ep.hf))
     d.text((x,190),T('刀力','knife force'),font=F(16),fill=MUTED);d.text((x,210),f'{kf:4.2f} N',font=F(40,True),fill=(192,57,43))
@@ -121,12 +130,14 @@ def frame_single(ep,fr,t,sp,tmax,fmax,speed,note,outcome):
         for ln in textwrap.wrap(note,34 if FC.LANG=='en' else 17):d.text((x,y),ln,font=F(14),fill=MUTED);y+=20
     d.text((x,690),T('MuJoCo 真实动态仿真','MuJoCo dynamic simulation'),font=F(13),fill=MUTED)
     if outcome:draw_outcome(d,*outcome,40,640,880)
+    if PREVIEW:tag(d)
     return im
 
 def card(lines,secs):
     im=Image.new('RGB',(W,H),(24,32,44));d=ImageDraw.Draw(im);y=H//2-sum(s for _,s,_ in lines)//2*1-20
     for txt,sz,col in lines:
         d.text((W//2,y),txt,font=F(sz,sz>=36),fill=col,anchor='mt');y+=int(sz*1.6)
+    if PREVIEW:tag(d)
     return [im]*int(secs*FPS)
 
 def grid_frames(eps,secs,hold_s=2.5):
@@ -136,7 +147,7 @@ def grid_frames(eps,secs,hold_s=2.5):
     for e in eps:
         ix=np.searchsorted(e.ft,np.minimum(tt,e.ft[-1]),side='right')-1;ix=np.clip(ix,0,e.n-1);idxs.append(ix);gens.append(e.frames(ix))
     if len(eps)<=2:fw,fh=600,450;pos=[(640-fw-10,110),(650,110)][:len(eps)]
-    else:fw,fh=400,300;pos=[(232,40),(648,40),(232,384),(648,384)][:len(eps)]
+    else:fw,fh=384,288;pos=[(248,38),(648,38),(248,368),(648,368)][:len(eps)]
     outs=[e.outcome() for e in eps];last=None
     for j in range(n_out):
         im=Image.new('RGB',(W,H),BG);d=ImageDraw.Draw(im)
@@ -150,6 +161,7 @@ def grid_frames(eps,secs,hold_s=2.5):
             if tt[j]>=e.ft[-1]:
                 ok,txt=outs[k];col=GREEN if ok else RED;d.rectangle([px,py+fh-40,px+fw,py+fh],fill=col)
                 d.text((px+fw//2,py+fh-20),txt,font=F(16,True),fill=(255,255,255),anchor='mm')
+        if PREVIEW:tag(d,y=H-30)
         last=im;yield im
     for _ in range(int(hold_s*FPS)):yield last
 
@@ -175,7 +187,7 @@ def typical_failure(rows,m):
 
 def note(ep,kind,rule,out,frames,extra=''):
     r=ep.r;g=r.get('gpt') or {}
-    txt=[f'{out.name} — {T("v3 正式实验","v3 formal experiment")}: {FC.mname(ep.m)}, {ep.scen()} ({kind})',
+    txt=[f'{out.name} — {("v3 PREVIEW (development seed; GPT model gpt-6.2-sol; NOT a formal result)" if PREVIEW else T("v3 正式实验","v3 formal experiment"))}: {FC.mname(ep.m)}, {ep.scen()} ({kind})',
          f'source: {ep.d.relative_to(ROOT) if ep.d.is_relative_to(ROOT) else ep.d}/result.json; video: {ep.video} (unmodified frames, 10 Hz simulated time; cropped to the board region {CROP} and scaled)',
          f'selection rule: {rule}',
          f'outcome (unified evaluator): success={r.get("success")}, failure_reason={r.get("failure_reason")}, valid pieces {(r.get("eval") or {}).get("valid_pieces")}/{(r.get("eval") or {}).get("target_pieces")}',
@@ -193,7 +205,7 @@ def cmd_typical(a,rows):
             if r is None:print(m,kind,'none');continue
             ep=ok_ep(a.root,r)
             if ep is None:print(m,kind,'no video',r['_path']);continue
-            out=Path(a.out)/f"V3_{m}_{kind.replace(' ','_')}_{suf}.mp4"
+            out=Path(a.out)/f"V3_{'preview_' if PREVIEW else ''}{m}_{kind.replace(' ','_')}_{suf}.mp4"
             if out.exists() and not a.force:print('exists',out);continue
             n=write(single_frames(ep),out);note(ep,kind,rule,out,n);print(out,n,r['_path'])
 
@@ -203,7 +215,7 @@ def ok_ep(root,r):
     except Exception:return None
 
 def cmd_demo(a,rows):
-    S=json.loads((Path(a.agg)/'summary.json').read_text())['groups']
+    S={} if PREVIEW else json.loads((Path(a.agg)/'summary.json').read_text())['groups']
     ag3=[r for r in rows if r['_method']=='AG' and r['_suite']=='S3']
     by={};[by.setdefault(r['_group'],[]).append(r) for r in ag3]
     s3=None
@@ -231,7 +243,14 @@ def cmd_demo(a,rows):
         eps=[e for e in (ok_ep(a.root,r) for r in comp) if e][:4]
         if len(eps)<2:comp=[]
     if len(comp)>=2:frames+=list(grid_frames(eps,7.,hold_s=1.5));parts.append('comparison: '+', '.join(e.r['_path'] for e in eps))
-    lines=[(T('正式实验结果（统一评估器，Wilson 95% 区间）','Formal results (unified evaluator, Wilson 95% interval)'),30,(255,255,255))]
+    if PREVIEW:
+        lines=[(T('预览结果（开发种子，每格 1 个回合，不是正式结果）','Preview outcomes (development seeds, one episode each, not formal results)'),28,(255,255,255))]
+        for m in METHODS:
+            oc=[f"{ {'S1':'P1 nominal','S2':'P2 push'}[r['_suite']]}: {'success' if r.get('success') else 'failure'}" for r in sorted(rows,key=lambda r:r['_suite']) if r['_method']==m]
+            if oc:lines.append((f"{FC.mname(m)} — "+', '.join(oc),22,hexrgb(C[m])))
+        lines.append((T('正式结果见论文','formal results: see paper'),18,(180,190,205)))
+        S={}
+    else:lines=[(T('正式实验结果（统一评估器，Wilson 95% 区间）','Formal results (unified evaluator, Wilson 95% interval)'),30,(255,255,255))]
     for suite in ('S1','S2'):
         for m in METHODS:
             g=S.get(f'{suite}/{m}/ALL')
@@ -239,8 +258,8 @@ def cmd_demo(a,rows):
                 lo,hi=g['wilson95'];e=g.get('expected');inc='' if e is None or g['n']>=e else T(f'（进行中 {g["n"]}/{e}）',f' (in progress, {g["n"]} of {e})')
                 lines.append((f"{suite} {FC.mname(m)}: {g['successes']}/{g['n']} [{100*lo:.0f}–{100*hi:.0f}%]{inc}",22,hexrgb(C[m])))
     frames+=card(lines,3.5)
-    out=Path(a.out)/f"V3_demo_{'EN' if FC.LANG=='en' else 'CN'}.mp4";n=write(iter(frames),out)
-    out.with_suffix('.txt').write_text('\n'.join([f'{out.name} — v3 demo ({n/FPS:.1f} s, {FPS} fps, H.264, 1280x720)',
+    out=Path(a.out)/f"V3_{'preview_' if PREVIEW else ''}demo_{'EN' if FC.LANG=='en' else 'CN'}.mp4";n=write(iter(frames),out)
+    out.with_suffix('.txt').write_text('\n'.join([f'{out.name} — v3 {"PREVIEW (development seeds 40100/40101, GPT gpt-6.2-sol, NOT formal results) " if PREVIEW else ""}demo ({n/FPS:.1f} s, {FPS} fps, H.264, 1280x720)',
         'storyline: problem card -> AG on a new S3 instruction -> AG in an S2 disturbance -> same scene by each method -> real formal numbers (aggregate summary.json)',
         'segments: '+'; '.join(parts),'selection rules: see scripts/v3_video_clips.py docstring (fixed rules, no picking)',
         'frames: unmodified overview recordings (10 Hz simulated time); GPT waits not shown (simulation paused)'])+'\n');print(out,n/FPS,'s');print(parts)
@@ -248,7 +267,8 @@ def cmd_demo(a,rows):
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('cmd',choices=['typical','demo']);ap.add_argument('--lang',default='en');ap.add_argument('--en',action='store_true')
     ap.add_argument('--root',default=str(ROOT/'evidence/v3/formal'));ap.add_argument('--agg',default=str(ROOT/'evidence/v3/aggregate'))
-    ap.add_argument('--out',default=str(FC.VIDEOS));ap.add_argument('--force',action='store_true');a=ap.parse_args()
+    ap.add_argument('--out',default=str(FC.VIDEOS));ap.add_argument('--force',action='store_true');ap.add_argument('--preview',action='store_true',help='root is a preview tree (dev seeds): tag every frame')
+    a=ap.parse_args();global PREVIEW;PREVIEW=a.preview
     FC.LANG=a.lang;rows,_=AGG.load(a.root)
     (cmd_typical if a.cmd=='typical' else cmd_demo)(a,rows)
 

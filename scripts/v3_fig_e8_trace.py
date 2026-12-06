@@ -35,7 +35,7 @@ def rows_of(tr,res):
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--trial',required=True);ap.add_argument('--lang',default='zh');ap.add_argument('--en',action='store_true')
-    ap.add_argument('--tr',default=None);ap.add_argument('--why',default='');ap.add_argument('--figdir',default=None);ap.add_argument('--max-rows',type=int,default=22)
+    ap.add_argument('--tr',default=None);ap.add_argument('--name',default='E8_gpt_trace');ap.add_argument('--tag',default='');ap.add_argument('--why',default='');ap.add_argument('--figdir',default=None);ap.add_argument('--max-rows',type=int,default=22)
     a=ap.parse_args();FC.set_lang();setup_font()
     if a.figdir:FC.FIGS=Path(a.figdir)
     d=Path(a.trial);tr=json.loads((d/'gpt_trace.json').read_text());res=json.loads((d/'result.json').read_text())
@@ -57,18 +57,18 @@ def main():
     rh=[.35 if r is None else cells(r)[2]*LH+.14 for r in shown]
     H=2.75+sum(rh);fig=plt.figure(figsize=(17,H));fig.patch.set_facecolor('white')
     def ty(y):return 1-y/H
-    fig.text(.012,ty(.25),L('GPT 工具调用记录节选（真实 API 调用，未改动）','GPT tool-call trace excerpt (real API calls, unedited)'),fontsize=17,fontweight='bold',color=INK,va='top')
+    fig.text(.012,ty(.25),L('GPT 工具调用记录节选（真实 API 调用，未改动）','GPT tool-call trace excerpt (real API calls, unedited)')+(f'  —  {a.tag}' if a.tag else ''),fontsize=17,fontweight='bold',color=INK,va='top')
     goal=tr.get('goal','');goal_en=T.get('goal')
     info=[f"{res.get('suite')} / {kname(kind)} / seed {res.get('seed')}   ·   model {tr.get('model')}   ·   "
           +L(f"调用 {g.get('calls')} 次，GPT 等待 {g.get('latency_s_total',0):.1f} s（任务时间的 {100*(g.get('latency_frac_of_task') or 0):.0f}%），费用 ${g.get('cost_usd_est',0):.3f}，非法选择 {g.get('illegal_choices')}",
              f"{g.get('calls')} calls, GPT wait {g.get('latency_s_total',0):.1f} s ({100*(g.get('latency_frac_of_task') or 0):.0f}% of task time), cost ${g.get('cost_usd_est',0):.3f}, illegal choices {g.get('illegal_choices')}"),
-          L('指令（原文）：','instruction (original): ')+goal+(f'   →   "{goal_en}"'+L('（译文）',' (our translation)') if goal_en else ''),
+          L('指令（原文）：','instruction (original): ')+goal+(f'   →   "{goal_en}" (translated)' if goal_en else ''),
           L(f"结果（统一评估器）：{'成功' if res.get('success') else '失败'}；有效块 {e.get('valid_pieces')}/{e.get('target_pieces')}，额外肉条 {e.get('extra_strips')}，失败原因 {res.get('failure_reason')}",
             f"outcome (unified evaluator): {'success' if res.get('success') else 'failure'}; valid pieces {e.get('valid_pieces')}/{e.get('target_pieces')}, extra strips {e.get('extra_strips')}, failure reason {res.get('failure_reason')}")]
     if a.why:info.append(L('为什么选这个 trial：','why this trial: ')+a.why)
     for i,s in enumerate(info):fig.text(.012,ty(.78+.3*i),s,fontsize=10.5,color=INK if i<3 else MUTED,va='top')
     X=[.012,.035,.09,.2,.33,.735,.78];hdr=['#',L('仿真 t (s)','sim t (s)'),L('状态','state'),L('选择的技能 (cut_position)','chosen skill (cut_position)'),
-                                         L('模型给出的理由','model\'s stated reason'),L('延迟 s','latency s'),L('技能执行结果','skill outcome')]
+                                         L('模型给出的理由','model\'s stated reason'+(' (translated; original below)' if T else '')),L('延迟 s','latency s'),L('技能执行结果','skill outcome')]
     y=.78+.3*len(info)+.15
     for x,h in zip(X,hdr):fig.text(x,ty(y),h,fontsize=10.5,fontweight='bold',color=INK,va='top')
     y+=.3;fig.add_artist(plt.Line2D([.01,.99],[ty(y-.05)]*2,color=INK,lw=1))
@@ -87,15 +87,15 @@ def main():
         fig.text(X[6],ty(y),oc,fontsize=8.8,color=MUTED,va='top',linespacing=1.25)
         y+=h;fig.add_artist(plt.Line2D([.01,.99],[ty(y-.07)]*2,color=GRID,lw=.8))
     fig.text(.995,ty(H-.08),L('源文件：','source: ')+f'{rel}/gpt_trace.json, result.json'+
-             (('; English reasons = our translation of the model\'s Chinese text (original in grey)') if T else L('；理由为模型原话','; reasons are the model\'s original text')),ha='right',fontsize=8.5,color=MUTED,va='bottom')
-    print([str(p) for p in save(fig,'E8_gpt_trace')][0])
+             (('; English reasons are TRANSLATED from the model\'s Chinese text by cut_w3 (original Chinese in grey)') if T else L('；理由为模型原话','; reasons are the model\'s original text')),ha='right',fontsize=8.5,color=MUTED,va='bottom')
+    print([str(p) for p in save(fig,a.name)][0])
     # ---- markdown version (same rows)
     md=[f"# {L('GPT 工具调用记录节选','GPT tool-call trace excerpt')} — {res.get('suite')} / {kind} / seed {res.get('seed')}",'']+[f'- {s}' for s in info]+[f'- source: `{rel}/gpt_trace.json` (unedited)','',
         '| # | sim t (s) | state | skill | reason | latency s | outcome |','|---|---|---|---|---|---|---|']
     for r in rows:
         en=T.get('reasons',{}).get(str(r['k']))
-        rs=(f"{en} <br>*{r['reason']}*" if en else r['reason']).replace('|','/')
+        rs=(f"{en} (translated) <br>*{r['reason']}*" if en else r['reason']).replace('|','/')
         md.append(f"| {r['k']} | {'' if r['t'] is None else f'{r[chr(116)]:.2f}'} | {r['state']} | {r['skill']} | {rs} | {r['lat']:.2f} | {r['outcome'].replace('|','/')} |")
-    out=(FC.FIGS/'en' if FC.LANG=='en' else FC.FIGS)/'E8_gpt_trace.md';out.write_text('\n'.join(md)+'\n');print(out)
+    out=(FC.FIGS/'en' if FC.LANG=='en' else FC.FIGS)/f'{a.name}.md';out.write_text('\n'.join(md)+'\n');print(out)
 
 if __name__=='__main__':main()
