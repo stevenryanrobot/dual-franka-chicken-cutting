@@ -52,14 +52,12 @@
 | C | G_resist_high (stopped: 1/10, GPT credit exhausted) | 1 | 3 | 1/1 | 0.21–1.00 | 0 | – | 2.61 / 2.61 | 1.65 | 62.1 | 78.8 | 10 |
 
 ## 开销
-GPT（只计有效调用；费用按官方价表估算）：
+GPT（aggregate 口径：trials 与中位数含 API_ERROR trial，S1 一行全是 API_ERROR、没有意义；token 与费用只含成功返回的调用，按官方价表估算）：
 | suite | trials | calls/task median | GPT wait s/task median | wait share | tokens in/cached/out | cost USD | illegal | API_ERROR |
 |---|---|---|---|---|---|---|---|---|
 | S1 | 9 | 3 [3–3] | 0.8 [0.8–0.9] | 67% | 0/0/0 | 0.000 | 0 | 9 |
 | S2 | 20 | 10 [6–11] | 16.5 [8.6–19.3] | 27% | 825054/699784/7564 | 2.331 | 0 | 7 |
 | S3 | 30 | 13 [6–15] | 23.0 [6.4–28.5] | 25% | 1863793/1619474/14186 | 4.772 | 0 | 10 |
-
-## DP: inference overhead
 
 DP 推理：
 | group | trials | latency ms mean (median [IQR]) | p95 ms (max) | achievable inference Hz (median) | ended by |
@@ -69,6 +67,7 @@ DP 推理：
 | S2/DPimage/ALL | 40 | 29.8 [29.0–31.1] | 70.5 | 33.5 | {'end_flag': 36, 'timeout': 4} |
 | S2/DPstate/ALL | 40 | 28.2 [27.7–28.9] | 39.1 | 35.5 | {'end_flag': 40} |
 | S3/DPimage/ALL | 9 | 32.9 [32.3–37.7] | 66.6 | 30.4 | {'end_flag': 9} |
+| S3/DPstate/ALL | 9 | 31.9 [30.7–32.2] | 50.3 | 31.4 | {'end_flag': 9} |
 
 ## 结论（只写数据支持的）
 1. **新指令（S3）是 agentic 方法唯一明确占优的地方**：不改代码/不重训时，SM、DP-state、DP-image 在三条新指令上全部 0/9；AG 完成 11/20 有效 trial（I1 3/7、I2 5/7、I3 3/6）。AG 的 S3 失败主要是切完后评估不合格（EVAL_FAILED_AFTER_METHOD_COMPLETE 6）和方法自己中止（3）。
