@@ -23,7 +23,7 @@ Selection rules (fixed, stated in every .txt):
                      else the S1 seed of the typical AG success
 Never touches PREVIEW_* files.
 """
-import argparse,csv,gzip,json,subprocess,sys,textwrap
+import argparse,csv,gzip,json,subprocess,sys,textwrap,time
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import numpy as np
@@ -237,12 +237,12 @@ def cmd_demo(a,rows):
         if ep.video is None:parts.append(f'{label}: {r["_path"]} SKIPPED (no video)');return []
         sp=max(1.,ep.ft[-1]/secs);parts.append(f'{label}: {r["_path"]} ({sp:.0f}x)')
         return list(single_frames(ep,speed=round(sp),hold_s=1.2,extra_note=label))
-    if s3:frames+=seg(s3,7.,T('新指令（S3）：','new instruction (S3): ')+FC.kname(s3['_group']))
-    if s2:frames+=seg(s2,7.,T('扰动场景（S2）：','disturbance (S2): ')+FC.kname(s2['_group']))
+    if s3:frames+=seg(s3,6.,T('新指令（S3）：','new instruction (S3): ')+FC.kname(s3['_group']))
+    if s2:frames+=seg(s2,6.,T('扰动场景（S2）：','disturbance (S2): ')+FC.kname(s2['_group']))
     if len(comp)>=2:
         eps=[e for e in (ok_ep(a.root,r) for r in comp) if e][:4]
         if len(eps)<2:comp=[]
-    if len(comp)>=2:frames+=list(grid_frames(eps,7.,hold_s=1.5));parts.append('comparison: '+', '.join(e.r['_path'] for e in eps))
+    if len(comp)>=2:frames+=list(grid_frames(eps,6.,hold_s=1.5));parts.append('comparison: '+', '.join(e.r['_path'] for e in eps))
     if PREVIEW:
         lines=[(T('预览结果（开发种子，每格 1 个回合，不是正式结果）','Preview outcomes (development seeds, one episode each, not formal results)'),28,(255,255,255))]
         for m in METHODS:
@@ -250,14 +250,23 @@ def cmd_demo(a,rows):
             if oc:lines.append((f"{FC.mname(m)} — "+', '.join(oc),22,hexrgb(C[m])))
         lines.append((T('正式结果见论文','formal results: see paper'),18,(180,190,205)))
         S={}
-    else:lines=[(T('正式实验结果（统一评估器，Wilson 95% 区间）','Formal results (unified evaluator, Wilson 95% interval)'),30,(255,255,255))]
+    else:lines=[(T('正式实验结果（统一评估器，Wilson 95% 区间）','Formal results (unified evaluator, Wilson 95% interval)')+f' — snapshot {time.strftime("%H:%M",time.localtime((Path(a.agg)/"summary.json").stat().st_mtime))} EST',28,(255,255,255))]
     for suite in ('S1','S2'):
         for m in METHODS:
             g=S.get(f'{suite}/{m}/ALL')
             if g and g['n']:
                 lo,hi=g['wilson95'];e=g.get('expected');inc='' if e is None or g['n']>=e else T(f'（进行中 {g["n"]}/{e}）',f' (in progress, {g["n"]} of {e})')
-                lines.append((f"{suite} {FC.mname(m)}: {g['successes']}/{g['n']} [{100*lo:.0f}–{100*hi:.0f}%]{inc}",22,hexrgb(C[m])))
-    frames+=card(lines,3.5)
+                ae=g.get('failure_reasons',{}).get('API_ERROR',0);ae=T(f'，含 {ae} 个 API_ERROR',f', incl. {ae} API_ERROR') if ae else ''
+                lines.append((f"{suite} {FC.mname(m)}: {g['successes']}/{g['n']} [{100*lo:.0f}–{100*hi:.0f}%]{inc}{ae}",20,hexrgb(C[m])))
+    if not PREVIEW:
+        for m in METHODS:
+            k=n=ae=0
+            for key,g in S.items():
+                if key.startswith(f'S3/{m}/') and not key.endswith('/ALL'):k+=g['successes'];n+=g['n'];ae+=g.get('failure_reasons',{}).get('API_ERROR',0)
+            if n:lines.append((f"S3 {FC.mname(m)}: {k}/{n} "+T('（新指令，能力覆盖）','(new instructions, capability)')+(T(f'，含 {ae} 个 API_ERROR',f', incl. {ae} API_ERROR') if ae else ''),20,hexrgb(C[m])))
+        if any(g.get('failure_reasons',{}).get('API_ERROR',0) for g in S.values()):
+            lines.append((T('API_ERROR = OpenAI 账户额度用完（按预注册计为失败）','API_ERROR = OpenAI account out of credits (counted as failure, as preregistered)'),16,(240,160,150)))
+    frames+=card(lines,4.)
     out=Path(a.out)/f"V3_{'preview_' if PREVIEW else ''}demo_{'EN' if FC.LANG=='en' else 'CN'}.mp4";n=write(iter(frames),out)
     out.with_suffix('.txt').write_text('\n'.join([f'{out.name} — v3 {"PREVIEW (development seeds 40100/40101, GPT gpt-6.2-sol, NOT formal results) " if PREVIEW else ""}demo ({n/FPS:.1f} s, {FPS} fps, H.264, 1280x720)',
         'storyline: problem card -> AG on a new S3 instruction -> AG in an S2 disturbance -> same scene by each method -> real formal numbers (aggregate summary.json)',
