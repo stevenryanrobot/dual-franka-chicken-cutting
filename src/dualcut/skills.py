@@ -32,6 +32,87 @@ def seam_frame(o,align_yaw=True):
 
 PAD_R=np.diag([-1.,-1.,1.])
 
+# ---------------------------------------------------------------- v3 S3: parameterised cut line
+# Perception-only geometry of the meat along the observed long axis (the
+# in-plane normal n of the default cut line; +n points to world +y, the right
+# arm side; the "left end" is the -n / world -y end, the left-arm side).
+GAP_MIN=.003          # empty band along the long axis counted as a visible gap (m)
+MIN_SUPPORT_LEN=.045  # meat needed on the support side of a line for the pad (m)
+MIN_PAD_OFFSET=.030   # closest pad centre to a parameterised line (pad edge 10 mm from the cut)
+END_BAND=.015         # band at each end used for the end thickness (m)
+
+def _axis_extent(u,k=10,tol=.003):
+    """Robust min/max of the projected points: the outermost point that has
+    k neighbours within tol (ignores isolated stray pixels)."""
+    us=np.sort(u);k=min(k,len(us)-1);i=np.nonzero(us[k:]-us[:-k]<tol)[0]
+    if len(i)==0:return float(us[0]),float(us[-1])
+    return float(us[i[0]]),float(us[i[-1]+k])
+
+def meat_axis_geometry(pts,o,table_z):
+    """RGB-D geometry along the observed long axis (no simulator truth).
+
+    Returns the frame (c,d,n), the extent lo/hi (along n, from c), and a JSON
+    summary for the planner: end points, length, end thicknesses, visible gaps
+    (as fractions from the left end)."""
+    d,n,_=seam_frame(o);c=np.array(o.center,float)
+    u=(pts[:,:2]-c)@n;lo,hi=_axis_extent(u);L=hi-lo
+    def thick(m):return float(np.percentile(pts[m,2],90)-table_z) if m.sum()>=10 else None
+    hist,edges=np.histogram(u,bins=max(1,int(np.ceil(L/.001))),range=(lo,hi))
+    gaps=[];run=0
+    for j,h in enumerate(list(hist)+[1]):
+        if h==0:run+=1;continue
+        if run*L/len(hist)>=GAP_MIN:
+            a=edges[j-run];b=edges[j];gaps.append({'from_frac':round(float((a-lo)/L),3),'to_frac':round(float((b-lo)/L),3)})
+        run=0
+    left=c+lo*n;right=c+hi*n
+    summary={'long_axis_left_end_xy_m':[round(float(x),4) for x in left],'long_axis_right_end_xy_m':[round(float(x),4) for x in right],
+             'long_axis_length_m':round(float(L),4),
+             'left_end_thickness_m':thick(u<lo+END_BAND),'right_end_thickness_m':thick(u>hi-END_BAND),
+             'visible_gaps':gaps,'note':'left end = world -y (left-arm / support side by default); fractions measured from the left end'}
+    for k in ('left_end_thickness_m','right_end_thickness_m'):
+        if summary[k] is not None:summary[k]=round(summary[k],4)
+    return {'obs':o,'c':c,'d':d,'n':n,'lo':lo,'hi':hi,'u':u,'pts':pts,'summary':summary}
+
+def line_at_fraction(g,frac,pad_offset,table_z,band=.01,pad_half=.02):
+    """Observation of a cut line across the long axis at `frac` (0..1 from the
+    left end) of the observed extent, chord-centred like estimate_fillet. The
+    support pad goes on the larger (visible volume) side of the piece that the
+    line crosses: support_offset>0 -> pad on the -n (left) side as in the
+    default, <0 -> pad on the +n (right) side.
+
+    Support side: the left-arm (-n) side whenever the part of the crossed piece
+    on that side is at least MIN_SUPPORT_LEN long. Putting the pad on the +n
+    side makes the left arm reach across the cut line and the knife path then
+    collides with it (development seed 40300, align(1/3): PLAN_FAILED
+    left_arm_1/knife_blade), so "pad on the larger piece" is not used; the
+    piece volumes are still reported.
+    Pad centre distance: min(pad_offset, max(MIN_PAD_OFFSET, support length/2)),
+    so the pad stays on a short support piece (dev seed 40300, I2 with the
+    default 40 mm on a ~53 mm piece: the pad hung over the end, slid instead
+    of dragging -> verify false negative, and the meat slid ~9 mm in the cut)."""
+    c,d,n,u,pts=g['c'],g['d'],g['n'],g['u'],g['pts'];uf=g['lo']+float(frac)*(g['hi']-g['lo'])
+    m=np.abs(u-uf)<band
+    if m.sum()<20:raise ObservationError('OBSERVATION_UNCERTAIN: requested cut line region not visible')
+    al=(pts[m,:2]-c)@d;a,b=np.percentile(al,[1,99]);center=c+uf*n+.5*(a+b)*d
+    surface=float(np.percentile(pts[m,2],90))
+    # piece crossed by the line: between the nearest visible gaps on either side
+    L=g['hi']-g['lo'];left_b=g['lo'];right_b=g['hi']
+    for gp in g['summary']['visible_gaps']:
+        a_=g['lo']+gp['from_frac']*L;b_=g['lo']+gp['to_frac']*L
+        if b_<=uf:left_b=max(left_b,b_)
+        if a_>=uf:right_b=min(right_b,a_)
+    h=np.maximum(pts[:,2]-table_z,0.)
+    vl=float(h[(u>=left_b)&(u<uf)].sum());vr=float(h[(u>uf)&(u<=right_b)].sum())
+    side=1. if uf-left_b>=MIN_SUPPORT_LEN else -1.
+    slen=float(uf-left_b) if side>0 else float(right_b-uf)
+    pad_offset=float(min(pad_offset,max(MIN_PAD_OFFSET,slen/2)))
+    uu=(pts[:,:2]-center)@n*side
+    pm=(uu<-(pad_offset-pad_half))&(uu>-(pad_offset+pad_half))
+    support=float(np.percentile(pts[pm,2],90)) if pm.sum()>=20 else surface
+    return replace(g['obs'],center=[float(center[0]),float(center[1])],surface_z=surface,support_offset=float(side*pad_offset),support_z=support),\
+        {'cut_position':float(frac),'support_side':'left' if side>0 else 'right','piece_volume_left':vl,'piece_volume_right':vr,
+         'support_side_length_m':slen,'pad_offset_m':pad_offset}
+
 @dataclass
 class SkillResult:
     skill: str
@@ -46,7 +127,7 @@ class SkillExecutor:
         'READY':{'observe','abort'},'OBSERVED':{'stabilize','observe','abort'},
         'STABILIZED':{'align','observe','release','abort'},'ALIGNED':{'cut','retract','abort'},
         'CUT_DONE':{'retract','abort'},'RETRACTED':{'verify','observe','release','abort'},
-        'VERIFIED':{'release','abort'},'PAUSED':{'abort'},
+        'VERIFIED':{'release','observe','abort'},'PAUSED':{'abort'},
         'COMPLETE':set(),'ABORTED':set()}
 
     def __init__(self,sim,vision='oracle',controller='force',frame_callback=None,frame_every=None):
@@ -59,13 +140,24 @@ class SkillExecutor:
         self.frame_every=frame_every or max(1,self.c.control_hz//self.c.camera_hz);self.current_skill=None
         self.verify_log=[];self.phase='idle';self.fault=None;self.recoverable=False;self.recoveries=0;self.recover_log=[]
         self.start_time=float(sim.data.time)
+        # v3 S3 (parameterised line / several cuts); unused on the default path
+        self.geometry=None;self.cut_index=0;self.cut_position=None;self.cut_plan=None;self.retry_pass=False;self.cuts_log=[]
 
     def snapshot(self):
         return {'state':self.state,'allowed_skills':sorted(self.allowed()),'fault':self.fault,
                 'observation':self.observation.dump() if self.observation else None,
                 'force_z_N':float(self.sim.contact_force(self.sim.right,False)[2]),
                 'hold_force_z_N':float(self.sim.contact_force(self.sim.left,False)[2]),
-                'recent_results':[e.dump() for e in self.events[-5:]],'verification_mode':self.verification_mode }
+                'recent_results':[e.dump() for e in self.events[-5:]],'verification_mode':self.verification_mode,
+                'meat_geometry':self.geometry['summary'] if self.geometry else None,
+                'cut_plan':{'cut_number':self.cut_index+1,'cuts_verified_separated':sum(1 for c in self.cuts_log if c.get('verified')),
+                            'current_line_cut_position':self.cut_position,
+                            'support_side':None if self.line_obs_side() is None else ('left' if self.line_obs_side()>0 else 'right')}}
+
+    def line_obs_side(self):
+        o=getattr(self,'line_obs',None)
+        if o is None:return None
+        return 1. if o.support_offset>=0 else -1.
 
     # Faults after which an explicit, verified recovery may be attempted.
     # Anything else (collision, overload, joint limit, non-finite state,
@@ -139,13 +231,20 @@ class SkillExecutor:
         for _ in range(20):self.tick('settle',update_hold=arm is not self.sim.left)
         if np.linalg.norm(arm.pose()[0]-target)>.006:raise SimulationError('TRACKING_ERROR')
 
-    def execute(self,skill):
+    def execute(self,skill,cut_position=None):
         if skill not in self.allowed():
             r=SkillResult(skill,'REJECTED','Illegal state transition',float(self.sim.data.time),self.state)
             self.events.append(r);return r
+        if cut_position is not None:
+            bad=(skill!='align' or isinstance(cut_position,bool) or not isinstance(cut_position,(int,float))
+                 or not np.isfinite(cut_position) or not 0.<=float(cut_position)<=1.)
+            if bad:
+                r=SkillResult(skill,'REJECTED','Illegal parameter: cut_position must be null, or a number in [0,1] for align only',
+                              float(self.sim.data.time),self.state)
+                self.events.append(r);return r
         self.current_skill=skill
         try:
-            detail=getattr(self,'do_'+skill)()
+            detail=getattr(self,'do_'+skill)() if cut_position is None else self.do_align(float(cut_position))
             status='OK'
         except (SimulationError,ObservationError,ValueError) as e:
             # Stop feeding immediately: the cutting loop is left and the
@@ -161,8 +260,26 @@ class SkillExecutor:
         r=SkillResult(skill,status,detail,float(self.sim.data.time),self.state);self.events.append(r)
         return r
 
+    def update_geometry(self,o):
+        """Perception-only long-axis geometry for the planner / parameterised
+        lines (fillet only). Extra RGB-D render; does not touch the physics."""
+        if self.c.tissue_model!='fillet':return
+        if self.vision=='rgbd':pts=observe_meat_points(self.sim)
+        else:
+            p,_=self.sim.nodes();pts=p[p[:,2]>np.percentile(p[:,2],40)]
+        self.geometry=meat_axis_geometry(pts,o,self.c.table_z)
+
     def do_observe(self):
+        new_cut=self.state=='VERIFIED'
         o=observe(self.sim,self.vision)
+        if new_cut:
+            # Next cut after a verified one (several-cut instructions): a fresh
+            # line; the new cut must be verified again before release.
+            self.cuts_log.append({'cut_number':self.cut_index+1,'cut_position':self.cut_position,'verified':True,'t':float(self.sim.data.time)})
+            self.cut_index+=1;self.verified=False;self.executed_line=None;self.cut_position=None
+        self.retry_pass=False
+        try:self.update_geometry(o)
+        except ObservationError:self.geometry=None
         if self.c.tissue_model=='fillet' and self.state=='RETRACTED' and getattr(self,'executed_line',None) is not None:
             # Retry after an unverified cut: finish the cut that exists. Re-
             # estimating the line from the (possibly already separated) meat
@@ -179,12 +296,17 @@ class SkillExecutor:
             except ObservationError:surf=o.surface_z
             sup=float(self.sim.left.pose()[0][2]) if self.holding else o.support_z
             self.observation=self.line_obs=replace(L,surface_z=surf,support_z=sup,timestamp=o.timestamp);self.state='OBSERVED'
+            self.retry_pass=True
             return f'localized using {self.vision}; retry follows the executed cut line'
-        self.observation=o;self.line_obs=o;self.state='OBSERVED'
+        self.observation=o;self.line_obs=o;self.state='OBSERVED';self.cut_position=None
         return f'localized using {self.vision}'
 
     def do_stabilize(self):
-        o=self.observation;_,n,yaw=seam_frame(o,self.c.align_yaw)
+        f=self._place_support(self.observation)
+        self.state='STABILIZED';return f'support force {f:.2f} N'
+
+    def _place_support(self,o):
+        _,n,yaw=seam_frame(o,self.c.align_yaw)
         xy=np.array(o.center)-o.support_offset*n;target=np.array([xy[0],xy[1],(o.surface_z if o.support_z is None else o.support_z)+.015])
         self.hold_rot=rot_z(yaw)@PAD_R
         if self.holding:
@@ -196,7 +318,7 @@ class SkillExecutor:
         for _ in range(round(4/self.dt)):self.tick('stabilize')
         f=self.sim.contact_force(self.sim.left,False)[2]
         if not .25<f<self.c.max_hold_force:raise SimulationError(f'SUPPORT_NOT_ESTABLISHED:{f:.3f}')
-        self.state='STABILIZED';return f'support force {f:.2f} N'
+        return f
 
     def refresh_fillet_line(self):
         """Fillet: once the pad (and knife) occlude part of the meat the
@@ -212,7 +334,8 @@ class SkillExecutor:
         self.track_ref=np.array(now.center,float)
         self.observation=replace(L,surface_z=fillet_line_surface(pts,L.center,L.direction),timestamp=now.timestamp)
 
-    def do_align(self):
+    def do_align(self,cut_position=None):
+        if cut_position is not None:return self.align_at(cut_position)
         if self.c.tissue_model=='fillet':self.refresh_fillet_line();o=self.observation
         else:
             # Re-observe after material compression to refresh surface height.
@@ -223,6 +346,40 @@ class SkillExecutor:
         if self.c.tissue_model=='fillet':self.refresh_fillet_line()
         else:self.observation=observe(self.sim,self.vision)
         self.state='ALIGNED';return 'knife aligned'
+
+    def align_at(self,frac):
+        """align(cut_position): knife over a line across the observed long axis
+        at `frac` of its extent from the left (-y) end. The support pad is
+        re-placed next to the new line on the larger piece if it is not there
+        already. On a re-cut pass (observe after NOT separated) a position
+        within 0.05 of the executed cut follows the executed line exactly."""
+        if self.c.tissue_model!='fillet':raise ValueError('cut_position requires the fillet model')
+        s=self.sim
+        if self.retry_pass and self.cut_position is not None and abs(frac-self.cut_position)<=.05:
+            info={'cut_position':self.cut_position,'follows_executed_line':True}
+        else:
+            if self.geometry is None:raise ObservationError('OBSERVATION_UNCERTAIN: no long-axis geometry from the last observe')
+            L,info=line_at_fraction(self.geometry,frac,self.c.fl_pad_offset,self.c.table_z)
+            self.line_obs=self.observation=L;self.cut_position=float(frac);self.executed_line=None;self.retry_pass=False
+        o=self.line_obs;_,n,_=seam_frame(o,self.c.align_yaw)
+        want=np.array(o.center)-o.support_offset*n
+        moved=False
+        if not self.holding or self.hold_ref is None or np.linalg.norm(self.hold_ref[:2]-want)>.005:
+            # knife up and away first (the pad may have to pass under it)
+            kp,_=s.right.pose()
+            if kp[2]<self.c.table_z+.10:self.move(s.right,[kp[0],kp[1],self.c.table_z+.11],duration=1.5)
+            f=self._place_support(o);moved=True
+        self.cut_plan=info
+        self.refresh_fillet_line();o=self.observation
+        _,_,yaw=seam_frame(o,self.c.align_yaw)
+        kp,_=s.right.pose();top=max(kp[2],o.surface_z+.06)
+        self.move(s.right,[o.center[0],o.center[1],top],rotation=rot_z(yaw))
+        self.move(s.right,[o.center[0],o.center[1],o.surface_z+.025],rotation=rot_z(yaw))
+        self.refresh_fillet_line()
+        self.state='ALIGNED'
+        return (f"knife aligned at cut_position {self.cut_position:.3f} of the observed long axis (from the left end); "
+                f"support pad on the {'left' if o.support_offset>0 else 'right'} side"+(' (re-placed)' if moved else '')
+                +('; follows the executed cut line' if info.get('follows_executed_line') else ''))
 
     def do_cut(self):
         # Fillet: with 2 mm clearance the bottom layer (links 1-4 mm above the
@@ -331,6 +488,7 @@ class SkillExecutor:
         # the frame from two separated halves is unnecessary and can fail).
         o=self.observation if (self.c.tissue_model=='fillet' and self.observation is not None) else observe(s,'rgbd')
         d,n,_=seam_frame(o)
+        if o.support_offset<0:n=-n   # pad on the +n side (parameterised line): drag and track mirrored
         if self.c.tissue_model=='fillet':
             # Markerless: segmented chicken surface on the free (+n) side of
             # the observed cut line, beyond the kerf.
@@ -428,7 +586,12 @@ class SkillExecutor:
             # Lift the pad clear of the camera view before re-observing: with
             # the pad on the meat the visible centroid is biased (see
             # refresh_fillet_line). The meat is left free while the knife is parked.
-            self.holding=False;lp,_=s.left.pose();_,n0,_=seam_frame(self.line_obs,self.c.align_yaw)
+            self.holding=False;lp,_=s.left.pose()
+            L0=getattr(self,'line_obs',None)
+            if L0 is None:n0=np.array([0.,1.])   # fault before any line was observed (previously an AttributeError)
+            else:
+                _,n0,_=seam_frame(L0,self.c.align_yaw)
+                if L0.support_offset<0:n0=-n0
             self.move(s.left,[lp[0],lp[1],lp[2]+.06],duration=1.5)
             self.move(s.left,[lp[0]-.06*n0[0],lp[1]-.06*n0[1],lp[2]+.06],duration=1.5);log['pad_cleared']=True
         observation=None
@@ -440,6 +603,9 @@ class SkillExecutor:
                 for _ in range(round(1./self.dt)):self.tick('recover_wait')
         if observation is None:raise SimulationError('RECOVER_FAILED: OBSERVATION_UNCERTAIN persists after retreat')
         self.observation=observation;self.line_obs=observation;self.executed_line=None;log['observe_attempts']=attempt+1
+        self.cut_position=None;self.retry_pass=False
+        try:self.update_geometry(observation)
+        except ObservationError:self.geometry=None
         # Re-grasp: lift the pad, then press again at the re-observed pose.
         self.holding=False;lp,_=s.left.pose()
         self.move(s.left,[lp[0],lp[1],lp[2]+.02],duration=1.)

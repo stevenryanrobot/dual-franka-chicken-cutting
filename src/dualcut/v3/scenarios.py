@@ -24,14 +24,27 @@ def train_overrides(seed):
     for k,(lo,hi) in TRAIN_RANGES.items():o[k]=float(r.uniform(lo,hi))
     return o
 
-S2_KINDS=('slip_push','lens_occlusion','lateral_offset','shape_ood','stiffness_ood','slip_plus_occlusion')
+# Preview-era kinds (definitions unchanged; 'slip_push' == 'slip_push_weak').
+S2_KINDS_LEGACY=('slip_push','lens_occlusion','lateral_offset','shape_ood','stiffness_ood','slip_plus_occlusion')
+# Full-phase S2 set (8 classes x 5 per method, V3_DESIGN §8.5; PREREGISTRATION is authoritative).
+S2_KINDS=('slip_push_weak','slip_push_strong','lens_occlusion','lateral_offset','shape_ood','stiffness_ood',
+          'push_occlusion_sync','bump_after_cut')
+# Strong push: calibrated on development seeds 40200-40219 (scripts/v3_calib_strong_push.py,
+# evidence/v3/calibration/strong_push/): slip (node-mean, +y) target 15-25 mm, > the 12 mm TISSUE_SLIP gate.
+STRONG_PUSH={'dist_push_force':None,'dist_push_duration':None}
+WEAK_PUSH={'dist_push_force':2.5,'dist_push_duration':.2}
 
 def s2_overrides(kind,seed):
     """Disturbed / out-of-distribution scene: an in-distribution base scene
-    (same seed) plus one declared perturbation."""
+    (same seed) plus one declared perturbation (or a declared combination).
+    Every disturbance is triggered by simulation time (method independent)."""
+    if kind not in S2_KINDS+S2_KINDS_LEGACY:raise ValueError(kind)
     o=train_overrides(seed);r=_rng(seed,2)
-    if kind in ('slip_push','slip_plus_occlusion'):
-        o.update(dist_push_start=float(r.uniform(13.,17.)),dist_push_duration=.2,dist_push_force=2.5)
+    if kind in ('slip_push','slip_push_weak','slip_plus_occlusion'):
+        o.update(dist_push_start=float(r.uniform(13.,17.)),**WEAK_PUSH)
+    if kind=='slip_push_strong':
+        if STRONG_PUSH['dist_push_force'] is None:raise RuntimeError('strong push not calibrated yet')
+        o.update(dist_push_start=float(r.uniform(13.,17.)),**STRONG_PUSH)
     if kind in ('lens_occlusion','slip_plus_occlusion'):
         t0=o.get('dist_push_start',float(r.uniform(13.,16.)))
         o.update(dist_occlusion_start=t0+(.1 if kind=='slip_plus_occlusion' else 0.),dist_occlusion_duration=float(r.uniform(2.5,6.)))
@@ -41,5 +54,50 @@ def s2_overrides(kind,seed):
         s=float(r.uniform(1.2,1.3));o.update(fl_mesh='fillet_s3',fl_scale_x=s,fl_scale_y=s,fl_scale_z=s)
     if kind=='stiffness_ood':
         o['fl_k']=float(r.uniform(10.,12.5))
-    if kind not in S2_KINDS:raise ValueError(kind)
+    if kind=='push_occlusion_sync':
+        # C1: someone reaches across the board - the arm blocks the camera and knocks the
+        # meat at the same instant, during the first cut; the camera stays blocked 8-10 s.
+        if STRONG_PUSH['dist_push_force'] is None:raise RuntimeError('strong push not calibrated yet')
+        t0=float(r.uniform(13.,17.))
+        o.update(dist_push_start=t0,**STRONG_PUSH,dist_occlusion_start=t0,dist_occlusion_duration=float(r.uniform(8.,10.)))
+    if kind=='bump_after_cut':
+        # C2: the board is knocked late in the task - in the nominal timeline mostly after the
+        # first cut stroke (retract / verification), for long cuts still during the cut.
+        if STRONG_PUSH['dist_push_force'] is None:raise RuntimeError('strong push not calibrated yet')
+        o.update(dist_push_start=float(r.uniform(26.,32.)),**STRONG_PUSH)
     return o
+
+# ---------------------------------------------------------------- S3 new instructions (natural language only)
+# Goal text given verbatim to the planner. Targets / piece rules live in
+# dualcut.v3.evaluator.TASKS (same ids). Episode limits are raised equally for
+# every method (two cuts + re-cuts need more steps and time).
+S3_INSTRUCTIONS={
+ 'I1_three_pieces':'把鸡胸切成三段（两刀）',
+ 'I2_cut_at_third':'在离左端 1/3 处切一刀',
+ 'I3_trim_tip_then_halve':'先把薄的那头修掉（切掉尖端约 1/5），再从中间切开',
+}
+S3_LIMITS={'max_agent_steps':48,'max_episode_time':240.}
+
+def s3_overrides(instruction_id,seed):
+    """In-distribution scene (same randomisation as S1) with the S3 episode limits."""
+    if instruction_id not in S3_INSTRUCTIONS:raise ValueError(instruction_id)
+    return {**train_overrides(seed),**S3_LIMITS}
+
+# ---------------------------------------------------------------- formal trial list (PREREGISTRATION §3)
+S3_ORDER=('I1_three_pieces','I2_cut_at_third','I3_trim_tip_then_halve')   # instruction j = index+1
+S3_SEEDS_PER={'AG':10,'SM':3,'DPstate':3,'DPimage':3}
+
+def formal_trials(suite,method):
+    """Formal (suite, kind, seed) list; identical scenes for every method."""
+    from .agentic import GOAL_HALVES
+    if suite=='S1':
+        return [{'suite':'S1','kind':'normal','seed':s,'instruction_id':'halves','goal':GOAL_HALVES,'overrides':train_overrides(s)}
+                for s in range(70000,70030)]
+    if suite=='S2':
+        return [{'suite':'S2','kind':k,'seed':s,'instruction_id':'halves','goal':GOAL_HALVES,'overrides':s2_overrides(k,s)}
+                for i,k in enumerate(S2_KINDS) for s in range(71000+100*i,71000+100*i+5)]
+    if suite=='S3':
+        n=S3_SEEDS_PER[method]
+        return [{'suite':'S3','kind':k,'seed':s,'instruction_id':k,'goal':S3_INSTRUCTIONS[k],'overrides':s3_overrides(k,s)}
+                for j,k in enumerate(S3_ORDER,1) for s in range(72000+100*j,72000+100*j+n)]
+    raise ValueError(suite)

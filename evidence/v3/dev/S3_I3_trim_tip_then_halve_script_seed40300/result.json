@@ -1,0 +1,149 @@
+{
+  "method": "AG",
+  "planner": "gpt",
+  "suite": "dev_S3",
+  "scenario_kind": "I3_trim_tip_then_halve",
+  "instruction_id": "I3_trim_tip_then_halve",
+  "goal": "先把薄的那头修掉（切掉尖端约 1/5），再从中间切开",
+  "seed": 40300,
+  "overrides": {
+    "seed": 40300,
+    "position_jitter": 0.01,
+    "yaw_jitter": 0.15,
+    "knife_contact_always": 1,
+    "fl_mesh": "fillet_s2",
+    "fl_scale_x": 1.0274928231508431,
+    "fl_scale_y": 0.9638853654070422,
+    "fl_scale_z": 1.1290160955088073,
+    "tissue_friction": 0.9219551096938139,
+    "fl_k": 25.441497956057184,
+    "max_agent_steps": 48,
+    "max_episode_time": 240.0
+  },
+  "config_sha256": "bb78e2d2bc58b2a3fd96ff0897a5d56a3eab44e29fa98a2920bbe999df87f821",
+  "git_commit": "cf1f30495cee3ab092f2626f830e0962039bc652+dirty",
+  "vision": "rgbd",
+  "controller": "force",
+  "success": false,
+  "eval": {
+    "task": "I3_trim_tip_then_halve",
+    "success": false,
+    "graph_components": 1,
+    "mass_fractions": [
+      1.0000000000000002
+    ],
+    "valid_pieces": 1,
+    "target_pieces": 3,
+    "extra_strips": 0,
+    "cuts": [
+      {
+        "target_y_m": 0.05601837604960014,
+        "broken_links": 21,
+        "median_y_m": 0.055233818559674464,
+        "error_m": 0.0007845574899256746
+      },
+      {
+        "target_y_m": 0.0,
+        "broken_links": 0,
+        "median_y_m": null,
+        "error_m": null
+      }
+    ],
+    "cut_position_ok": false,
+    "cut_pos_tol_m": 0.008,
+    "broken_links_total": 21,
+    "graph_separated_2x15": false
+  },
+  "failure_reason": "TISSUE_SLIP",
+  "error": null,
+  "method_final_state": "ABORTED",
+  "method_verified": false,
+  "verify_log": [],
+  "recover_log": [],
+  "sim_seconds": 25.629999999985618,
+  "wall_seconds": 159.27889539299986,
+  "peak_knife_force_N": 2.3208266008827882,
+  "peak_knife_force_norm_N_physics": 3.2820995816733847,
+  "peak_hold_force_norm_N": 2.0223279544337522,
+  "hold_force_std_N": 0.06073738657949674,
+  "hold_force_mean_N": 0.9866502040567383,
+  "force_metrics": {
+    "peak_knife_force_norm_N_100Hz": 2.3208266008827882,
+    "contact_samples": 539,
+    "hold_force_mean_N": 0.9866502040567383,
+    "hold_force_std_N": 0.06073738657949674
+  },
+  "recoveries": 0,
+  "skills": [
+    {
+      "skill": "observe",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 1.2523999885161174e-05,
+      "status": "OK",
+      "detail": "localized using rgbd",
+      "sim_time": 0.4000000000000003,
+      "state": "OBSERVED",
+      "reason": "dev script",
+      "response_id": null
+    },
+    {
+      "skill": "stabilize",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 7.624999852851033e-06,
+      "status": "OK",
+      "detail": "support force 0.70 N",
+      "sim_time": 7.64999999999848,
+      "state": "STABILIZED",
+      "reason": "dev script",
+      "response_id": null
+    },
+    {
+      "skill": "align",
+      "cut_position": 0.8,
+      "sim_time_start": 7.64999999999848,
+      "decision_wall_s": 4.067999952894752e-06,
+      "status": "OK",
+      "detail": "knife aligned at cut_position 0.800 of the observed long axis (from the left end); support pad on the left side (re-placed)",
+      "sim_time": 17.230000000005194,
+      "state": "ALIGNED",
+      "reason": "dev script",
+      "response_id": null
+    },
+    {
+      "skill": "cut",
+      "cut_position": null,
+      "sim_time_start": 17.230000000005194,
+      "decision_wall_s": 7.595000170113053e-06,
+      "status": "FAILED",
+      "detail": "TISSUE_SLIP",
+      "sim_time": 25.629999999985618,
+      "state": "PAUSED",
+      "reason": "dev script",
+      "response_id": null
+    },
+    {
+      "skill": "abort",
+      "cut_position": null,
+      "sim_time_start": 25.629999999985618,
+      "decision_wall_s": 7.043000096018659e-06,
+      "status": "OK",
+      "detail": "episode halted",
+      "sim_time": 25.629999999985618,
+      "state": "ABORTED",
+      "reason": "dev script",
+      "response_id": null
+    }
+  ],
+  "cuts_log": [],
+  "cuts_started": 1,
+  "video": null,
+  "gpt": {
+    "calls": 0,
+    "latency_s_total": 0.0,
+    "model": "script(dev-only)",
+    "note": "dev script, not a method"
+  },
+  "task_seconds": 25.629999999985618
+}

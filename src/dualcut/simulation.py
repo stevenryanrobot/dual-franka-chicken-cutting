@@ -130,9 +130,26 @@ class Simulation:
             if occluded:rgba[:,3]=0. if c.tissue_model=='box' else 1.
             self.model.geom_rgba[self.marker_geoms]=rgba;self.occluded=occluded
         if self.window(c.dist_push_start,c.dist_push_duration):
-            d.xfrc_applied[self.ids,1]+=c.dist_push_force/self.tissue.n
+            if getattr(c,'dist_push_distance',0.)>0:self.hand_push()
+            else:d.xfrc_applied[self.ids,1]+=c.dist_push_force/self.tissue.n
         if self.window(c.dist_knife_push_start,c.dist_knife_push_duration):
             d.xfrc_applied[self.right.body,2]-=c.dist_knife_push_force
+
+    def hand_push(self,wn=2*np.pi*8,zeta=1.):
+        """Displacement-bounded push (cfg.dist_push_distance > 0): a PD "hand" drives
+        the node-mean y of the meat along a minimum-jerk profile of
+        dist_push_distance over dist_push_duration (scene actuator using the
+        simulator state, like any scripted disturbance); the total force is
+        capped at dist_push_force and distributed in proportion to node mass
+        (uniform acceleration). After the window no force is applied."""
+        c=self.cfg;d=self.data;m=self.model.body_mass[self.ids];M=float(m.sum())
+        y=float(m@d.xpos[self.ids,1])/M;vy=float(m@d.qvel[self.node_dof+1])/M
+        if getattr(self,'_hand_t0',None)!=c.dist_push_start:self._hand_t0=c.dist_push_start;self._hand_y0=y
+        T=c.dist_push_duration;s=min(1.,max(0.,(d.time-c.dist_push_start)/T));D=c.dist_push_distance
+        x_des=D*(10*s**3-15*s**4+6*s**5);v_des=D/T*(30*s**2-60*s**3+30*s**4);a_des=D/T**2*(60*s-180*s**2+120*s**3)
+        F=M*(a_des+2*zeta*wn*(v_des-vy)+wn*wn*(x_des-(y-self._hand_y0)))
+        F=float(np.clip(F,-c.dist_push_force,c.dist_push_force));self.last_hand_push_force=F
+        d.xfrc_applied[self.ids,1]+=F*m/M
 
     def step_many(self,seconds,extra_force=None):
         for _ in range(round(seconds/self.cfg.dt)):self.step(extra_force)

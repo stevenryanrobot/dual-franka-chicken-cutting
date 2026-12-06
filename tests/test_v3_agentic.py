@@ -90,4 +90,4 @@ def test_trace_fields_and_followup_protocol(tmp_path):
 
 def test_strict_tool_schema():
     t=agentic.TOOL;assert t['strict'] and t['parameters']['additionalProperties'] is False
-    assert set(t['parameters']['required'])==set(t['parameters']['properties'])=={'skill','reason'}
+    assert set(t['parameters']['required'])==set(t['parameters']['properties'])=={'skill','cut_position','reason'}

@@ -24,7 +24,7 @@ request headers.
 """
 import fcntl,json,os,time
 from pathlib import Path
-from ..agent import SKILLS
+from ..agent import SKILLS,validate_choice
 
 LEDGER_PATH=Path(os.environ.get('DUALCUT_GPT_LEDGER',Path.home()/'Documents/chicken_cutting/data_v3/gpt_ledger.jsonl'))
 BUDGET_LIMIT=4000
@@ -44,32 +44,47 @@ GOAL_HALVES='把鸡胸横着切成两半'
 
 TOOL={'type':'function','name':'execute_skill','strict':True,
       'description':'Execute exactly one robot skill now. Must be one of allowed_skills in the latest snapshot.',
-      'parameters':{'type':'object','additionalProperties':False,'required':['skill','reason'],
+      'parameters':{'type':'object','additionalProperties':False,'required':['skill','cut_position','reason'],
                     'properties':{'skill':{'type':'string','enum':list(SKILLS)},
+                                  'cut_position':{'type':['number','null'],
+                                                  'description':('Only for align: position of the cut line across the observed long axis, '
+                                                                 'as a fraction 0..1 of the observed length measured from the LEFT end (world -y end). '
+                                                                 'null = default line through the middle. Must be null for every other skill.')},
                                   'reason':{'type':'string','description':'One short sentence: why this skill now.'}}}}
 
-INSTRUCTIONS="""You are the task-level supervisor of a SIMULATED dual-arm robot cutting a raw chicken breast.
+INSTRUCTIONS="""You are the task-level supervisor of a SIMULATED dual-arm robot cutting a raw chicken breast lying on a board.
 Left arm holds a support pad, right arm holds a knife. You never move the robot directly: at each skill boundary you call
-execute_skill with exactly one skill from allowed_skills in the latest snapshot, plus a one-sentence reason.
-Low-level motion, force control and safety watchdogs run locally; you only choose skills.
+execute_skill with exactly one skill from allowed_skills in the latest snapshot, an optional cut_position (align only),
+and a one-sentence reason. Low-level motion, force control and safety watchdogs run locally; you only choose skills.
 
 Skills:
-- observe: RGB-D estimate of the meat pose and the cut line (sets OBSERVED). Also used to re-observe before another cutting pass.
-- stabilize: press the support pad on the meat next to the cut line (closed-loop hold force).
-- align: place the knife above the planned cut line (planned across the long axis through the middle).
-- cut: bounded force-controlled sawing stroke; ending a stroke does not mean the meat is separated.
+- observe: RGB-D estimate of the meat pose, its long axis and the default cut line (sets OBSERVED).
+  After verify reported NOT separated, observe starts a re-cut pass on the line that was just cut.
+  In state VERIFIED (the current cut was verified separated), observe starts the NEXT cut (a new line); that cut must
+  itself be verified before release.
+- stabilize: press the support pad on the meat next to the planned cut line (closed-loop hold force).
+- align: place the knife above a cut line. cut_position=null: default line across the long axis through the middle of the
+  visible meat. cut_position=f in [0,1]: line across the observed long axis at fraction f of the observed length, measured
+  from the LEFT end (world -y end, snapshot meat_geometry.long_axis_left_end_xy_m) toward the right end, using the latest
+  observe; the support pad is re-placed automatically next to that line on the larger piece. On a re-cut pass, null or the
+  same position (within 0.05) follows the executed cut exactly.
+- cut: bounded force-controlled sawing stroke along the aligned line; ending a stroke does not mean the meat is separated.
 - retract: lift the knife clear.
-- verify: RGB-D drag probe of the two halves (verification_mode); says separated or NOT separated. No simulator truth.
-- release: lift the support pad and finish. The task only counts as complete if verify said separated before release.
+- verify: RGB-D drag probe across the current cut line (verification_mode); says separated or NOT separated. No simulator truth.
+- release: lift the support pad and finish. The task only counts as complete if the last cut was verified separated before release.
 - recover: only offered when PAUSED after a perception loss or tissue slip: withdraws the knife on a checked path,
-  re-observes and re-grasps; afterwards align and cut again.
+  re-observes and re-grasps at the default line; afterwards align (choose the line again) and cut again.
 - abort: stop everything. Use when nothing else is safe or allowed (e.g. after a collision or overload only abort is offered).
 
-Snapshot fields: state, allowed_skills, fault (last fault code or null), observation (camera estimate: center, direction,
-surface_z, confidence), force_z_N (knife wrist force z, N), hold_force_z_N (support pad force z, N), recent_results
-(last skill results with status/detail), verification_mode.
+Snapshot fields: state, allowed_skills, fault (last fault code or null), observation (camera estimate of the current line:
+center, direction, surface_z, confidence, support_offset (>0: pad on the left side of the line, <0: right side)),
+meat_geometry (from the last observe, camera only: long-axis end points, length, top-surface thickness near each end,
+visible gaps along the axis as fractions from the left end), cut_plan (cut number, cuts verified separated so far,
+cut_position of the current line or null, support side), force_z_N (knife wrist force z, N), hold_force_z_N (support pad
+force z, N), recent_results (last skill results with status/detail), verification_mode.
 If verify reports NOT separated you may observe again and repeat stabilize/align/cut/retract/verify (at most two extra passes).
-A choice outside allowed_skills is rejected and you must choose again. Do not output code or coordinates."""
+A choice outside allowed_skills, or cut_position not null for a skill other than align, or outside [0,1], is rejected and you
+must choose again. Do not output code or coordinates."""
 
 class PlannerFailure(RuntimeError):
     def __init__(self,reason,detail=''):
@@ -127,7 +142,7 @@ class GPTPlannerV3:
         self.client=client;self.goal=goal;self.ledger_path=ledger_path;self.budget_limit=budget_limit
         self.max_illegal=max_illegal;self.attempts=attempts;self.backoff=backoff;self.tag=tag;self.sleep=sleep
         self.trace=[];self.illegal=0;self.api_errors=0;self.requests=0;self.prev_id=None;self.pending_call=None
-        self.budget_warning=False
+        self.budget_warning=False;self.last_choice=None
 
     # one Responses request with bounded retries; returns (response, latency of the successful attempt)
     def _request(self,input_items,sim_time):
@@ -181,13 +196,20 @@ class GPTPlannerV3:
                 continue
             call=calls[0];self.pending_call=call.call_id
             try:
-                args=json.loads(call.arguments);skill=args.get('skill');reason=args.get('reason')
+                args=json.loads(call.arguments);skill=args.get('skill');reason=args.get('reason');cp=args.get('cut_position')
             except Exception:
-                args=None;skill=None;reason=None
-            rec.update(skill=skill,reason=reason)
+                args=None;skill=None;reason=None;cp=None
+            rec.update(skill=skill,cut_position=cp,reason=reason)
+            try:
+                if not isinstance(args,dict):raise ValueError('arguments are not a JSON object')
+                validate_choice({'skill':skill,'cut_position':cp},allowed);problem=None
+            except ValueError as e:problem=str(e)
+            if problem is None:
+                self.trace.append(rec);self.last_choice={'skill':skill,'cut_position':cp};return skill
             if skill in allowed:
-                self.trace.append(rec);return skill
-            why=f"REJECTED: '{skill}' is not in allowed_skills {allowed} for state {state}; nothing was executed. Choose again."
+                why=f"REJECTED: invalid parameter for '{skill}' ({problem}); nothing was executed. Choose again."
+            else:
+                why=f"REJECTED: '{skill}' is not in allowed_skills {allowed} for state {state}; nothing was executed. Choose again."
             rec.update(illegal=True,rejection=why);self.trace.append(rec);self.illegal+=1
             if self.illegal>self.max_illegal:raise PlannerFailure('ILLEGAL_CHOICES',f'{self.illegal} illegal choices (limit {self.max_illegal})')
             items=[{'type':'function_call_output','call_id':call.call_id,'output':json.dumps({'rejected':why,'snapshot':snapshot},ensure_ascii=False)}]

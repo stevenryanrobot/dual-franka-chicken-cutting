@@ -1,5 +1,5 @@
 """Task-level providers. API failures never silently switch to offline mode."""
-import json,os
+import json,math,os
 
 SKILLS=['observe','stabilize','align','cut','retract','verify','release','recover','abort']
 TOOL={
@@ -8,8 +8,17 @@ TOOL={
                               'required':['skill'],'additionalProperties':False}}
 
 def validate_choice(payload,allowed):
-    if not isinstance(payload,dict) or set(payload)!={'skill'}:raise ValueError('Invalid tool arguments')
+    """Check a planner choice {skill[, cut_position]}; returns the skill.
+
+    cut_position (v3 S3 parameterised line) is optional: null/absent = the
+    default line; otherwise a finite number in [0,1], valid for align only."""
+    if not isinstance(payload,dict) or 'skill' not in payload or not set(payload)<={'skill','cut_position'}:raise ValueError('Invalid tool arguments')
     if payload['skill'] not in SKILLS or payload['skill'] not in allowed:raise ValueError('Skill not allowed in current state')
+    cp=payload.get('cut_position')
+    if cp is not None:
+        if payload['skill']!='align':raise ValueError('cut_position is only valid for align (use null otherwise)')
+        if isinstance(cp,bool) or not isinstance(cp,(int,float)) or not math.isfinite(cp) or not 0<=cp<=1:
+            raise ValueError('cut_position must be null or a number in [0,1]')
     return payload['skill']
 
 class RulePlanner:

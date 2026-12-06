@@ -63,6 +63,10 @@ class Config:
     dist_push_start: float = 0.0
     dist_push_duration: float = 0.0
     dist_push_force: float = 0.0
+    # >0: displacement-bounded ("hand") push instead of a constant force: the meat's node-mean is driven
+    # +y by this distance over dist_push_duration along a minimum-jerk profile (PD on simulator state, the
+    # scene's own actuator - not a method input), total force capped at dist_push_force. 0 = constant force (v2).
+    dist_push_distance: float = 0.0
     dist_knife_push_start: float = 0.0
     dist_knife_push_duration: float = 0.0
     dist_knife_push_force: float = 0.0
