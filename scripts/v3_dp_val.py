@@ -35,9 +35,10 @@ def one(job):
           f"broken={r['eval']['broken_links_total']} wd={r['watchdog']}",flush=True)
     return run,cand
 
-def summarize(run):
+def summarize(run,cands=('best','last','mid')):
     s=json.loads((EV/run/'summary.json').read_text());out={'run':run,'seeds':list(VAL_SEEDS),'candidates':[]}
     for c in s['candidates']:
+        if c['name'] not in cands:continue
         tag=f"{c['name']}_{c['iter']}";trials=[]
         for seed in VAL_SEEDS:
             p=DATA/'val_rollouts'/run/tag/f'seed_{seed}'/'result.json'
@@ -53,10 +54,12 @@ def summarize(run):
 
 if __name__=='__main__':
     ap=argparse.ArgumentParser();ap.add_argument('--runs',nargs='+',required=True);ap.add_argument('--workers',type=int,default=12)
+    ap.add_argument('--cands',nargs='+',default=['best','last','mid'],help='candidate names to roll out (time-reduced: best last)')
     a=ap.parse_args();jobs=[]
     for run in a.runs:
         s=json.loads((EV/run/'summary.json').read_text())
         for c in s['candidates']:
+            if c['name'] not in a.cands:continue
             for seed in VAL_SEEDS:
                 d=DATA/'val_rollouts'/run/f"{c['name']}_{c['iter']}"/f'seed_{seed}'
                 if not (d/'result.json').exists():jobs.append((run,c['name'],c['file'],seed,str(d)))
@@ -65,5 +68,5 @@ if __name__=='__main__':
         with get_context('spawn').Pool(a.workers,maxtasksperchild=4) as pool:
             for _ in pool.imap_unordered(one,jobs):pass
     for run in a.runs:
-        o=summarize(run);print(run,[(c['tag'],c['successes'],c['n_trials']) for c in o['candidates']],flush=True)
+        o=summarize(run,a.cands);print(run,[(c['tag'],c['successes'],c['n_trials']) for c in o['candidates']],flush=True)
     print(f'done in {time.perf_counter()-t:.0f}s',flush=True)
