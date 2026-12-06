@@ -120,4 +120,41 @@ def plots(demos,roll,summary):
     ax.set_xlabel('单次切割时长 (s)');ax.set_ylabel('该次最低指令高度 z (mm)');ax.set_title('每一刀：时长与最低点');ax.legend(fontsize=8)
     fig.tight_layout();fig.savefig(OUT/'cut_passes.png',dpi=130);plt.close(fig)
 
+    plots_en(demos,roll,summary)
+
+def plots_en(demos,roll,summary):
+    import matplotlib;matplotlib.use('Agg');import matplotlib.pyplot as plt
+    plt.rcParams['font.sans-serif']=['Noto Sans CJK SC'];plt.rcParams['axes.unicode_minus']=False
+    col={'DPstate':'tab:red','DPimage':'tab:purple'}
+    rl=lambda r:('DP-state' if r['run'].startswith('DPstate') else 'DP-image')+(' P1' if 'P1' in r['run'] else ' P2')
+    # 1) knife command z over time: demos (grey) + preview rollouts
+    fig,ax=plt.subplots(figsize=(10,4.2))
+    for f in sorted((DATA/'demos').glob('seed_*.npz'))[:60]:
+        d=np.load(f);ax.plot(d['t'],d['cmd_right'][:,2]*1000,color='0.6',lw=.5,alpha=.5)
+    ax.plot([],[],color='0.6',lw=.8,label='SM demos (first 60)')
+    for r in roll:
+        ax.plot(r['t'],np.array(r['z'])*1000,color=col[r['run'][:7]],lw=1.6,ls='-' if 'P1' in r['run'] else '--',label=f'preview {rl(r)}')
+    ax.set_xlabel('simulation time (s)');ax.set_ylabel('commanded knife TCP height z (mm)');ax.set_title('Knife height command: SM demos vs preview DP episodes')
+    ax.legend(fontsize=8,ncol=2,loc='upper right');ax.set_xlim(0,90);fig.tight_layout();fig.savefig(OUT/'knife_z_vs_time_en.png',dpi=130);plt.close(fig)
+    # 2) histograms
+    fig,ax=plt.subplots(1,3,figsize=(13,3.8))
+    ax[0].hist([d['cut_total_s'] for d in demos],bins=25,color='tab:blue',alpha=.8);ax[0].set_xlabel('total cutting time per demo (s)');ax[0].set_ylabel('demos')
+    ax[0].set_title('Cutting time (incl. re-cuts)\nlines: preview DP time with knife below 165 mm',fontsize=10)
+    for r in roll:ax[0].axvline(r['time_below_165mm_s'],color=col[r['run'][:7]],ls='-' if 'P1' in r['run'] else '--',lw=1.2)
+    ax[1].hist([d['z_min_cmd']*1000 for d in demos],bins=np.arange(118,192,1.),color='tab:blue',alpha=.8,label='SM demos (whole episode)')
+    ax[1].set_xlabel('lowest commanded knife z (mm)');ax[1].set_ylabel('demos');ax[1].set_title('Lowest knife point (1 mm bins)\nlines: preview DP episodes',fontsize=10)
+    for r in roll:ax[1].axvline(r['z_min_cmd']*1000,color=col[r['run'][:7]],ls='-' if 'P1' in r['run'] else '--',lw=1.2,label=f'preview {rl(r)}')
+    ax[1].legend(fontsize=7)
+    ax[2].hist([d['t_end_label'] for d in demos],bins=25,color='tab:blue',alpha=.8);ax[2].set_xlabel('start of end label (s)');ax[2].set_title('End time\nlines: first end flag of preview DP',fontsize=10)
+    for r in roll:
+        if r['t_end_flag_first'] is not None:ax[2].axvline(r['t_end_flag_first'],color=col[r['run'][:7]],ls='-' if 'P1' in r['run'] else '--',lw=1.2)
+    fig.tight_layout();fig.savefig(OUT/'demo_histograms_en.png',dpi=130);plt.close(fig)
+    # 3) per-pass: duration vs z_min, coloured by pass index
+    fig,ax=plt.subplots(figsize=(6.5,4.2))
+    for k,c in ((0,'tab:blue'),(1,'tab:orange'),(2,'tab:green')):
+        P=[d['passes'][k] for d in demos if len(d['passes'])>k]
+        if P:ax.scatter([p['duration_s'] for p in P],[p['z_min_cmd']*1000 for p in P],s=12,color=c,label=f'cut pass {k+1} (n={len(P)})')
+    ax.set_xlabel('duration of the cut pass (s)');ax.set_ylabel('lowest commanded z in the pass (mm)');ax.set_title('Each cut pass: duration vs lowest point');ax.legend(fontsize=8)
+    fig.tight_layout();fig.savefig(OUT/'cut_passes_en.png',dpi=130);plt.close(fig)
+
 if __name__=='__main__':main()
