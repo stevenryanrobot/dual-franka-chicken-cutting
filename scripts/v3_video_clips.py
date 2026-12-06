@@ -251,21 +251,27 @@ def cmd_demo(a,rows):
         lines.append((T('正式结果见论文','formal results: see paper'),18,(180,190,205)))
         S={}
     else:lines=[(T('正式实验结果（统一评估器，Wilson 95% 区间）','Formal results (unified evaluator, Wilson 95% interval)')+f' — snapshot {time.strftime("%H:%M",time.localtime((Path(a.agg)/"summary.json").stat().st_mtime))} EST',28,(255,255,255))]
+    HOLD=Path.home()/'Documents/chicken_cutting/v3_jobs/state'
     for suite in ('S1','S2'):
         for m in METHODS:
             g=S.get(f'{suite}/{m}/ALL')
             if g and g['n']:
-                lo,hi=g['wilson95'];e=g.get('expected');inc='' if e is None or g['n']>=e else T(f'（进行中 {g["n"]}/{e}）',f' (in progress, {g["n"]} of {e})')
-                ae=g.get('failure_reasons',{}).get('API_ERROR',0);ae=T(f'，含 {ae} 个 API_ERROR',f', incl. {ae} API_ERROR') if ae else ''
-                lines.append((f"{suite} {FC.mname(m)}: {g['successes']}/{g['n']} [{100*lo:.0f}–{100*hi:.0f}%]{inc}{ae}",20,hexrgb(C[m])))
+                # valid-trial basis (DEVIATIONS D1): API_ERROR (account out of credits) not in n, listed as +N
+                na=g.get('api_error_trials',0);nv=g.get('valid_n',g['n']);kv=g.get('valid_successes',g['successes']);e=g.get('expected')
+                st='' if e is None or g['n']>=e else (T(f'（已停 {g["n"]}/{e}，D1）',f' (stopped at {g["n"]} of {e}, D1)') if m=='AG' and (HOLD/f'w1_{suite}_AG.hold').exists() else T(f'（进行中 {g["n"]}/{e}）',f' (in progress, {g["n"]} of {e})'))
+                ae=T(f'，+{na} 个 API_ERROR',f', +{na} API_ERROR') if na else ''
+                if not nv:lines.append((f"{suite} {FC.mname(m)}: "+T('没有有效 trial','no valid trial')+f"{ae}{st}",20,hexrgb(C[m])));continue
+                lo,hi=g['valid_wilson95'] if na else g['wilson95']
+                lines.append((f"{suite} {FC.mname(m)}: {kv}/{nv} [{100*lo:.0f}–{100*hi:.0f}%]{ae}{st}",20,hexrgb(C[m])))
     if not PREVIEW:
         for m in METHODS:
             k=n=ae=0
             for key,g in S.items():
-                if key.startswith(f'S3/{m}/') and not key.endswith('/ALL'):k+=g['successes'];n+=g['n'];ae+=g.get('failure_reasons',{}).get('API_ERROR',0)
-            if n:lines.append((f"S3 {FC.mname(m)}: {k}/{n} "+T('（新指令，能力覆盖）','(new instructions, capability)')+(T(f'，含 {ae} 个 API_ERROR',f', incl. {ae} API_ERROR') if ae else ''),20,hexrgb(C[m])))
-        if any(g.get('failure_reasons',{}).get('API_ERROR',0) for g in S.values()):
-            lines.append((T('API_ERROR = OpenAI 账户额度用完（按预注册计为失败）','API_ERROR = OpenAI account out of credits (counted as failure, as preregistered)'),16,(240,160,150)))
+                if key.startswith(f'S3/{m}/') and not key.endswith('/ALL'):k+=g['successes'];n+=g.get('valid_n',g['n']);ae+=g.get('api_error_trials',0)
+            if n:lines.append((f"S3 {FC.mname(m)}: {k}/{n} "+T('（新指令，能力覆盖）','(new instructions, capability)')+(T(f'，+{ae} 个 API_ERROR',f', +{ae} API_ERROR') if ae else ''),20,hexrgb(C[m])))
+        if any(g.get('api_error_trials',0) for g in S.values()):
+            lines.append((T('有效 trial 口径：API_ERROR（OpenAI 账户额度用完，GPT 未作决策）不计入 n，单列 +N（DEVIATIONS D1）',
+                            'valid trials only: API_ERROR (OpenAI account out of credits, GPT made no decision) left out of n, listed as +N (DEVIATIONS D1)'),16,(240,160,150)))
     frames+=card(lines,4.)
     out=Path(a.out)/f"V3_{'preview_' if PREVIEW else ''}demo_{'EN' if FC.LANG=='en' else 'CN'}.mp4";n=write(iter(frames),out)
     out.with_suffix('.txt').write_text('\n'.join([f'{out.name} — v3 {"PREVIEW (development seeds 40100/40101, GPT gpt-6.2-sol, NOT formal results) " if PREVIEW else ""}demo ({n/FPS:.1f} s, {FPS} fps, H.264, 1280x720)',
