@@ -31,7 +31,9 @@ def main():
         xs=x+(j-1)*w;c=[S['cells'][f'{g}/{s}'] for s in SCENES]
         rate=[(k['successes']/k['n']) if k['n'] else np.nan for k in c]
         lo=[r-(k['wilson95'][0] if k['n'] else np.nan) for r,k in zip(rate,c)];hi=[(k['wilson95'][1] if k['n'] else np.nan)-r for r,k in zip(rate,c)]
-        ax[0].bar(xs,rate,w,color=COL[g],label=NAME[g]);ax[0].errorbar(xs,rate,yerr=[lo,hi],fmt='none',ecolor='#333',lw=.8,capsize=2)
+        nC=sum(k['n'] for k in c);api=sum(k.get('api_errors',0) for k in c)
+        lab=NAME[g]+(f' — stopped early: n={nC} valid, {api} API errors (GPT credit exhausted)' if api else '')
+        ax[0].bar(xs,rate,w,color=COL[g],label=lab);ax[0].errorbar(xs,rate,yerr=[lo,hi],fmt='none',ecolor='#333',lw=.8,capsize=2)
         for xi,k in zip(xs,c):ax[0].text(xi,.02,f"{k['n']}",ha='center',va='bottom',fontsize=6.5,color='white' if k['n'] and k['successes'] else '#333')
         ax[1].bar(xs,[k['overload_aborts'] for k in c],w,color=COL[g])
         for xi,k in zip(xs,c):
@@ -45,7 +47,7 @@ def main():
         ax[k].grid(axis='y',color='#e3e8ee',lw=.6);ax[k].set_axisbelow(True)
     ax[0].set_ylim(0,1.05);ax[2].set_ylim(bottom=0);ax[1].yaxis.get_major_locator().set_params(integer=True)
     ax[1].set_ylim(0,max(1,max(S['cells'][f'{g}/{s}']['overload_aborts'] for g in GROUPS for s in SCENES))*1.15)
-    fig.legend(*ax[0].get_legend_handles_labels(),loc='outside lower center',ncol=3,frameon=False,fontsize=8)
+    fig.legend(*ax[0].get_legend_handles_labels(),loc='outside lower center',ncol=2,frameon=False,fontsize=8)
     OUT.mkdir(parents=True,exist_ok=True)
     for ext in ('png','pdf','svg'):fig.savefig(OUT/f'{a.name}.{ext}',dpi=220 if ext=='png' else None)
     print(OUT/f'{a.name}.png')

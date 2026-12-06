@@ -37,7 +37,7 @@ def trial(d):
     return {'seed':r['seed'],'success':bool(r['success']),'failure_reason':r.get('failure_reason'),
             'overload':fr.split(':')[0] in OVERLOAD,'peak_N':r.get('peak_knife_force_N'),'mean_contact_N':mean_contact_force(d),
             'sim_s':r.get('sim_seconds'),'task_s':r.get('task_seconds',r.get('sim_seconds')),
-            'gpt_calls':(r.get('gpt') or {}).get('calls'),'gpt_latency_s':(r.get('gpt') or {}).get('latency_s_total'),
+            'gpt_calls':(r.get('gpt') or {}).get('calls'),'gpt_model':(r.get('gpt') or {}).get('model'),'gpt_latency_s':(r.get('gpt') or {}).get('latency_s_total'),
             'recoveries':r.get('recoveries'),'cuts':sum(1 for s in r.get('skills',[]) if s.get('skill')=='cut' and s.get('status')=='OK'),
             'posthoc':(r.get('posthoc_probe') or {}).get('status'),'git_commit':r.get('git_commit')}
 
@@ -75,7 +75,7 @@ def main():
     (root/'summary.json').write_text(json.dumps(S,indent=2)+'\n')
     L=[f'# Ablation G — summary (facts only; generated {S["created"]} by scripts/v3_ablation_summary.py)','',
        'Groups: A = rule flow + fixed feed (calibrated, `evidence/v3/calibration/fixed_feed/fixed_feed.json`); '
-       'B = rule flow + force-feedback admittance (= SM); C = GPT skill scheduling (gpt-6.2-sol) + same admittance (= AG). '
+       'B = rule flow + force-feedback admittance (= SM); C = GPT skill scheduling ('+(', '.join(sorted({t['gpt_model'] for T in cells.values() for t in T if t['gpt_model']})) or '–')+') + same admittance (= AG). '
        'Scenes and seeds: `evidence/v3/PREREGISTRATION.md` (G). Success = unified evaluator (oracle graph) and no method failure.','',
        'Mean contact force = mean right-wrist force norm over samples with knife-tissue contact (|material_force_z| > 0.05 N). '
        'Peak force: v2 step-convergence of the peak-force term failed (21.6 % > 15 %) — small peak differences are not evidence.','',
