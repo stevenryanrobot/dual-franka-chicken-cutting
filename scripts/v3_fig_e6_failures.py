@@ -108,15 +108,15 @@ def main():
             if not rep.get('skills') and m.startswith('DP'):axf.text(.99,.92,L('DP 没有技能（背景无分段）','DP has no skills (no bands)'),transform=axf.transAxes,ha='right',fontsize=8.5,color=MUTED)
         else:axf.axis('off');axf.text(.5,.5,L('无时间序列','no timeseries'),ha='center',color=MUTED,transform=axf.transAxes)
         cat=AGG.reason_key(rep.get('failure_reason'));ex=EXPLAIN.get(cat)
-        lines=[(f'{cat}  ({k} '+L(f'/ {nf} 个失败；共 {nt} trial)',f'of {nf} failures; {nt} trials)'),INK,'bold',11.5)]
-        if ex:lines.append((ex[1 if FC.LANG=='en' else 0],INK,'normal',10.5))
+        lines=[(cat,INK,'bold',11.5),(L(f'{k} / {nf} 个失败（共 {nt} 个 trial）',f'{k} of {nf} failures ({nt} trials)'),INK,'normal',10.5)]
+        if ex:lines+=[(x,INK,'normal',10.5) for x in (textwrap.wrap(ex[1],50) if FC.LANG=='en' else textwrap.wrap(ex[0],26))]
         lines.append((L('trial：','trial: ')+rep['_path'],MUTED,'normal',9))
         lines+= [(x,MUTED,'normal',9) for x in textwrap.wrap('result.json: '+str(rep.get('failure_reason')),58)[:4]]
         e=rep.get('eval',{});lines.append((L(f'评估器：有效块 {e.get("valid_pieces")}/{e.get("target_pieces")}，断链 {e.get("broken_links_total")}，额外肉条 {e.get("extra_strips")}',
                                               f'evaluator: valid pieces {e.get("valid_pieces")}/{e.get("target_pieces")}, broken links {e.get("broken_links_total")}, extra strips {e.get("extra_strips")}'),MUTED,'normal',9))
         yy=y0+rh*.8
         for txt,c,w,fs in lines:
-            fig.text(.70,yy,txt,fontsize=fs,color=c,fontweight=w,va='top');yy-=rh*(.13 if fs>10 else .1)
+            fig.text(.70,yy,txt,fontsize=fs,color=c,fontweight=w,va='top');yy-=rh*(.12 if fs>11 else (.095 if fs>10 else .085))
     from matplotlib.lines import Line2D
     fig.legend(handles=[Line2D([],[],color='#c0392b',lw=1.6,label=L('刀力（右腕力范数）','knife force (right wrist |F|)')),Line2D([],[],color='#2563a8',lw=1.6,label=L('压持力（左腕力范数）','hold force (left wrist |F|)'))],
                loc='upper right',bbox_to_anchor=(.99,1-.2/fig.get_size_inches()[1]),fontsize=10,frameon=False,ncol=2)
