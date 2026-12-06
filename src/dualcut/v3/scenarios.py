@@ -31,7 +31,10 @@ S2_KINDS=('slip_push_weak','slip_push_strong','lens_occlusion','lateral_offset',
           'push_occlusion_sync','bump_after_cut')
 # Strong push: calibrated on development seeds 40200-40219 (scripts/v3_calib_strong_push.py,
 # evidence/v3/calibration/strong_push/): slip (node-mean, +y) target 15-25 mm, > the 12 mm TISSUE_SLIP gate.
-STRONG_PUSH={'dist_push_force':None,'dist_push_duration':None}
+# Displacement-bounded hand push (cfg.dist_push_distance): commanded 30 mm in 0.3 s, force cap 8 N. Grid on
+# 40200-40209: actual node-mean peak slip 15.4-27.1 mm (median 19.7), all on the board and observable; constant-force
+# pulses were bimodal (meat flung off the board) - see evidence/v3/calibration/strong_push/SUPERSEDED_README.md.
+STRONG_PUSH={'dist_push_force':8.,'dist_push_duration':.3,'dist_push_distance':.030}
 WEAK_PUSH={'dist_push_force':2.5,'dist_push_duration':.2}
 
 def s2_overrides(kind,seed):
