@@ -1,0 +1,135 @@
+{
+  "method": "AG",
+  "planner": "gpt",
+  "suite": "dev_S3",
+  "scenario_kind": "I1_three_pieces",
+  "instruction_id": "I1_three_pieces",
+  "goal": "把鸡胸切成三段（两刀）",
+  "seed": 40300,
+  "overrides": {
+    "seed": 40300,
+    "position_jitter": 0.01,
+    "yaw_jitter": 0.15,
+    "knife_contact_always": 1,
+    "fl_mesh": "fillet_s2",
+    "fl_scale_x": 1.0274928231508431,
+    "fl_scale_y": 0.9638853654070422,
+    "fl_scale_z": 1.1290160955088073,
+    "tissue_friction": 0.9219551096938139,
+    "fl_k": 25.441497956057184,
+    "max_agent_steps": 48,
+    "max_episode_time": 240.0
+  },
+  "config_sha256": "74146760e715409cf73461113b80836431635f24bed39e46d0a57c2534e5d0c5",
+  "git_commit": "734270b306a5f5e143f9fbe88d90494298b1ad69+dirty",
+  "vision": "rgbd",
+  "controller": "force",
+  "success": false,
+  "eval": {
+    "task": "I1_three_pieces",
+    "success": false,
+    "graph_components": 1,
+    "mass_fractions": [
+      1.0000000000000002
+    ],
+    "valid_pieces": 1,
+    "target_pieces": 3,
+    "extra_strips": 0,
+    "cuts": [
+      {
+        "target_y_m": -0.018200797086742125,
+        "broken_links": 0,
+        "median_y_m": null,
+        "error_m": null
+      },
+      {
+        "target_y_m": 0.0348128980106452,
+        "broken_links": 0,
+        "median_y_m": null,
+        "error_m": null
+      }
+    ],
+    "cut_position_ok": false,
+    "cut_pos_tol_m": 0.008,
+    "broken_links_total": 0,
+    "graph_separated_2x15": false
+  },
+  "failure_reason": "OBSERVATION_UNCERTAIN",
+  "error": null,
+  "method_final_state": "ABORTED",
+  "method_verified": false,
+  "verify_log": [],
+  "recover_log": [],
+  "sim_seconds": 18.18000000000298,
+  "wall_seconds": 89.82509422200019,
+  "peak_knife_force_N": 0.4367817257905997,
+  "peak_knife_force_norm_N_physics": 2.1922322885032828,
+  "peak_hold_force_norm_N": 2.0223279544337522,
+  "hold_force_std_N": null,
+  "hold_force_mean_N": null,
+  "force_metrics": {
+    "peak_knife_force_norm_N_100Hz": 0.4367817257905997,
+    "contact_samples": 0
+  },
+  "recoveries": 0,
+  "skills": [
+    {
+      "skill": "observe",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 4.1680004869704135e-06,
+      "status": "OK",
+      "detail": "localized using rgbd",
+      "sim_time": 0.4000000000000003,
+      "state": "OBSERVED",
+      "reason": "dev script",
+      "response_id": null
+    },
+    {
+      "skill": "stabilize",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 4.829000317840837e-06,
+      "status": "OK",
+      "detail": "support force 0.70 N",
+      "sim_time": 7.64999999999848,
+      "state": "STABILIZED",
+      "reason": "dev script",
+      "response_id": null
+    },
+    {
+      "skill": "align",
+      "cut_position": 0.3333333333333333,
+      "sim_time_start": 7.64999999999848,
+      "decision_wall_s": 5.410000085248612e-06,
+      "status": "FAILED",
+      "detail": "OBSERVATION_UNCERTAIN: support side not visible",
+      "sim_time": 18.18000000000298,
+      "state": "PAUSED",
+      "reason": "dev script",
+      "response_id": null
+    },
+    {
+      "skill": "abort",
+      "cut_position": null,
+      "sim_time_start": 18.18000000000298,
+      "decision_wall_s": 9.126999430009164e-06,
+      "status": "OK",
+      "detail": "episode halted",
+      "sim_time": 18.18000000000298,
+      "state": "ABORTED",
+      "reason": "dev script",
+      "response_id": null
+    }
+  ],
+  "cuts_log": [],
+  "cuts_started": 1,
+  "video": null,
+  "gpt": {
+    "calls": 0,
+    "latency_s_total": 0.0,
+    "model": "script(dev-only)",
+    "note": "dev script, not a method"
+  },
+  "task_seconds": 18.18000000000298
+}

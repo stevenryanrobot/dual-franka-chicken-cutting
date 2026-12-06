@@ -86,10 +86,12 @@ def line_at_fraction(g,frac,pad_offset,table_z,band=.01,pad_half=.02):
     collides with it (development seed 40300, align(1/3): PLAN_FAILED
     left_arm_1/knife_blade), so "pad on the larger piece" is not used; the
     piece volumes are still reported.
-    Pad centre distance: min(pad_offset, max(MIN_PAD_OFFSET, support length/2)),
-    so the pad stays on a short support piece (dev seed 40300, I2 with the
-    default 40 mm on a ~53 mm piece: the pad hung over the end, slid instead
-    of dragging -> verify false negative, and the meat slid ~9 mm in the cut)."""
+    Pad centre distance: clip(support length / 2, MIN_PAD_OFFSET, pad_offset),
+    so on a short support piece the pad sits on the middle of the piece. Dev
+    seed 40300, I2 (~53 mm piece): 40 mm (pad over the end) and 38 mm both
+    gave a verify false negative (kerf 0.3 mm, pad slid instead of dragging)
+    and 7-9.5 mm cut error (meat slid in the cut); 30 mm gave a correct
+    verify and 1.3 mm."""
     c,d,n,u,pts=g['c'],g['d'],g['n'],g['u'],g['pts'];uf=g['lo']+float(frac)*(g['hi']-g['lo'])
     m=np.abs(u-uf)<band
     if m.sum()<20:raise ObservationError('OBSERVATION_UNCERTAIN: requested cut line region not visible')
@@ -105,7 +107,7 @@ def line_at_fraction(g,frac,pad_offset,table_z,band=.01,pad_half=.02):
     vl=float(h[(u>=left_b)&(u<uf)].sum());vr=float(h[(u>uf)&(u<=right_b)].sum())
     side=1. if uf-left_b>=MIN_SUPPORT_LEN else -1.
     slen=float(uf-left_b) if side>0 else float(right_b-uf)
-    pad_offset=float(min(pad_offset,max(MIN_PAD_OFFSET,slen/2)))
+    pad_offset=float(np.clip(slen/2,MIN_PAD_OFFSET,pad_offset))
     uu=(pts[:,:2]-center)@n*side
     pm=(uu<-(pad_offset-pad_half))&(uu>-(pad_offset+pad_half))
     support=float(np.percentile(pts[pm,2],90)) if pm.sum()>=20 else surface
@@ -336,6 +338,7 @@ class SkillExecutor:
 
     def do_align(self,cut_position=None):
         if cut_position is not None:return self.align_at(cut_position)
+        self.param_track=False
         if self.c.tissue_model=='fillet':self.refresh_fillet_line();o=self.observation
         else:
             # Re-observe after material compression to refresh surface height.
@@ -346,6 +349,50 @@ class SkillExecutor:
         if self.c.tissue_model=='fillet':self.refresh_fillet_line()
         else:self.observation=observe(self.sim,self.vision)
         self.state='ALIGNED';return 'knife aligned'
+
+    SMALL_PIECE_FRAC=.25
+
+    def _excluded_side(self):
+        """+1: exclude the -n (left) side of the line from tracking, -1: the +n
+        (right) side, 0: track all visible meat (v2 behaviour). A side is
+        excluded only when the crossed piece on it is small (< 25 % of the
+        crossed volume, e.g. a tip trim): such a piece moves freely as it is
+        cut off."""
+        cp=self.cut_plan or {}
+        vl,vr=cp.get('piece_volume_left'),cp.get('piece_volume_right')
+        if not vl or not vr:return 0.
+        if vl/(vl+vr)<self.SMALL_PIECE_FRAC:return 1.
+        if vr/(vl+vr)<self.SMALL_PIECE_FRAC:return -1.
+        return 0.
+
+    def _support_points(self,pts,L):
+        """Visible meat used for slip / lateral tracking on a parameterised line."""
+        side=self._excluded_side()
+        if side==0.:return pts
+        _,n,_=seam_frame(L,self.c.align_yaw)
+        return pts[((pts[:,:2]-np.array(L.center))@n)*side>-.008]
+
+    def _meat_points_now(self):
+        if self.vision=='rgbd':return observe_meat_points(self.sim)
+        p,_=self.sim.nodes();return p[p[:,2]>np.percentile(p[:,2],40)]
+
+    def refresh_param_line(self):
+        """Parameterised line: like refresh_fillet_line, but slip / lateral
+        tracking ignores a SMALL piece being cut off (< 25 % of the crossed
+        volume): it moves freely (tip trim, dev seed 40300: the whole-meat
+        visible centroid moved > 12 mm -> repeated TISSUE_SLIP while the held
+        meat moved ~7 mm). Otherwise all visible meat is tracked as in v2
+        (tracking only one side changed the 1/3 cuts: kerf 0.8 mm, verify
+        false negative; the pad side alone is hidden by the pad).
+        If the line band is hidden after the pad is placed, the surface height
+        from the unoccluded observe is kept (dev seed 40300, I1 second line)."""
+        pts=self._meat_points_now();L=self.line_obs
+        try:surf=fillet_line_surface(pts,L.center,L.direction);self.param_surface_fallback=False
+        except ObservationError:surf=L.surface_z;self.param_surface_fallback=True
+        sup=self._support_points(pts,L)
+        if len(sup)<50:raise ObservationError('OBSERVATION_UNCERTAIN: tracked side of the line not visible')
+        self.track_ref=sup[:,:2].mean(0)
+        self.observation=replace(L,surface_z=surf,timestamp=float(self.sim.data.time))
 
     def align_at(self,frac):
         """align(cut_position): knife over a line across the observed long axis
@@ -365,17 +412,23 @@ class SkillExecutor:
         want=np.array(o.center)-o.support_offset*n
         moved=False
         if not self.holding or self.hold_ref is None or np.linalg.norm(self.hold_ref[:2]-want)>.005:
-            # knife up and away first (the pad may have to pass under it)
+            # knife up, then parked on its own (+y) side beyond the new line, so
+            # that neither the pad nor the knife crosses over the other arm (a
+            # knife retracted over the previous cut crossed the left arm's
+            # wrist on the way to a second line: dev seed 40300, I1 align(2/3))
             kp,_=s.right.pose()
-            if kp[2]<self.c.table_z+.10:self.move(s.right,[kp[0],kp[1],self.c.table_z+.11],duration=1.5)
+            if kp[2]<self.c.table_z+.10:self.move(s.right,[kp[0],kp[1],self.c.table_z+.11],duration=1.5);kp,_=s.right.pose()
+            park_y=min(o.center[1]+.12,.17)
+            if kp[1]<park_y-.01:self.move(s.right,[kp[0],park_y,max(kp[2],self.c.table_z+.19)],duration=2.)
             f=self._place_support(o);moved=True
         self.cut_plan=info
-        self.refresh_fillet_line();o=self.observation
+        self.refresh_param_line();o=self.observation
         _,_,yaw=seam_frame(o,self.c.align_yaw)
         kp,_=s.right.pose();top=max(kp[2],o.surface_z+.06)
         self.move(s.right,[o.center[0],o.center[1],top],rotation=rot_z(yaw))
         self.move(s.right,[o.center[0],o.center[1],o.surface_z+.025],rotation=rot_z(yaw))
-        self.refresh_fillet_line()
+        self.refresh_param_line()
+        self.param_track=True
         self.state='ALIGNED'
         return (f"knife aligned at cut_position {self.cut_position:.3f} of the observed long axis (from the left end); "
                 f"support pad on the {'left' if o.support_offset>0 else 'right'} side"+(' (re-placed)' if moved else '')
@@ -403,7 +456,16 @@ class SkillExecutor:
                 seed=q
         s.cut_enabled=True;on_bottom=0
         for j in range(round(self.c.cut_timeout/self.dt)):
-            if j%max(1,self.c.control_hz//self.c.camera_hz)==0:
+            if j%max(1,self.c.control_hz//self.c.camera_hz)==0 and getattr(self,'param_track',False):
+                # parameterised line: track the held (support-side) piece (see refresh_param_line)
+                sup=self._support_points(self._meat_points_now(),self.line_obs)
+                if len(sup)<50:raise ObservationError('OBSERVATION_UNCERTAIN: tracked side of the line not visible')
+                shift=float((sup[:,:2].mean(0)-self.track_ref)@n)*n
+                latest=replace(self.line_obs,center=(np.array(self.line_obs.center)+shift).tolist(),surface_z=o.surface_z,timestamp=float(s.data.time))
+                if abs(float((np.array(latest.center)-c0)@n))>.012:raise SimulationError('TISSUE_SLIP')
+                o=latest;self.observation=latest
+                self.observation_log.append(latest.dump())
+            elif j%max(1,self.c.control_hz//self.c.camera_hz)==0:
                 latest=observe(s,self.vision)
                 if self.c.tissue_model=='fillet':
                     # relative to the same-occlusion reference view (see refresh_fillet_line)

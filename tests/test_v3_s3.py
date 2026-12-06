@@ -55,7 +55,9 @@ def test_support_side_left_unless_left_part_too_short():
     assert info['support_side']=='left' and L.support_offset==pytest.approx(.040)
     L,info=line_at_fraction(g,1/3,.040,TABLE)                    # 60 mm on the left: pad stays on the left-arm side
     assert info['support_side']=='left' and info['piece_volume_right']>info['piece_volume_left']
-    assert L.support_offset==pytest.approx(.030,abs=1e-3)                  # short piece: pad centre on the piece (60/2 -> 30 mm)
+    assert L.support_offset==pytest.approx(.030,abs=1e-3)                  # 60 mm piece: pad on its middle (60/2 = 30 mm)
+    L,info=line_at_fraction(g,.6,.040,TABLE)                     # 108 mm piece: default 40 mm
+    assert info['support_side']=='left' and L.support_offset==pytest.approx(.040)
     L,info=line_at_fraction(g,.5,.040,TABLE);assert L.support_offset==pytest.approx(.040)   # long piece: default distance
     L,info=line_at_fraction(g,.15,.040,TABLE)                    # 27 mm left end: too short, pad on the right
     assert info['support_side']=='right' and L.support_offset==pytest.approx(-.040)
@@ -179,8 +181,12 @@ def test_formal_trial_lists_match_preregistered_ranges():
     s1=formal_trials('S1','SM');assert [t['seed'] for t in s1]==list(range(70000,70030))
     s3a=formal_trials('S3','AG');s3s=formal_trials('S3','SM')
     assert len(s3a)==30 and len(s3s)==9
-    assert [t['seed'] for t in s3s]==[72100,72101,72102,72200,72201,72202,72300,72301,72302]
+    assert sorted(t['seed'] for t in s3s)==[72100,72101,72102,72200,72201,72202,72300,72301,72302]
+    assert [t['seed'] for t in s3s][:3]==[72100,72200,72300]                        # rotation
+    assert sorted(t['seed'] for t in formal_trials('S3','SM',2))==[72110,72111,72112,72210,72211,72212,72310,72311,72312]
+    assert [t['seed'] for t in formal_trials('S1','SM',2)][:2]==[70100,70101]
     assert all(t['overrides']['max_agent_steps']==48 for t in s3a)
     if STRONG_PUSH['dist_push_force'] is not None:
         s2=formal_trials('S2','AG');assert len(s2)==40
         assert [t['seed'] for t in s2 if t['kind']==S2_KINDS[7]]==list(range(71700,71705))
+        assert [t['seed'] for t in formal_trials('S2','AG',3) if t['kind']==S2_KINDS[1]]==list(range(71120,71125))

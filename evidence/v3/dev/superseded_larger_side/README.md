@@ -1,0 +1,1 @@
+Tracking the larger crossed piece only: I3 success (errors 0.7/3.2 mm); I1/I2 cut at 1/3 accurate (1.2 mm) but verify kerf 0.8 mm -> NOT separated (I2 RELEASED_UNVERIFIED; scripted I1 continued and produced an 8 % strip). Replaced by: whole visible meat, excluding only a small (<25 %) cut-off piece.

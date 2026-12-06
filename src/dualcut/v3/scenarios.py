@@ -90,17 +90,27 @@ def s3_overrides(instruction_id,seed):
 S3_ORDER=('I1_three_pieces','I2_cut_at_third','I3_trim_tip_then_halve')   # instruction j = index+1
 S3_SEEDS_PER={'AG':10,'SM':3,'DPstate':3,'DPimage':3}
 
-def formal_trials(suite,method):
-    """Formal (suite, kind, seed) list; identical scenes for every method."""
+def formal_seeds(suite,idx,round_k=1):
+    """PREREGISTRATION §1b: seeds of test round k (k = 1, 2, ...). idx = S2 class c (0..7) or S3 instruction j (1..3)."""
+    if suite=='S1':return [70000+100*(round_k-1)+i for i in range(30)]
+    if suite=='S2':return [71000+100*idx+10*(round_k-1)+i for i in range(5)]
+    if suite=='S3':return [72000+100*idx+10*(round_k-1)+i for i in range(10)]
+    raise ValueError(suite)
+
+def formal_trials(suite,method,round_k=1):
+    """Formal (suite, kind, seed) list of test round k; identical scenes for every method. Ordered by seed index
+    first, then class/instruction (rotation: every cell gets its first seeds before any cell gets later ones)."""
     from .agentic import GOAL_HALVES
     if suite=='S1':
-        return [{'suite':'S1','kind':'normal','seed':s,'instruction_id':'halves','goal':GOAL_HALVES,'overrides':train_overrides(s)}
-                for s in range(70000,70030)]
+        return [{'suite':'S1','kind':'normal','seed':s,'round':round_k,'instruction_id':'halves','goal':GOAL_HALVES,'overrides':train_overrides(s)}
+                for s in formal_seeds('S1',0,round_k)]
     if suite=='S2':
-        return [{'suite':'S2','kind':k,'seed':s,'instruction_id':'halves','goal':GOAL_HALVES,'overrides':s2_overrides(k,s)}
-                for i,k in enumerate(S2_KINDS) for s in range(71000+100*i,71000+100*i+5)]
-    if suite=='S3':
+        T=[{'suite':'S2','kind':k,'seed':s,'round':round_k,'instruction_id':'halves','goal':GOAL_HALVES,'overrides':s2_overrides(k,s),'_i':i}
+           for c,k in enumerate(S2_KINDS) for i,s in enumerate(formal_seeds('S2',c,round_k))]
+    elif suite=='S3':
         n=S3_SEEDS_PER[method]
-        return [{'suite':'S3','kind':k,'seed':s,'instruction_id':k,'goal':S3_INSTRUCTIONS[k],'overrides':s3_overrides(k,s)}
-                for j,k in enumerate(S3_ORDER,1) for s in range(72000+100*j,72000+100*j+n)]
-    raise ValueError(suite)
+        T=[{'suite':'S3','kind':k,'seed':s,'round':round_k,'instruction_id':k,'goal':S3_INSTRUCTIONS[k],'overrides':s3_overrides(k,s),'_i':i}
+           for j,k in enumerate(S3_ORDER,1) for i,s in enumerate(formal_seeds('S3',j,round_k)[:n])]
+    else:raise ValueError(suite)
+    T.sort(key=lambda t:t.pop('_i'))          # stable: within a seed index, class/instruction order
+    return T

@@ -1,0 +1,1 @@
+Scripted dev runs before: knife parked on its +y side before re-placing the pad (I1 align(2/3) PLAN_FAILED: knife crossing the left arm), pad offset clip(len-15mm,30,40mm). I2 here succeeded (pad 30 mm, error 1.3 mm).

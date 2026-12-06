@@ -1,0 +1,1 @@
+Tracking the pad (support) side: I3 success (tip trim, kerf 9.5 mm); I1/I2 align(1/3) OBSERVATION_UNCERTAIN (the pad hides the ~53 mm support piece). Replaced by tracking the side of the larger crossed piece.

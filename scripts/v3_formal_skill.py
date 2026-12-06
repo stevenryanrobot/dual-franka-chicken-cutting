@@ -4,8 +4,9 @@
      'systemd-run --user --scope -p MemoryMax=30G .venv/bin/python scripts/v3_formal_skill.py --suite S3 --method AG --workers 6'
 
 Seeds (evidence/v3/PREREGISTRATION.md §3; dualcut.v3.scenarios.formal_trials is the same list):
-  S1 70000-70029; S2 class k (S2_KINDS order, k=0..7) 71000+100k .. +4; S3 instruction j (j=1..3) 72000+100j .. +9
-  (SM: first 3 seeds of each instruction).
+  test round k (--round, default 1): S1 70000+100(k-1)+i (i<30); S2 class c (S2_KINDS order) 71000+100c+10(k-1)+i
+  (i<5); S3 instruction j (j=1..3) 72000+100j+10(k-1)+i (i<10; SM: first 3). Trials run in rotation (seed index first).
+  AG uses gpt-6-astra (refuses another OPENAI_MODEL).
 Rules (V3_DESIGN §8.1/8.3):
   * refuses to run unless PREREGISTRATION.md is committed and the code tree is clean (git_commit without +dirty);
   * idempotent: a trial with result.json is skipped; a leftover <trial>.tmp/ (interrupted, no result) is deleted and
@@ -35,9 +36,11 @@ def preflight(allow_unregistered=False):
         sys.exit('REFUSED: tracked files are modified (dirty tree); run from a clean checkout/worktree')
     return git('rev-parse','HEAD')
 
-def trials(suite,method,kinds=None):
+FORMAL_MODEL='gpt-6-astra'
+
+def trials(suite,method,kinds=None,round_k=1):
     from dualcut.v3.scenarios import formal_trials
-    return [t for t in formal_trials(suite,method) if not kinds or t['kind'] in kinds]
+    return [t for t in formal_trials(suite,method,round_k) if not kinds or t['kind'] in kinds]
 
 def run_trial(t,method,out_root):
     from dualcut.v3.skill_episode import run_skill_episode
@@ -50,7 +53,7 @@ def run_trial(t,method,out_root):
     with contextlib.redirect_stdout(buf):
         r=run_skill_episode(t['overrides'],tmp,planner={'SM':'rule','AG':'gpt'}[method],suite=t['suite'],scenario_kind=t['kind'],
                             instruction_id=t['instruction_id'],goal=t['goal'],video=True,gpt_tag=f'formal/{rel}',
-                            posthoc=True,video_path=vtmp,ts_gzip=True,extra={'trial_path':str(rel)})
+                            posthoc=True,video_path=vtmp,ts_gzip=True,extra={'trial_path':str(rel),'test_round':t['round']})
     (tmp/'console.txt').write_text(buf.getvalue())
     vfinal=VIDEOS/rel/'overview.mp4'
     if vfinal.parent.exists():shutil.rmtree(vfinal.parent)
@@ -63,17 +66,45 @@ def run_trial(t,method,out_root):
     return {'trial':str(rel),'skipped':False,'success':r['success'],'failure_reason':r['failure_reason'],
             'gpt_calls':(r.get('gpt') or {}).get('calls')}
 
+def excerpt(trial_dir,out_md):
+    """E8: readable excerpt of a real GPT tool-call record (gpt_trace.json of one trial)."""
+    d=Path(trial_dir);tr=json.loads((d/'gpt_trace.json').read_text());res=json.loads((d/'result.json').read_text())
+    skills={(round(e['sim_time_start'],2),e['skill']):e for e in res['skills']}
+    L=[f"# GPT 工具调用记录节选 — {res['suite']} / {res['scenario_kind']} / seed {res['seed']}",'',
+       f"- 指令（goal，原文）：{tr['goal']}",f"- 模型：{tr['model']}；instructions sha256 `{tr['instructions_sha256'][:12]}…`",
+       f"- 结果（统一评估器）：success={res['success']}，failure_reason={res['failure_reason']}，有效块 {res['eval']['valid_pieces']}/{res['eval']['target_pieces']}，"
+       f"额外肉条 {res['eval']['extra_strips']}",
+       f"- GPT 调用 {res['gpt']['calls']} 次，总延迟 {res['gpt']['latency_s_total']:.1f} s（占任务时间 {100*(res['gpt'].get('latency_frac_of_task') or 0):.0f} %），"
+       f"token 入/出 {res['gpt']['input_tokens']}/{res['gpt']['output_tokens']}，"+(f"估算费用 ${res['gpt']['cost_usd_est']:.3f}" if res['gpt'].get('cost_usd_est') is not None else '费用未估算（无核实价格）')+f"，非法选择 {res['gpt']['illegal_choices']}",
+       f"- 源文件：`{d}/gpt_trace.json`（未改动；本表只做排版）",'',
+       '| # | 仿真时间 s | 状态 | 技能 (cut_position) | 理由（模型原话） | 延迟 s | 执行结果 |','|---|---|---|---|---|---|---|']
+    k=0
+    for c in tr['calls']:
+        if c['kind']!='decision':
+            L.append(f"|  | {c.get('sim_time')} | | API 错误 {c.get('error_type')} | | {c.get('latency_s',0):.2f} | 重试 |");continue
+        k+=1;cp='' if c.get('cut_position') is None else f" ({c['cut_position']:.3f})"
+        e=skills.get((round(c['sim_time'] or 0,2),c['skill']))
+        outcome='**被拒绝**：'+c['rejection'][:80] if c['illegal'] else (f"{e['status']}：{e['detail'][:90]}" if e else '')
+        L.append(f"| {k} | {c['sim_time']:.2f} | {c['state']} | {c['skill']}{cp} | {(c.get('reason') or '').replace('|','/')} | {c['latency_s']:.2f} | {outcome.replace('|','/')} |")
+    Path(out_md).write_text('\n'.join(L)+'\n');print('wrote',out_md)
+
 def main():
+    if len(sys.argv)==4 and sys.argv[1]=='--excerpt':excerpt(sys.argv[2],sys.argv[3]);return
     a=argparse.ArgumentParser();a.add_argument('--suite',choices=['S1','S2','S3'],required=True)
     a.add_argument('--method',choices=['SM','AG'],required=True);a.add_argument('--kinds',nargs='*')
+    a.add_argument('--round',type=int,default=1,help='test round k (PREREGISTRATION §1b)')
     a.add_argument('--workers',type=int,default=4);a.add_argument('--out-root',default=str(REPO/'evidence/v3/formal'))
     a.add_argument('--list',action='store_true',help='print the trial list and exit (no simulation)');a=a.parse_args()
-    T=trials(a.suite,a.method,a.kinds)
+    T=trials(a.suite,a.method,a.kinds,a.round)
     if a.list:
-        for t in T:print(t['suite'],t['kind'],t['seed'])
+        for t in T:print(t['suite'],t['kind'],t['seed'],'round',t['round'])
         print(len(T),'trials');return
+    if a.method=='AG':
+        m=os.environ.get('OPENAI_MODEL') or FORMAL_MODEL
+        if m!=FORMAL_MODEL:sys.exit(f'REFUSED: formal AG model must be {FORMAL_MODEL} (OPENAI_MODEL={m})')
+        os.environ['OPENAI_MODEL']=FORMAL_MODEL
     commit=preflight();out_root=Path(a.out_root);out_root.mkdir(parents=True,exist_ok=True)
-    if a.workers>10:sys.exit('cut_w1 limit: <= 10 simulation processes')
+    if a.workers>12:sys.exit('cut_w1 limit: <= 12 simulation processes')
     print(f'{time.strftime("%F %T")} {a.suite}/{a.method}: {len(T)} trials, commit {commit}, out {out_root}',flush=True)
     stop=False
     with ProcessPoolExecutor(a.workers) as ex:

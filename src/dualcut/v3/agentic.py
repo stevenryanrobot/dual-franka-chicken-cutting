@@ -32,13 +32,18 @@ BUDGET_WARN=3000
 MAX_ILLEGAL=3
 API_ATTEMPTS=3
 BACKOFF_S=(1.,2.,4.)
-DEFAULT_MODEL='gpt-6.2-sol'
+DEFAULT_MODEL='gpt-6-astra'      # user, 12-05 late addition 2: formal model (preview used gpt-6.2-sol)
 
 # USD per 1M tokens, standard tier, short context (<=272K input).
 # Source: https://developers.openai.com/api/docs/pricing (row "gpt-6.2-sol":
 # input $2.00, output $10.00, cached input $0.10), read 2026-12-05.
 PRICES={'gpt-6.2-sol':{'input':2.00,'cached_input':0.10,'output':10.00,
-                       'source':'developers.openai.com/api/docs/pricing, read 2026-12-05','verified':True}}
+                       'source':'developers.openai.com/api/docs/pricing, read 2026-12-05','verified':True},
+        # gpt-6-astra standard tier: input $10.00, cached input $1.00, output $50.00 per 1M tokens (pricing page and
+        # developers.openai.com/api/docs/models/gpt-6-astra, read 2026-12-05). Cache writes ($12.50/M) are not
+        # reported separately in usage and are not included in the estimate.
+        'gpt-6-astra':{'input':10.00,'cached_input':1.00,'output':50.00,
+                       'source':'developers.openai.com/api/docs/pricing + /models/gpt-6-astra, read 2026-12-05 (cache writes not included)','verified':True}}
 
 GOAL_HALVES='把鸡胸横着切成两半'
 
@@ -66,7 +71,8 @@ Skills:
 - align: place the knife above a cut line. cut_position=null: default line across the long axis through the middle of the
   visible meat. cut_position=f in [0,1]: line across the observed long axis at fraction f of the observed length, measured
   from the LEFT end (world -y end, snapshot meat_geometry.long_axis_left_end_xy_m) toward the right end, using the latest
-  observe; the support pad is re-placed automatically next to that line on the larger piece. On a re-cut pass, null or the
+  observe; the support pad is re-placed automatically next to that line on its left side (on the right only if less than
+  45 mm of the piece lies left of the line). On a re-cut pass, null or the
   same position (within 0.05) follows the executed cut exactly.
 - cut: bounded force-controlled sawing stroke along the aligned line; ending a stroke does not mean the meat is separated.
 - retract: lift the knife clear.
