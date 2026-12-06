@@ -41,7 +41,10 @@ def trial(d):
             'recoveries':r.get('recoveries'),'cuts':sum(1 for s in r.get('skills',[]) if s.get('skill')=='cut' and s.get('status')=='OK'),
             'posthoc':(r.get('posthoc_probe') or {}).get('status'),'git_commit':r.get('git_commit')}
 
-def stats(T):
+def stats(T_all):
+    # API_ERROR trials (OpenAI credit exhausted from 02:21:45, boss DECISION 02:40) are kept and counted, but are not in
+    # the success denominator.
+    api=[t for t in T_all if (t['failure_reason'] or '').split(':')[0]=='API_ERROR'];T=[t for t in T_all if t not in api]
     n=len(T);k=sum(t['success'] for t in T);lo,hi=wilson(k,n)
     def med(key):
         v=[t[key] for t in T if t[key] is not None];return float(np.median(v)) if v else None
@@ -50,7 +53,7 @@ def stats(T):
     reasons={}
     for t in T:
         if not t['success']:reasons[t['failure_reason'] or 'EVAL_FAILED']=reasons.get(t['failure_reason'] or 'EVAL_FAILED',0)+1
-    return {'n':n,'successes':k,'wilson95':[lo,hi],'overload_aborts':sum(t['overload'] for t in T),'failure_reasons':reasons,
+    return {'n':n,'api_errors':len(api),'api_error_seeds':[t['seed'] for t in api],'n_with_results':len(T_all),'successes':k,'wilson95':[lo,hi],'overload_aborts':sum(t['overload'] for t in T),'failure_reasons':reasons,
             'peak_knife_N_median':med('peak_N'),'peak_knife_N_max':max([t['peak_N'] for t in T if t['peak_N'] is not None],default=None),
             'mean_contact_knife_N_mean':mean('mean_contact_N'),'sim_s_median':med('sim_s'),'task_s_median':med('task_s'),
             'recoveries_total':sum(t['recoveries'] or 0 for t in T),'cut_strokes_mean':mean('cuts'),
@@ -67,7 +70,7 @@ def main():
             T=[trial(d) for d in sorted((root/g/s).glob('seed_*')) if (d/'result.json').exists() and not d.name.endswith('.tmp')]
             cells[(g,s)]=T;allT.setdefault(g,[]).extend(T)
     S={'created':time.strftime('%F %T %Z'),'root':str(root.relative_to(REPO)) if root.is_relative_to(REPO) else str(root),
-       'cells':{f'{g}/{s}':{**stats(T),'trials':T} for (g,s),T in cells.items()},'groups':{g:stats(T) for g,T in allT.items()}}
+       'cells':{f'{g}/{s}':{**stats(T),'trials':[t for t in T if (t['failure_reason'] or '').split(':')[0]!='API_ERROR'],'api_error_trials':[t for t in T if (t['failure_reason'] or '').split(':')[0]=='API_ERROR']} for (g,s),T in cells.items()},'groups':{g:stats(T) for g,T in allT.items()}}
     commits=sorted({t['git_commit'] for T in cells.values() for t in T});S['git_commits']=commits
     (root/'summary.json').write_text(json.dumps(S,indent=2)+'\n')
     L=[f'# Ablation G — summary (facts only; generated {S["created"]} by scripts/v3_ablation_summary.py)','',
@@ -76,15 +79,18 @@ def main():
        'Scenes and seeds: `evidence/v3/PREREGISTRATION.md` (G). Success = unified evaluator (oracle graph) and no method failure.','',
        'Mean contact force = mean right-wrist force norm over samples with knife-tissue contact (|material_force_z| > 0.05 N). '
        'Peak force: v2 step-convergence of the peak-force term failed (21.6 % > 15 %) — small peak differences are not evidence.','',
+       'n = valid trials (success denominator). API_ERROR = trials whose GPT requests failed: the OpenAI account credit was exhausted '
+       'from 02:21:45 EST (HTTP 429 insufficient_quota); per the boss DECISION of 02:40 they are kept and listed, not counted in n, and no '
+       'further group-C trials were run. Cells with n < 10 are marked in progress / stopped.','',
        f'Code commits: {", ".join(c or "?" for c in commits) or "–"}','',
-       '| Group | Scene | n | Success | Wilson 95% | Overload ABORT | Other failures | Peak knife F median / max (N) | Mean contact F (N) | Sim time median (s) | Task time median (s) | GPT calls |',
-       '|---|---|---:|---:|---|---:|---|---|---:|---:|---:|---:|']
+       '| Group | Scene | n | API_ERROR (excl.) | Success | Wilson 95% | Overload ABORT | Other failures | Peak knife F median / max (N) | Mean contact F (N) | Sim time median (s) | Task time median (s) | GPT calls |',
+       '|---|---|---:|---:|---:|---|---:|---|---|---:|---:|---:|---:|']
     for g in G_GROUPS:
         for s in list(G_SCENES)+['ALL']:
             st=S['groups'][g] if s=='ALL' else S['cells'][f'{g}/{s}']
-            n=st['n'];tag='' if s=='ALL' or n>=G_N else f' (in progress {n}/{G_N})'
+            n=st['n'];tag='' if s=='ALL' or n>=G_N else (f' (stopped: {n}/{G_N}, GPT credit exhausted)' if g=='C' else f' (in progress {n}/{G_N})')
             other={k:v for k,v in st['failure_reasons'].items() if k.split(':')[0] not in OVERLOAD}
-            w=st['wilson95'];L.append(f"| {LABEL[g] if s=='G_nominal' else g} | {'**all scenes**' if s=='ALL' else s}{tag} | {n} | {st['successes']}/{n} | "
+            w=st['wilson95'];L.append(f"| {LABEL[g] if s=='G_nominal' else g} | {'**all scenes**' if s=='ALL' else s}{tag} | {n} | {st['api_errors']} | {st['successes']}/{n} | "
                  f"{'–' if w[0] is None else f'{w[0]:.2f}–{w[1]:.2f}'} | {st['overload_aborts']} | "
                  f"{', '.join(f'{k} ×{v}' for k,v in other.items()) or '–'} | {f(st['peak_knife_N_median'])} / {f(st['peak_knife_N_max'])} | "
                  f"{f(st['mean_contact_knife_N_mean'])} | {f(st['sim_s_median'],1)} | {f(st['task_s_median'],1)} | {st['gpt_calls_total'] if st['gpt_calls_total'] is not None else '–'} |")
