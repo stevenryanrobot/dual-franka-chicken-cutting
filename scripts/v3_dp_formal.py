@@ -42,7 +42,16 @@ def trials(suite,dev=False):
         for j,ins in enumerate(SC.S3_INSTRUCTIONS,start=1):
             out+=[(ins,s,SC.s3_overrides(ins,s),ins) for s in range(72000+100*j,72000+100*j+S3_PER_INSTRUCTION)]
     else:raise ValueError(suite)
-    return out
+    # PREREGISTRATION §7c: round-robin over cells (1st seed of every cell, then the 2nd, ...),
+    # cells and seeds in the preregistered order -> any cut-off leaves cell N within 1 of each other.
+    cells=[];rank={}
+    for t in out:
+        if t[0] not in rank:rank[t[0]]=0;cells.append(t[0])
+        rank[t[0]]+=1
+    pos={};keyed=[]
+    for t in out:
+        i=pos.get(t[0],0);pos[t[0]]=i+1;keyed.append(((i,cells.index(t[0])),t))
+    return [t for _,t in sorted(keyed,key=lambda x:x[0])]
 
 def one(job):
     import torch;torch.set_num_threads(1)
@@ -88,5 +97,5 @@ if __name__=='__main__':
     print(f'{a.method} {a.suite}: {len(jobs)} trials to run (code {ROOT}, checkpoint {sel["file"]})',flush=True);t=time.perf_counter()
     if jobs:
         with get_context('spawn').Pool(a.workers,maxtasksperchild=2) as pool:
-            res=list(pool.imap_unordered(one,jobs))
+            res=list(pool.imap(one,jobs,chunksize=1))      # submitted in the round-robin order
         print(f'done: {sum(res)}/{len(res)} successes in this invocation, {time.perf_counter()-t:.0f}s',flush=True)
