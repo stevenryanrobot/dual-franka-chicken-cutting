@@ -27,7 +27,7 @@ def main():
     setup_font();z=np.load(SRC/'state.npz');info=json.loads((SRC/'done.json').read_text())
     E=z['edges'];X=z['local_rest']*1000;D=z['damage'];cosf=z['cos_fiber'];fib=z['fiber_local'];t=z['t'];k=z['k'];gc=z['gc']
     n=len(X);final=D[-1];broken=final>=1;mass=z['node_mass']
-    P=lambda Q:np.c_[Q[...,1],Q[...,0]]       # plot: long axis (local y) horizontal, local x vertical
+    P=lambda Q:np.stack([Q[...,1],Q[...,0]],-1)       # plot: long axis (local y) horizontal, local x vertical
     fig=plt.figure(figsize=(17,9.6));fig.patch.set_facecolor('white')
     fig.suptitle('材料连接模型：四面体边 = 可损伤连接（真实网格与真实回合数据 + 示意标注）',fontsize=18,fontweight='bold',color=INK,y=.975)
     fig.text(.5,.93,f'网格 fillet_v1（P1 回放，缩放后）：{n} 节点、{len(E)} 条连接；本回合切断 {int(broken.sum())} 条（{100*broken.mean():.1f}%）',
@@ -60,11 +60,11 @@ def main():
     for e in info['events']:
         if e['skill']=='cut':axb.axvspan(e['t_start'],e['t_end'],color='#f7d2d0',lw=0,zorder=0)
     ce=[e for e in info['events'] if e['skill']=='cut'][0]
-    axb.text((ce['t_start']+ce['t_end'])/2,nb.max()*.5,'切割技能（刀在肉里）',ha='center',fontsize=10.5,color='#a33')
+    axb.text(ce['t_start']+.3,nb.max()*.85,'切割技能\n（刀在肉里）',ha='left',va='center',fontsize=10.5,color='#a33')
     axb.set_xlabel('仿真时间 (s)',fontsize=11);axb.set_ylabel('已断连接数',fontsize=11);axb.tick_params(labelsize=10)
     axb.set_xlim(0,t[-1]);axb.set_title('B  损伤只在刀刃扫过时累积（刀外的连接不断）',fontsize=13,loc='left',color=INK)
     # ---------- C: one tetrahedron = 6 links (schematic)
-    axc=fig.add_axes([.62,.56,.17,.31]);axc.axis('off');axc.set_xlim(-.15,1.15);axc.set_ylim(-.2,1.15)
+    axc=fig.add_axes([.62,.58,.17,.29]);axc.axis('off');axc.set_xlim(-.15,1.15);axc.set_ylim(-.2,1.15)
     V=np.array([[.05,.08],[.95,.18],[.5,1.],[.6,.45]])
     pairs=[(0,1),(0,2),(1,2),(0,3),(1,3),(2,3)]
     for i,(a,b) in enumerate(pairs):
@@ -72,15 +72,17 @@ def main():
         zz=.025*np.sin(s*np.pi*10)*((s>.25)&(s<.75))
         q=p0+np.outer(s,d)+np.outer(zz,nrm)
         if i==4:
-            axc.plot(q[:16,0],q[:16,1],color='#d62728',lw=1.8);axc.plot(q[24:,0],q[24:,1],color='#d62728',lw=1.8)
-            m=p0+.5*d;axc.text(m[0]+.05,m[1]-.05,'断开\nD = 1',fontsize=10,color='#d62728')
+            axc.plot(q[:14,0],q[:14,1],color='#d62728',lw=1.8);axc.plot(q[26:,0],q[26:,1],color='#d62728',lw=1.8)
+            m=p0+.5*d;axc.text(m[0]+.02,m[1]-.02,'×',fontsize=16,color='#d62728',ha='center',va='center',fontweight='bold')
+            axc.annotate('断开（D = 1）',(m[0]+.03,m[1]-.05),xytext=(.78,-.12),fontsize=10.5,color='#d62728',ha='center',
+                         arrowprops=dict(arrowstyle='-',color='#d62728',lw=.8))
         else:axc.plot(q[:,0],q[:,1],color='#2563a8',lw=1.5)
     axc.scatter(V[:,0],V[:,1],s=90,color='#e8a0a0',edgecolor='#7a2b2b',zorder=5)
     axc.set_title('C  一个四面体 = 6 根连接',fontsize=13,loc='left',color=INK)
-    fig.text(.80,.83,'每根连接：\n• 弹簧刚度 k、阻尼 c\n• 临界能 E꜀ = Gc · A_link\n• 损伤 D = 累积断裂功 / E꜀\n• D 达到 1 → 连接断开\n• 只有穿过刀平面、位于\n  刃口过程区内的连接做功',
+    fig.text(.80,.83,'每根连接：\n• 弹簧刚度 k、阻尼 c\n• 临界能 E_c = Gc · A_link\n• 损伤 D = 累积断裂功 / E_c\n• D 达到 1 → 连接断开\n• 只有穿过刀平面、位于\n  刃口过程区内的连接做功',
              fontsize=11.2,color=INK,va='top',linespacing=1.5)
     # ---------- D: anisotropy from the real link values
-    axd=fig.add_axes([.645,.33,.32,.17])
+    axd=fig.add_axes([.645,.40,.32,.15])
     th=np.degrees(np.arccos(np.clip(cosf,0,1)));o=np.argsort(th)
     axd.plot(th[o],k[o]/k.min(),color='#2563a8',lw=2.2,label=f'刚度 k（沿纤维 ×{k.max()/k.min():.1f}）')
     axd.plot(th[o],gc[o]/gc.min(),color='#c0392b',lw=2.2,label=f'断裂能 Gc（沿纤维 ×{gc.max()/gc.min():.1f}）')
@@ -88,7 +90,7 @@ def main():
     axd.set_xlim(0,90);axd.set_ylim(.8,3.3);axd.legend(fontsize=10,frameon=False,loc='upper right')
     axd.set_title('D  纤维各向异性（合成值，按本网格 2121 根连接实算）',fontsize=13,loc='left',color=INK)
     # ---------- E: union-find separation, real final state
-    axe=fig.add_axes([.645,.05,.32,.2]);axe.set_aspect('equal');axe.axis('off')
+    axe=fig.add_axes([.645,.04,.32,.19]);axe.set_aspect('equal');axe.axis('off')
     kc,lab,frac=comps(n,E,~broken,mass);order=np.argsort(-frac);cols=['#4c8bd6','#e59a3a','#8c8c8c','#59a14f']
     for r,ci in enumerate(order):
         sel=lab==ci
@@ -96,7 +98,7 @@ def main():
         axe.scatter(X[sel,1],X[sel,0],s=7,color=cols[min(r,3)])
         axe.text(X[sel,1].mean(),X[sel,0].max()+8,f'块 {r+1}：{100*frac[ci]:.0f}%',ha='center',fontsize=11,color=cols[min(r,3)],fontweight='bold')
     valid=int(np.sum(frac>=.15))
-    axe.set_title(f'E  并查集（未断连接图的连通分量）→ {valid} 块各 ≥15% → 判"已分离"',fontsize=12.5,loc='left',color=INK,pad=14)
+    axe.set_title(f'E  并查集（未断连接的连通分量）：{valid} 块各 ≥15% → 已分离',fontsize=12.5,loc='left',color=INK,pad=14)
     axe.set_xlim(X[:,1].min()-5,X[:,1].max()+5);axe.set_ylim(X[:,0].min()-5,X[:,0].max()+16)
     fig.text(.985,.012,'数据：P1_normal 回放（SM，真实动态仿真）data_v3/w3_figs/e3_P1_normal/state.npz；"合成值"：各向异性比例为模型假设',ha='right',fontsize=9.5,color=MUTED)
     print('overlaps:',check_text_overlap(fig))

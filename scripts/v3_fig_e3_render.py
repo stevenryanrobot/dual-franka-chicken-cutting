@@ -27,6 +27,8 @@ from dualcut.v3.evaluator import evaluate,force_metrics
 
 OUT=Path.home()/'Documents/chicken_cutting/data_v3/w3_figs/e3_P1_normal'
 W,H=1280,960
+# extra fixed close-up views (name: azimuth deg, elevation deg, distance m)
+EXTRA={'close_az20':(20.,-45.,.36),'close_az110':(110.,-50.,.36),'close_az290':(290.,-50.,.36),'close_top':(90.,-85.,.33)}
 
 def main():
     if (OUT/'done.json').exists():print('done already');return
@@ -37,10 +39,14 @@ def main():
     t=sim.tissue;c0=t.center.copy()
     cam=mj.MjvCamera();cam.type=mj.mjtCamera.mjCAMERA_FREE;cam.lookat[:]=[c0[0],c0[1],cfg.table_z+.02]
     cam.distance=.42;cam.azimuth=200.;cam.elevation=-38.
+    extra={}
+    for nm,(az,el,dist) in EXTRA.items():
+        c_=mj.MjvCamera();c_.type=mj.mjtCamera.mjCAMERA_FREE;c_.lookat[:]=[c0[0],c0[1],cfg.table_z+.015];c_.azimuth=az;c_.elevation=el;c_.distance=dist
+        extra[nm]=(mj.Renderer(sim.model,height=H,width=W),c_);(OUT/nm).mkdir(exist_ok=True)
     rec={'t':[],'phase':[],'broken':[],'nodes':[],'damage':[],'skill':[]};cur={'skill':None};k=[0]
     def frame(s):
         p=s.nodes()[0]
-        for r,name,camera in ((r_over,'overview','overview'),(r_det,'detail',cam)):
+        for r,name,camera in ((r_over,'overview','overview'),(r_det,'detail',cam))+tuple((v[0],nm,v[1]) for nm,v in extra.items()):
             if s.meat is not None:s.meat.update(r,p)
             r.update_scene(s.data,camera=camera);Image.fromarray(r.render()).save(OUT/name/f'{k[0]:04d}.jpg',quality=93)
         rec['t'].append(float(s.data.time));rec['phase'].append(s.rows[-1]['phase'] if s.rows else 'start');rec['skill'].append(cur['skill'])
@@ -61,7 +67,7 @@ def main():
     prev=json.loads((ROOT/'evidence/v3/preview/SM_P1_normal/result.json').read_text())
     info={'scenario':'P1_normal = train_overrides(40100) (development seed)','overrides':ov,'method':'SM (RulePlanner), vision rgbd, controller force',
           'events':events,'eval':ev,'force_metrics':fm,'frames':k[0],'frame_phase':rec['phase'],'frame_skill':rec['skill'],
-          'camera_detail':{'lookat':list(cam.lookat),'distance':cam.distance,'azimuth':cam.azimuth,'elevation':cam.elevation},
+          'camera_detail':{'lookat':list(cam.lookat),'distance':cam.distance,'azimuth':cam.azimuth,'elevation':cam.elevation},'extra_cameras':{k:list(v) for k,v in EXTRA.items()},
           'matches_preview_eval':{'preview_mass_fractions':prev['eval']['mass_fractions'],'replay_mass_fractions':ev['mass_fractions'],
                                   'preview_broken':prev['eval']['broken_links_total'],'replay_broken':ev['broken_links_total'],
                                   'preview_sim_seconds':prev['sim_seconds'],'replay_sim_seconds':float(sim.data.time)},

@@ -42,3 +42,6 @@
 
 ## 评估器探测流程（`probe_after`）
 1. 两臂指令设为实测关节角；2. 刀沿竖直、IK+碰撞预检过的路径抬到砧板上 0.11 m，再停到起始位（+y 侧）；压板抬起停到起始位（−y 侧）；3. 静置 1 s，无遮挡 RGB-D；把 `capture_pre` 的切线沿法向平移"可见鸡胸质心的位移"（补偿回合中的滑移），表面/压板处高度用新图；4. `SkillExecutor.do_stabilize()` 在切线支撑侧（−n）重新压持，然后 `SkillExecutor.vision_probe()`（与技能库同一函数）。任何看门狗/IK/感知失败 → `UNDETERMINED`（原因写进 `reason`）。探测期间暂停预定扰动（推动/遮挡），结束后恢复；`sim.rows` 与峰值力记录恢复到探测前，探测自己的样本只在返回值 `probe_samples` 里汇总。
+
+## capture_pre 不影响方法（cut_w1 发现额外渲染可能改变后续 RGB-D 输入，因此专门核对）
+`pre_no_effect/`：SM（无视频）在 40100、46001 上分别"先 capture_pre 再跑"与"不调用"——`sim.rows` 的 sha256 完全相同（8ee469882fdf / 03429cc3fd91），断链数、时长一致。capture_pre 在 t=0（尚无断链）只渲染一次 top 相机，不改变方法回合。
