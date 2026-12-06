@@ -53,8 +53,8 @@ TOOL={'type':'function','name':'execute_skill','strict':True,
                     'properties':{'skill':{'type':'string','enum':list(SKILLS)},
                                   'cut_position':{'type':['number','null'],
                                                   'description':('Only for align: position of the cut line across the observed long axis, '
-                                                                 'as a fraction 0..1 of the observed length measured from the LEFT end (world -y end). '
-                                                                 'null = default line through the middle. Must be null for every other skill.')},
+                                                                 'as a fraction 0..1 of the meat length measured from the LEFT end (world -y end); open gaps of earlier cuts are not counted. '
+                                                                 'null = default line through the centre of the visible meat (use it whenever the cut is meant to be in the middle). Must be null for every other skill.')},
                                   'reason':{'type':'string','description':'One short sentence: why this skill now.'}}}}
 
 INSTRUCTIONS="""You are the task-level supervisor of a SIMULATED dual-arm robot cutting a raw chicken breast lying on a board.
@@ -68,8 +68,10 @@ Skills:
   In state VERIFIED (the current cut was verified separated), observe starts the NEXT cut (a new line); that cut must
   itself be verified before release.
 - stabilize: press the support pad on the meat next to the planned cut line (closed-loop hold force).
-- align: place the knife above a cut line. cut_position=null: default line across the long axis through the middle of the
-  visible meat. cut_position=f in [0,1]: line across the observed long axis at fraction f of the observed length, measured
+- align: place the knife above a cut line. cut_position=null: default line across the long axis through the centre of the
+  visible meat; this is the line to use whenever the cut is meant to go through the middle, it needs no number. Give a
+  number only when the instruction asks for a cut somewhere else. cut_position=f in [0,1]: line across the observed long axis at fraction f of the meat length (visible gaps
+  of earlier cuts are not counted, so fractions keep referring to the whole piece of meat), measured
   from the LEFT end (world -y end, snapshot meat_geometry.long_axis_left_end_xy_m) toward the right end, using the latest
   observe; the support pad is re-placed automatically next to that line on its left side (on the right only if less than
   45 mm of the piece lies left of the line). On a re-cut pass, null or the
@@ -85,7 +87,7 @@ Skills:
 Snapshot fields: state, allowed_skills, fault (last fault code or null), observation (camera estimate of the current line:
 center, direction, surface_z, confidence, support_offset (>0: pad on the left side of the line, <0: right side)),
 meat_geometry (from the last observe, camera only: long-axis end points, length, top-surface thickness near each end,
-visible gaps along the axis as fractions from the left end), cut_plan (cut number, cuts verified separated so far,
+meat_length_m without the gaps, visible gaps (open cuts) as at_frac along the meat and width_m), cut_plan (cut number, cuts verified separated so far,
 cut_position of the current line or null, support side), force_z_N (knife wrist force z, N), hold_force_z_N (support pad
 force z, N), recent_results (last skill results with status/detail), verification_mode.
 If verify reports NOT separated you may observe again and repeat stabilize/align/cut/retract/verify (at most two extra passes).

@@ -113,7 +113,8 @@ mean in +y within 1.5 s of t0 (a scene property, never a method input). Full not
 ### 3.1 Parameterised interface (available to every method; `dualcut.skills`)
 - `align(cut_position)`: `cut_position = null` → the default line (across the long axis through the middle of the
   visible meat, unchanged v2 behaviour, bit-identical: §3.5). `cut_position = f ∈ [0,1]` → a line across the
-  **observed** long axis at fraction f of the observed length, measured from the left end (world −y, left-arm side,
+  **observed** long axis at fraction f of the visible meat length (open gaps of earlier cuts ≥ 3 mm are not counted, so
+  fractions keep referring to the whole piece after a cut has been opened and dragged by verify), measured from the left end (world −y, left-arm side,
   the thick end in every training mesh), using the RGB-D points of the last `observe` (robust extreme points along the
   long axis; chord-centred across the meat like the default). Development check against truth on seeds 40100–40105:
   observed length within 2 mm of the rest length, line position error 0.1–1.1 mm for f ∈ {1/3, 2/3, 0.8}.
@@ -123,10 +124,10 @@ mean in +y within 1.5 s of t0 (a scene property, never a method input). Full not
   clip(left piece length / 2, 30 mm, 40 mm) (40 mm = the default; on a ~53 mm piece 40 mm hung over the end, the pad
   slid instead of dragging and the cut error was 7–9.5 mm). Before the pad moves, the knife is lifted and parked on
   its own (+y) side so the arms do not cross (development seed 40300, second line of I1).
-- On a parameterised line the cut loop's slip / lateral-deviation check (same 12 mm gate) tracks the visible meat on
-  the side of the **larger** piece crossed by the line instead of the whole visible meat (the small piece being cut
-  off moves freely: tip trim on seed 40300 raised TISSUE_SLIP twice with whole-meat tracking). The default line keeps
-  the v2 whole-meat tracking.
+- On a parameterised line the cut loop's slip / lateral-deviation check (same 12 mm gate) tracks only the visible
+  meat of the piece the line crosses (pieces already separated by earlier cuts move freely), and leaves out a small
+  piece being cut off (< 25 % of the crossed volume, with the ±8 mm kerf band). The default line keeps the v2
+  whole-meat tracking.
 - Several cuts: after a cut is verified separated (state VERIFIED), `observe` starts the next cut (new line); that cut
   must be verified again before `release` counts as complete. After a NOT-separated verify, `observe` starts a re-cut
   pass on the executed line (as before); `align` with null or a position within 0.05 of the executed one follows the
@@ -178,6 +179,9 @@ Each change below was made because of a development run; before/after are in the
 | pad on the left-arm side unless < 45 mm of the crossed piece is left of the line | align(1/3) with the pad on the right: PLAN_FAILED (left arm vs knife) |
 | pad distance clip(len/2, 30, 40 mm) | 40 mm and 38 mm on a ~53 mm piece: verify false negative (kerf 0.3 mm), cut error 7–9.5 mm; 30 mm: verified, 1.3 mm |
 | knife parked on its own side before the pad moves | I1 second line: PLAN_FAILED (knife crossed the left arm's wrist) |
+| cut_position along the meat length, gaps excluded | I1 second line (2/3 of the extent incl. 5 mm kerf + 10 mm verify drag): 11.7 mm off target, 7.8 % strip |
+| tracking only on the crossed piece | AG I3 second cut (seed 40301): TISSUE_SLIP after the separated tip moved |
+| AG instructions: null is the middle line | gpt-6-astra chose align(0.5) for "halves" (S2 dev seeds 40606/40607) |
 | tracking ignores a small (< 25 %) cut-off piece; surface height kept if the line band is hidden | I3 tip cut: TISSUE_SLIP twice with whole-meat tracking (AG recovered once, then aborted); tracking only the pad side: hidden by the pad; tracking only the larger side: 1/3 cuts accurate but kerf 0.8 mm → verify false negative |
 AG (`gpt-6.2-sol`, before the model change) on I2: `observe, stabilize, align(0.333), cut, retract, verify, release`,
 success, cut error 1.3 mm, 7 calls, 0 illegal choices. AG on I3 chose align(0.800) for the thin right end from

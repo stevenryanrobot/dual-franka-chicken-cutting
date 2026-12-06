@@ -52,26 +52,43 @@ def meat_axis_geometry(pts,o,table_z):
     """RGB-D geometry along the observed long axis (no simulator truth).
 
     Returns the frame (c,d,n), the extent lo/hi (along n, from c), and a JSON
-    summary for the planner: end points, length, end thicknesses, visible gaps
-    (as fractions from the left end)."""
+    summary for the planner: end points, length, end thicknesses, visible gaps.
+
+    Fractions (cut_position, gap positions) are measured along the MEAT: the
+    visible gaps (open kerfs of earlier cuts, >= 3 mm) are left out of the
+    length. After a verified cut the kerf is open and verify has dragged the
+    pad-side piece ~10 mm away, so fractions of the full extent drift (dev
+    seed 40300, I1: second line at 2/3 of the extent landed 11.7 mm right of
+    2/3 of the meat)."""
     d,n,_=seam_frame(o);c=np.array(o.center,float)
     u=(pts[:,:2]-c)@n;lo,hi=_axis_extent(u);L=hi-lo
     def thick(m):return float(np.percentile(pts[m,2],90)-table_z) if m.sum()>=10 else None
     hist,edges=np.histogram(u,bins=max(1,int(np.ceil(L/.001))),range=(lo,hi))
-    gaps=[];run=0
+    gaps_u=[];run=0
     for j,h in enumerate(list(hist)+[1]):
         if h==0:run+=1;continue
-        if run*L/len(hist)>=GAP_MIN:
-            a=edges[j-run];b=edges[j];gaps.append({'from_frac':round(float((a-lo)/L),3),'to_frac':round(float((b-lo)/L),3)})
+        if run*L/len(hist)>=GAP_MIN:gaps_u.append((float(edges[j-run]),float(edges[j])))
         run=0
+    Lm=L-sum(b-a for a,b in gaps_u)
+    def meat_s(x):return (x-lo)-sum(min(b,x)-a for a,b in gaps_u if x>a)
+    gaps=[{'at_frac':round(float(meat_s(a)/Lm),3),'width_m':round(float(b-a),4)} for a,b in gaps_u]
     left=c+lo*n;right=c+hi*n
     summary={'long_axis_left_end_xy_m':[round(float(x),4) for x in left],'long_axis_right_end_xy_m':[round(float(x),4) for x in right],
-             'long_axis_length_m':round(float(L),4),
+             'long_axis_length_m':round(float(L),4),'meat_length_m':round(float(Lm),4),
              'left_end_thickness_m':thick(u<lo+END_BAND),'right_end_thickness_m':thick(u>hi-END_BAND),
-             'visible_gaps':gaps,'note':'left end = world -y (left-arm / support side by default); fractions measured from the left end'}
+             'visible_gaps':gaps,'note':('left end = world -y (left-arm / support side by default); fractions are measured from the left end '
+                                         'along the meat, visible gaps (open cuts) excluded: meat_length_m = length without the gaps')}
     for k in ('left_end_thickness_m','right_end_thickness_m'):
         if summary[k] is not None:summary[k]=round(summary[k],4)
-    return {'obs':o,'c':c,'d':d,'n':n,'lo':lo,'hi':hi,'u':u,'pts':pts,'summary':summary}
+    return {'obs':o,'c':c,'d':d,'n':n,'lo':lo,'hi':hi,'u':u,'pts':pts,'gaps_u':gaps_u,'meat_len':Lm,'summary':summary}
+
+def frac_to_u(g,frac):
+    """Axis coordinate of fraction `frac` of the meat length (gaps excluded) from the left end."""
+    s=float(frac)*g['meat_len'];x=g['lo']
+    for a,b in g.get('gaps_u',[]):
+        if x+s<=a:break
+        s-=a-x;x=b
+    return x+s
 
 def line_at_fraction(g,frac,pad_offset,table_z,band=.01,pad_half=.02):
     """Observation of a cut line across the long axis at `frac` (0..1 from the
@@ -92,15 +109,14 @@ def line_at_fraction(g,frac,pad_offset,table_z,band=.01,pad_half=.02):
     gave a verify false negative (kerf 0.3 mm, pad slid instead of dragging)
     and 7-9.5 mm cut error (meat slid in the cut); 30 mm gave a correct
     verify and 1.3 mm."""
-    c,d,n,u,pts=g['c'],g['d'],g['n'],g['u'],g['pts'];uf=g['lo']+float(frac)*(g['hi']-g['lo'])
+    c,d,n,u,pts=g['c'],g['d'],g['n'],g['u'],g['pts'];uf=frac_to_u(g,frac)
     m=np.abs(u-uf)<band
     if m.sum()<20:raise ObservationError('OBSERVATION_UNCERTAIN: requested cut line region not visible')
     al=(pts[m,:2]-c)@d;a,b=np.percentile(al,[1,99]);center=c+uf*n+.5*(a+b)*d
     surface=float(np.percentile(pts[m,2],90))
     # piece crossed by the line: between the nearest visible gaps on either side
-    L=g['hi']-g['lo'];left_b=g['lo'];right_b=g['hi']
-    for gp in g['summary']['visible_gaps']:
-        a_=g['lo']+gp['from_frac']*L;b_=g['lo']+gp['to_frac']*L
+    left_b=g['lo'];right_b=g['hi']
+    for a_,b_ in g['gaps_u']:
         if b_<=uf:left_b=max(left_b,b_)
         if a_>=uf:right_b=min(right_b,a_)
     h=np.maximum(pts[:,2]-table_z,0.)
@@ -113,7 +129,10 @@ def line_at_fraction(g,frac,pad_offset,table_z,band=.01,pad_half=.02):
     support=float(np.percentile(pts[pm,2],90)) if pm.sum()>=20 else surface
     return replace(g['obs'],center=[float(center[0]),float(center[1])],surface_z=surface,support_offset=float(side*pad_offset),support_z=support),\
         {'cut_position':float(frac),'support_side':'left' if side>0 else 'right','piece_volume_left':vl,'piece_volume_right':vr,
-         'support_side_length_m':slen,'pad_offset_m':pad_offset}
+         'support_side_length_m':slen,'pad_offset_m':pad_offset,
+         # crossed piece along n relative to the line, bounded at the middle of the neighbouring visible gaps
+         'piece_from_m':float(max([.5*(a_+b_) for a_,b_ in g['gaps_u'] if b_<=uf],default=-np.inf)-uf),
+         'piece_to_m':float(min([.5*(a_+b_) for a_,b_ in g['gaps_u'] if a_>=uf],default=np.inf)-uf)}
 
 @dataclass
 class SkillResult:
@@ -366,11 +385,15 @@ class SkillExecutor:
         return 0.
 
     def _support_points(self,pts,L):
-        """Visible meat used for slip / lateral tracking on a parameterised line."""
+        """Visible meat used for slip / lateral tracking on a parameterised line:
+        only the piece the line crosses (pieces separated by earlier cuts are
+        free and move: dev seed 40301, I3 second cut -> TISSUE_SLIP)."""
+        _,n,_=seam_frame(L,self.c.align_yaw);d=(pts[:,:2]-np.array(L.center))@n
+        cp=self.cut_plan or {}
+        pts=pts[(d>cp.get('piece_from_m',-np.inf))&(d<cp.get('piece_to_m',np.inf))];d=(pts[:,:2]-np.array(L.center))@n
         side=self._excluded_side()
         if side==0.:return pts
-        _,n,_=seam_frame(L,self.c.align_yaw)
-        return pts[((pts[:,:2]-np.array(L.center))@n)*side>-.008]
+        return pts[d>.008] if side>0 else pts[d<-.008]     # the other side, beyond the kerf band
 
     def _meat_points_now(self):
         if self.vision=='rgbd':return observe_meat_points(self.sim)

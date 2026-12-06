@@ -66,15 +66,20 @@ def test_visible_gap_limits_the_piece_being_cut():
     # first cut already made at ~1/3 (gap); second cut at 2/3 crosses only the right piece
     pts=slab(gap=(-.022,-.016));o=obs_for(pts);g=meat_axis_geometry(pts,o,TABLE)
     gaps=g['summary']['visible_gaps'];assert len(gaps)==1
-    assert gaps[0]['from_frac']==pytest.approx((-.022+.08)/.18,abs=.02)
+    w=gaps[0]['width_m'];assert .004<w<.008
+    Lm=g['summary']['meat_length_m'];assert Lm==pytest.approx(.18-w,abs=.0015)
+    assert gaps[0]['at_frac']==pytest.approx((-.022+.08)/Lm,abs=.01)          # fractions along the meat, gap excluded
+    L,_=line_at_fraction(g,.75,.040,TABLE)                        # right of the gap: shifted by the gap width
+    assert L.center[1]==pytest.approx(-.08+.75*Lm+w,abs=.002)
     L,info=line_at_fraction(g,2/3,.040,TABLE)
     # left part of the crossed piece = gap..line (~0.06 m of thick meat), right = line..end (~0.06 m thin) -> left
     assert info['support_side']=='left'
 
 def test_line_not_visible_is_observation_uncertain():
-    pts=slab(gap=(.0,.04));o=obs_for(pts);g=meat_axis_geometry(pts,o,TABLE)
-    f=(.02+.08)/.18
-    with pytest.raises(skills.ObservationError):line_at_fraction(g,f,.040,TABLE)
+    pts=slab();keep=~((pts[:,1]>0)&(pts[:,1]<.04))|((np.round(pts[:,1]*1000)%2==0)&(np.abs(pts[:,0]-.45)<1e-6))
+    pts=pts[keep];o=obs_for(pts);g=meat_axis_geometry(pts,o,TABLE)       # sparse (not empty) region: no gap
+    assert g['summary']['visible_gaps']==[]
+    with pytest.raises(skills.ObservationError):line_at_fraction(g,(.02+.08)/.18,.040,TABLE)
 
 # ---------------------------------------------------------------- executor state machine (no physics)
 def fake_executor(monkeypatch,state):
@@ -190,3 +195,19 @@ def test_formal_trial_lists_match_preregistered_ranges():
         s2=formal_trials('S2','AG');assert len(s2)==40
         assert [t['seed'] for t in s2 if t['kind']==S2_KINDS[7]]==list(range(71700,71705))
         assert [t['seed'] for t in formal_trials('S2','AG',3) if t['kind']==S2_KINDS[1]]==list(range(71120,71125))
+
+def test_tracking_ignores_only_a_small_cut_off_piece():
+    """Slip tracking on a parameterised line: all visible meat, except a small (<25 %) piece being cut off, which is
+    dropped together with the +-8 mm kerf band (dev seed 40300, I3 tip trim)."""
+    ex=SkillExecutor.__new__(SkillExecutor);ex.c=NS(align_yaw=0.)
+    pts=slab();o=obs_for(pts);g=meat_axis_geometry(pts,o,TABLE)
+    L,info=line_at_fraction(g,.8,.040,TABLE);ex.cut_plan=info                 # thin right tip: excluded
+    k=ex._support_points(pts,L);assert ex._excluded_side()==-1. and k[:,1].max()<L.center[1]-.0079
+    L,info=line_at_fraction(g,1/3,.040,TABLE);ex.cut_plan=info               # comparable pieces: everything
+    assert ex._excluded_side()==0. and len(ex._support_points(pts,L))==len(pts)
+
+def test_tracking_uses_only_the_crossed_piece():
+    ex=SkillExecutor.__new__(SkillExecutor);ex.c=NS(align_yaw=0.)
+    pts=slab(gap=(.05,.06));o=obs_for(pts);g=meat_axis_geometry(pts,o,TABLE)   # tip already cut off at y=.05-.06
+    L,info=line_at_fraction(g,.4,.040,TABLE);ex.cut_plan=info
+    k=ex._support_points(pts,L);assert k[:,1].max()<.0551 and k[:,1].min()<-.079

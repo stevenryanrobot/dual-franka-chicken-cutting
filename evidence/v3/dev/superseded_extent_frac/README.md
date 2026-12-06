@@ -1,0 +1,1 @@
+cut_position measured on the full observed extent (incl. open kerfs): scripted I1@40300 2nd cut 11.7 mm right of target (7.8 % strip); AG gpt-6-astra I1@40301 success (25 calls). Replaced by fractions along the meat length, visible gaps excluded.
