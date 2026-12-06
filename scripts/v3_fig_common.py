@@ -11,6 +11,19 @@ ROOT=Path(__file__).resolve().parents[1]
 FIGS=Path.home()/'Documents/chicken_cutting/figs/v3'
 VIDEOS=Path.home()/'Documents/chicken_cutting/videos/v3'
 
+LANG='zh'
+def set_lang(argv=None):
+    """'--lang en' on the command line -> English labels, output to figs/v3/en/."""
+    import sys
+    global LANG
+    a=sys.argv if argv is None else argv
+    LANG='en' if ('--lang' in a and a[a.index('--lang')+1]=='en') or '--en' in a else 'zh'
+    return LANG
+def L(zh,en):return en if LANG=='en' else zh
+PHASE_EN={'observe':'observe','stabilize':'stabilize','align':'align','cut':'cut','retract':'retract','verify':'verify',
+          'release':'release','recover':'recover','abort':'abort'}
+def phase_label(s):return PHASE_EN.get(s,s) if LANG=='en' else PHASE_CN.get(s,s)
+
 def setup_font():
     """Noto Sans CJK SC for every text (Chinese labels), embedded as paths in SVG/PDF."""
     for f in ('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc','/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc',
@@ -41,9 +54,10 @@ def arrow(ax,p0,p1,color=MUTED,lw=1.6,style='-|>',ms=14,ls='-',rad=0.,z=2):
     ax.add_patch(a);return a
 
 def save(fig,name,dpi=220):
-    FIGS.mkdir(parents=True,exist_ok=True);out=[]
+    d=FIGS/'en' if LANG=='en' else FIGS
+    d.mkdir(parents=True,exist_ok=True);out=[]
     for ext in ('png','svg','pdf'):
-        p=FIGS/f'{name}.{ext}';fig.savefig(p,dpi=dpi if ext=='png' else None,facecolor=fig.get_facecolor());out.append(p)
+        p=d/f'{name}.{ext}';fig.savefig(p,dpi=dpi if ext=='png' else None,facecolor=fig.get_facecolor());out.append(p)
     plt.close(fig);return out
 
 def check_text_overlap(fig,pad=1.0):
