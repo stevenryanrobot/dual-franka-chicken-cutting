@@ -57,6 +57,31 @@ def val_fig():
     ax.set_ylim(0,20.5);ax.set_title('DP validation rollouts (seeds 30500-30519, unified evaluator)')
     fig.tight_layout();fig.savefig(EV/'val_rollouts_en.png',dpi=120);plt.close(fig)
 
+def knife_traces():
+    """Knife z command: demos (grey), preview DP, selected DP on the 20 validation scenes."""
+    DATA=Path(os.path.expanduser('~/Documents/chicken_cutting/data_v3/dp'))
+    sel=json.loads((EV/'SELECTED.json').read_text())
+    fig,ax=plt.subplots(1,3,figsize=(14,3.9),sharey=True)
+    for k,(title,src) in enumerate((('Preview (29 demos)',None),('DP-state, selected (200 demos)','DPstate'),('DP-image, selected (200 demos)','DPimage'))):
+        for f in sorted((DATA/'demos').glob('seed_*.npz'))[:40]:
+            d=np.load(f);ax[k].plot(d['t'],d['cmd_right'][:,2]*1000,color='0.75',lw=.5)
+        ax[k].plot([],[],color='0.75',label='SM demos (40)')
+        if src is None:
+            for p,c in ((ROOT/'evidence/v3/preview/DPstate_P1_normal','tab:red'),(ROOT/'evidence/v3/preview/DPstate_P2_slip','tab:red'),
+                        (ROOT/'evidence/v3/preview/DPimage_P1_normal','tab:purple'),(ROOT/'evidence/v3/preview/DPimage_P2_slip','tab:purple')):
+                L=json.loads((p/'dp_log.json').read_text());ax[k].plot([x['t'] for x in L],[x['cmd'][6]*1000 for x in L],color=c,lw=1.3)
+            ax[k].plot([],[],color='tab:red',label='preview DP-state');ax[k].plot([],[],color='tab:purple',label='preview DP-image')
+        else:
+            s=sel[src];tag=f"{s['candidate']}_{s['iter']}";n_ok=0
+            for sd in sorted((DATA/'val_rollouts'/s['run']/tag).glob('seed_*')):
+                r=json.loads((sd/'result.json').read_text());L=json.loads((sd/'dp_log.json').read_text())
+                ax[k].plot([x['t'] for x in L],[x['cmd'][6]*1000 for x in L],color='tab:green' if r['success'] else 'tab:red',lw=1.)
+                n_ok+=r['success']
+            ax[k].plot([],[],color='tab:green',label=f'validation success ({n_ok}/20)');ax[k].plot([],[],color='tab:red',label='validation failure')
+        ax[k].set_title(title);ax[k].set_xlabel('simulation time (s)');ax[k].set_xlim(0,70);ax[k].legend(fontsize=8,loc='upper right')
+    ax[0].set_ylabel('commanded knife height z (mm)')
+    fig.tight_layout();fig.savefig(EV/'knife_traces_en.png',dpi=130);plt.close(fig)
+
 if __name__=='__main__':
     for r in RUNS:one(r)
-    all_curves();val_fig()
+    all_curves();val_fig();knife_traces()
