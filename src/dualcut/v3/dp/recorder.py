@@ -15,12 +15,14 @@ Kept as a training demo only if the SM run ends COMPLETE *and* the unified
 evaluator (dualcut.v3.evaluator.evaluate(sim,'halves')) says success.
 Failed runs are recorded in the attempt log (result json) but not kept.
 """
-import json,time,traceback,subprocess
+import json,os,time,traceback,subprocess
 from pathlib import Path
 import numpy as np
 from ...config import Config
 from ...simulation import Simulation,SimulationError
 from ...skills import SkillExecutor
+from ... import skills as _skills_mod
+import dualcut as _dualcut
 from ...agent import RulePlanner,validate_choice
 from ..evaluator import evaluate,force_metrics
 from .common import PoseProbe,proprio,camera_image
@@ -65,12 +67,23 @@ def record_demo(overrides,out_npz,out_json,keep_failed=False):
          'sm_state':executor.state if executor else None,'failure_reason':failure if not success else None,
          'eval':ev,'force_metrics':fm,'sim_seconds':float(sim.data.time),'wall_seconds':time.perf_counter()-t0,
          'n_frames':len(frames),'skills':[e['skill'] for e in events],'events':events,
-         'recoveries':int(executor.recoveries) if executor else 0}
+         'recoveries':int(executor.recoveries) if executor else 0,
+         'dualcut_file':_dualcut.__file__,'skills_file':_skills_mod.__file__}
     if success or keep_failed:
         end=np.array([1 if f['skill'] in ('release','end') else 0 for f in frames],np.uint8)
         arr={k:np.stack([f[k] for f in frames]) for k in ('q_left','q_right','tcp_left','tcp_right','f_left','f_right','cmd_left','cmd_right','rgb','depth')}
-        np.savez_compressed(out_npz,t=np.array([f['t'] for f in frames]),end=end,
-                            skill=np.array([f['skill'] for f in frames]),phase=np.array([f['phase'] for f in frames]),**arr)
+        tmp=Path(str(out_npz)+'.tmp')
+        with open(tmp,'wb') as fh:
+            np.savez_compressed(fh,t=np.array([f['t'] for f in frames]),end=end,
+                                skill=np.array([f['skill'] for f in frames]),phase=np.array([f['phase'] for f in frames]),**arr)
+            fh.flush();os.fsync(fh.fileno())
+        os.replace(tmp,out_npz)
         res['npz']=str(out_npz);res['end_frames']=int(end.sum())
-    Path(out_json).write_text(json.dumps(res,indent=1,default=float)+'\n')
+    # the json is written last (atomic): its existence marks the seed as done
+    atomic_write_text(out_json,json.dumps(res,indent=1,default=float)+'\n')
     sim.close();return res
+
+def atomic_write_text(path,text):
+    path=Path(path);tmp=path.with_name(path.name+'.tmp')
+    with open(tmp,'w') as fh:fh.write(text);fh.flush();os.fsync(fh.fileno())
+    os.replace(tmp,path)
