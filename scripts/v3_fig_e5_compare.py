@@ -33,8 +33,8 @@ GOAL_EN={'I1_three_pieces':'"Cut the chicken breast into three pieces (two cuts)
          'I3_trim_tip_then_halve':'"First trim off the thin end (about 1/5 at the tip), then cut it in half"'}
 
 def api(g):return (g or {}).get('failure_reasons',{}).get('API_ERROR',0)
-API_NOTE=('成功率按"有效 trial"口径（DEVIATIONS D1）：AG 的 API_ERROR trial（OpenAI 账户额度用完，02:21 起所有请求 429，GPT 未作任何决策）不进分母，单列为 +N；\n按预注册把它们计为失败的数字见 evidence/v3/aggregate/summary.md。',
-          'Success rates use valid trials only (DEVIATIONS D1): AG trials that ended in API_ERROR (OpenAI account out of credits, every request 429 from 02:21 EST;\nGPT made no decision) are left out of n and listed as +N. Counting them as failures, as preregistered, is reported in evidence/v3/aggregate/summary.md.')
+API_NOTE=('成功率按"有效 trial"口径（DEVIATIONS D1）：AG 的 API_ERROR trial（OpenAI 账户额度用完，02:21 起所有请求 429，GPT 未作任何决策）不进分母，单列为 +N；\n按预注册计为失败的口径：AG 格中"全部 k/n"，及 summary.md。',
+          'Success rates use valid trials only (DEVIATIONS D1): AG trials that ended in API_ERROR (OpenAI account out of credits, every request 429 from 02:21 EST;\nGPT made no decision) are left out of n and listed as +N. All-trials basis (API_ERROR = failure, as preregistered): "all trials k/n" in the AG cells and summary.md.')
 def V(g):
     """valid-trial basis (DEVIATIONS D1): k, n_valid, (lo, hi), n_api"""
     na=g.get('api_error_trials',api(g));nv=g.get('valid_n',g['n']-na);kv=g.get('valid_successes',g['successes'])
@@ -47,14 +47,14 @@ def stopped(g):
     k=g.get('_key','').split('/')
     return g.get('complete') is False and len(k)==3 and k[1]=='AG' and (HOLD/f'w1_{k[0]}_AG.hold').exists()
 def prog_txt(g):
-    return L(f'已停 {g["n"]}/{g["expected"]}（D1）',f'stopped at {g["n"]}/{g["expected"]} (D1)') if stopped(g) else L('进行中 ','in progress ')+f"{g['n']}/{g['expected']}"
+    return L(f'已停（额度）{g["n"]}/{g["expected"]}',f'stopped (credit) {g["n"]}/{g["expected"]}') if stopped(g) else L('进行中 ','in progress ')+f"{g['n']}/{g['expected']}"
 def pct(x):return f'{100*x:.0f}%'
 def rate_txt(g):
     lo,hi=g['wilson95'];return f"{g['successes']}/{g['n']} ({pct(g['success_rate'])}; 95% CI {pct(lo)}–{pct(hi)})"
 def n_txt(g):
     e=g.get('expected')
     if e is None or g['n']>=e:return f"n={V(g)[1]}"
-    return L(f'已停：已跑 {g["n"]}/{e}（额度，D1）',f'stopped: {g["n"]} of {e} run (credits, D1)') if stopped(g) else L(f'进行中：{g["n"]}/{e}',f'in progress: {g["n"]} of {e}')
+    return L(f'已停：API 额度耗尽（已跑 {g["n"]}/{e}）',f'stopped: API credit exhausted ({g["n"]} of {e} run)') if stopped(g) else L(f'进行中：{g["n"]}/{e}',f'in progress: {g["n"]} of {e}')
 
 def header(fig,title,sub,concl):
     fig.text(.012,.975,title,fontsize=16,fontweight='bold',color=INK,va='top')
@@ -63,7 +63,7 @@ def header(fig,title,sub,concl):
 
 def footer(fig,agg,summary):
     fig.text(.995,.008,L('数据：','data: ')+f"{Path(agg).name}/summary.json ({summary['trials_found']} "+L('个已完成 trial；','completed trials; ')
-             +f"{len(summary['in_progress_or_unreadable'])} "+L('个进行中）','in progress)'),ha='right',va='bottom',fontsize=8.5,color=MUTED)
+             +f"{len(summary['in_progress_or_unreadable'])} "+L('个中断运行无结果，.tmp）','interrupted runs without result, .tmp)'),ha='right',va='bottom',fontsize=8.5,color=MUTED)
 
 def conclusion(cfile,name,auto):
     if cfile.exists():
@@ -83,7 +83,7 @@ def fig_s1(S,agg,cfile):
             ax.text(.02,y,L('尚未运行','not run yet'),va='center',fontsize=11,color=MUTED,style='italic');continue
         k,nv,(lo,hi),na=V(g)
         if not nv:
-            ax.text(.02,y,L(f'没有有效 trial：已跑的 {na} 个全是 API_ERROR（账户额度用完，D1）',f'no valid trial: all {na} trials run ended in API_ERROR (account out of credits, D1)'),va='center',fontsize=10.5,color='#b03a2e',style='italic')
+            ax.text(.02,y,L(f'没有有效 trial（N=0）：已跑的 {na} 个全是 API_ERROR；全部 trial 口径 0/{g["n"]}；之后停止（API 额度耗尽）',f'no valid trial (N = 0): all {na} trials run ended in API_ERROR; all trials: 0/{g["n"]}; then stopped (API credit exhausted)'),va='center',fontsize=10.5,color='#b03a2e',style='italic')
             auto.append(f"{m} no valid trial");continue
         r=k/nv
         ax.barh(y,r,height=.56,color=C[m],alpha=.85,zorder=2)
@@ -91,7 +91,7 @@ def fig_s1(S,agg,cfile):
         tr=blended_transform_factory(ax.transAxes,ax.transData)
         ax.text(1.03,y+.12,f"{k}/{nv}  ({pct(r)})",transform=tr,va='center',fontsize=12,fontweight='bold',color=INK,clip_on=False)
         ax.text(1.03,y-.22,f"CI {pct(lo)}–{pct(hi)} · {n_txt(g)}",transform=tr,va='center',fontsize=9.5,color=MUTED,clip_on=False)
-        if na:ax.text(1.03,y-.48,L(f'+{na} 个 API_ERROR 未计入（额度用完）',f'+{na} API_ERROR not counted (out of credits)'),transform=tr,va='center',fontsize=9,color='#b03a2e',clip_on=False)
+        if na:ax.text(1.03,y-.48,L(f'+{na} 个 API_ERROR 未计入；全部 trial 口径 {g["successes"]}/{g["n"]}',f'+{na} API_ERROR not counted; all trials: {g["successes"]}/{g["n"]}'),transform=tr,va='center',fontsize=9,color='#b03a2e',clip_on=False)
         auto.append(f"{m} {k}/{nv}")
     ax.set_yticks(range(len(rows)));ax.set_yticklabels([mname(m) for m in rows[::-1]],fontsize=12)
     for t,m in zip(ax.get_yticklabels(),rows[::-1]):t.set_color(C[m])
@@ -133,7 +133,8 @@ def fig_s2(S,agg,cfile):
             if not g or not g['n']:return 0,0,None
             k,nv,(lo,hi),na=V(g)
             if not nv:return 0,0,f"{na} API_ERROR"
-            return k,nv,f"CI {pct(lo)}–{pct(hi)}"+(f" · +{na} API_ERROR" if na else '')+('' if g.get('complete') in (None,True) else '\n'+prog_txt(g))
+            if na:return k,nv,f"CI {pct(lo)}–{pct(hi)} · +{na} API_ERROR\n"+L('全部 trial ','all trials ')+f"{g['successes']}/{g['n']}"
+            return k,nv,f"CI {pct(lo)}–{pct(hi)}"+('' if g.get('complete') in (None,True) else '\n'+prog_txt(g))
         g=G.get(f'S2/{m}/{r}')
         if not g or not g['n']:return 0,0,None
         k,nv,_,na=V(g)
@@ -150,8 +151,8 @@ def fig_s2(S,agg,cfile):
         g=G.get(f'S2/{m}/ALL')
         if g and g['n']:k,nv,_,na=V(g);auto.append(f"{m} {k}/{nv}"+(f" (+{na} API_ERROR)" if na else ''))
     header(fig,L('S2 扰动 / 分布外场景：按类别的成功次数','S2 disturbed / out-of-distribution scenes: successes per class'),
-           L('每格 = 成功次数 / 有效 trial（每类预注册 5 个种子）；颜色深浅 = 成功比例；最后一行合并 8 类并给 Wilson 95% 区间。n=5 的单格区间很宽，只看大的差别。',
-             'cell = successes / valid completed trials (5 preregistered seeds per class); shade = success fraction; last row pools the 8 classes with a Wilson 95% interval.\nWith n = 5 per cell the per-class intervals are wide: only large differences are meaningful.'),
+           L('"已停（额度）r/5"：AG 跑了 r 个种子后因 API 额度耗尽停止。每格 = 成功次数 / 有效 trial（每类预注册 5 个种子）；颜色深浅 = 成功比例；最后一行合并 8 类并给 Wilson 95% 区间。n=5 的单格区间很宽，只看大的差别。',
+             'cell = successes / valid trials (5 preregistered seeds per class); shade = success fraction; last row pools the 8 classes with a Wilson 95% interval.\nWith n = 5 per cell only large differences are meaningful. "stopped (credit) r/5": AG runs stopped after r of 5 seeds (API credit exhausted).'),
            conclusion(cfile,'E5b_S2_by_category',L('合计：','Pooled: ')+', '.join(auto)))
     if any(api(v) for v in S['groups'].values()):fig.text(.012,.04,L(*API_NOTE),fontsize=9,color='#b03a2e')
     footer(fig,agg,S);return fig
@@ -167,7 +168,7 @@ def fig_s3(S,agg,cfile):
         if g_.get('complete') is False:sub.append(prog_txt(g_))
         if d['successes']==0 and note:sub.append(note)
         a_=(S['groups'].get(f'S3/{m}/{r}') or {}).get('failure_reasons',{}).get('API_ERROR',0)
-        if a_:sub.append(f'+{a_} API_ERROR')
+        if a_:sub.append(f'+{a_} API_ERROR · '+L('全部 ','all ')+f"{d['successes']}/{d['n']}")
         return d['successes'],d['n']-a_,'\n'.join(sub) or None
     fig=plt.figure(figsize=(12.5,5.6));fig.patch.set_facecolor('white')
     ax=fig.add_axes([.42,.13,.52,.55])
