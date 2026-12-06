@@ -65,3 +65,30 @@ def test_rollout_executes_via_servo(tmp_path,monkeypatch):
         assert out['watchdog'] is None and out['policy_steps']==2
         assert calls.count('right_')==20 and calls.count('left_')==20
         assert np.abs(sim.data.qpos[np.r_[sim.left.qidx,sim.right.qidx]]-q0).max()<.01
+
+def test_horizon_indices():
+    oi,ai,rows=dataset.build_indices([5,3],obs_h=3,pred_h=4)
+    assert oi.shape==(8,3) and ai.shape==(8,4)
+    np.testing.assert_array_equal(oi[0],[0,0,0]);np.testing.assert_array_equal(oi[4],[2,3,4])
+    np.testing.assert_array_equal(ai[3],[4,4,4,4])          # past the end: last frame repeated
+    np.testing.assert_array_equal(oi[5],[5,5,5]);np.testing.assert_array_equal(ai[5],[6,7,7,7])   # 2nd demo never reads the 1st
+
+def test_variants_only_standard_knobs():
+    from dualcut.v3.dp import variants as V
+    allowed={'obs_h','img_h','pred_h','act_h','low_index','low_noise','color_jitter','down_dims','lr','warmup','iters','batch'}
+    for name,v in V.VARIANTS.items():
+        assert set(v)<=allowed,(name,set(v)-allowed)
+        for m in ('state','image'):
+            c=V.config(m,name);li=V.low_index(c)
+            assert max(li)<common.OBS_DIM and c['act_h']<=c['pred_h']
+    c=dict(V.config('state','V0'),low_index='no_prev_cmd');li=V.low_index(c)
+    assert len(li)==28 and not set(li)&set(range(28,36))
+
+def test_image_cache_roundtrip(tmp_path):
+    S=common.IMG_SIZE;fs=[]
+    for k,T in enumerate((3,4)):
+        rgb=np.full((T,S,S,3),k*10+np.arange(T)[:,None,None,None],np.uint8);depth=np.full((T,S,S),.5+k,np.float16)
+        f=tmp_path/f'seed_{k}.npz';np.savez(f,t=np.arange(T)*.1,rgb=rgb,depth=depth);fs.append(str(f))
+    R,D=dataset.image_cache(fs,tmp_path/'cache');assert R.shape==(7,S,S,3)
+    assert R[4,0,0,0]==11 and float(D[5,0,0])==1.5
+    R2,_=dataset.image_cache(fs,tmp_path/'cache');assert R2.filename==R.filename   # reused, not rebuilt

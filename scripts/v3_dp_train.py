@@ -1,14 +1,13 @@
-"""Train a DP baseline (wrapper around dualcut.v3.dp.train; see that module
-for the fixed checkpoint-selection rule).
+"""Train one DP variant (resumable; see dualcut.v3.dp.train / variants and
+evidence/v3/dp/SELECTION_RULE.md).
 
-  systemd-run --user --scope -p MemoryMax=30G .venv/bin/python scripts/v3_dp_train.py \
-     --mode state --demos ~/Documents/chicken_cutting/data_v3/dp/demos \
-     --val ~/Documents/chicken_cutting/data_v3/dp/val_demos \
-     --ckpt ~/Documents/chicken_cutting/data_v3/dp/ckpt_state --evidence evidence/v3/dp_preview/DPstate \
-     --iters 30000 --batch 256
+  systemd-run --user --scope -p MemoryMax=30G .venv/bin/python scripts/v3_dp_train.py --model state --variant V0
+Checkpoints: ~/Documents/chicken_cutting/data_v3/dp/full/DP<model>_<variant>/ ;
+curves/config/summary: evidence/v3/dp/DP<model>_<variant>/.
 """
 import sys
 from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
+ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'src'))
+import os;os.chdir(ROOT)
 from dualcut.v3.dp.train import main
 if __name__=='__main__':print(main())

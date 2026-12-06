@@ -28,7 +28,8 @@ ACT_END_K=3;IK_FAIL_TICKS=10
 def load_policy(path,dev='cuda'):
     ck=torch.load(path,map_location=dev,weights_only=False);m=ck['meta']
     pol=DPPolicy(m['obs_dim'],m['act_dim'],m['obs_horizon'],m['pred_horizon'],use_image=m['image'] is not None,
-                   down_dims=tuple(m.get('down_dims',(256,512,1024)))).to(dev)
+                   down_dims=tuple(m.get('down_dims',(256,512,1024))),img_h=m.get('img_horizon'),
+                   legacy_cond='cond_layout' not in m).to(dev)
     pol.load_state_dict(ck['model']);pol.eval()
     return pol,Normalizer.load(m['obs_norm']),Normalizer.load(m['act_norm']),m,ck
 
@@ -36,6 +37,9 @@ class DPRunner:
     def __init__(self,sim,ckpt,dev='cuda',frame_cb=None,seed=0):
         self.sim=sim;self.dev=dev;self.pol,self.on,self.an,self.meta,_=load_policy(ckpt,dev)
         self.images=self.meta['image'] is not None;self.probe=PoseProbe(sim)
+        self.low_index=np.asarray(self.meta.get('low_index',range(36)))
+        self.act_h=int(self.meta.get('action_horizon',ACT_H))
+        self.img_h=int(self.meta.get('img_horizon') or self.meta['obs_horizon'])
         # Executor used ONLY for its tick() (physics + watchdog) and guard();
         # holding=False: no admittance loop, no skills.
         self.ex=SkillExecutor(sim,'rgbd','force',None);self.ex.holding=False
@@ -48,27 +52,27 @@ class DPRunner:
     def warmup(self):
         # CUDA/cuDNN warm-up on dummy inputs before the episode (not timed, no sim access)
         H=self.meta['obs_horizon'];low=torch.zeros((1,H,self.meta['obs_dim']),device=self.dev)
-        img=torch.zeros((1,H,4,128,128),device=self.dev) if self.images else None
+        img=torch.zeros((1,self.img_h,4,128,128),device=self.dev) if self.images else None
         for _ in range(3):self.pol.sample(low,img)
         if self.dev=='cuda':torch.cuda.synchronize()
 
     def observe(self):
         fr=proprio(self.sim,self.probe)
         low=obs_vector(fr,fr['cmd_left'],fr['cmd_right'])      # prev action = command in force
-        self.hist_low.append(self.on.norm(low))
+        self.hist_low.append(self.on.norm(low[self.low_index]))
         if self.images:
             rgb,depth=camera_image(self.sim);self.hist_img.append(image_tensor(rgb,depth))
         H=self.meta['obs_horizon']
         while len(self.hist_low)<H:self.hist_low.insert(0,self.hist_low[0])
         if self.images:
             while len(self.hist_img)<H:self.hist_img.insert(0,self.hist_img[0])
-        self.hist_low=self.hist_low[-H:];self.hist_img=self.hist_img[-H:]
+        self.hist_low=self.hist_low[-H:];self.hist_img=self.hist_img[-self.img_h:]
         return fr
 
     def infer(self):
         t=time.perf_counter()
         low=torch.tensor(np.stack(self.hist_low)[None],device=self.dev)
-        img=torch.tensor(np.stack(self.hist_img)[None],device=self.dev) if self.images else None
+        img=torch.tensor(np.stack(self.hist_img[-self.img_h:])[None],device=self.dev) if self.images else None
         a=self.pol.sample(low,img,generator=self.gen)[0].cpu().numpy()
         if self.dev=='cuda':torch.cuda.synchronize()
         self.latency.append(1000*(time.perf_counter()-t))
@@ -91,7 +95,7 @@ class DPRunner:
         cur=np.r_[fr['cmd_left'],fr['cmd_right']]
         try:
             for k in range(n_steps):
-                if not queue:queue=list(self.infer()[:ACT_H])
+                if not queue:queue=list(self.infer()[:self.act_h])
                 a=queue.pop(0);steps+=1
                 tgt=a[:8];flag=float(a[8])
                 for j in range(1,self.ticks_per_step+1):

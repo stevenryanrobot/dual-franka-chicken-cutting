@@ -67,12 +67,13 @@ def resnet18_gn(in_ch=4):
 
 class DPPolicy(nn.Module):
     """Obs encoder + noise-prediction U-Net. use_image toggles DP-image."""
-    def __init__(self,obs_dim,act_dim,obs_h=2,pred_h=16,use_image=False,crop=116,down_dims=(256,512,1024)):
+    def __init__(self,obs_dim,act_dim,obs_h=2,pred_h=16,use_image=False,crop=116,down_dims=(256,512,1024),img_h=None,legacy_cond=False):
         super().__init__();self.obs_dim=obs_dim;self.act_dim=act_dim;self.obs_h=obs_h;self.pred_h=pred_h
-        self.use_image=use_image;self.crop=crop
-        feat=obs_dim+(512 if use_image else 0)
+        self.use_image=use_image;self.crop=crop;self.img_h=img_h or obs_h
+        self.legacy_cond=legacy_cond     # preview checkpoints: per-frame [low,img] interleaved
+        cond_dim=obs_dim*obs_h+(512*self.img_h if use_image else 0)
         self.encoder=resnet18_gn(4) if use_image else None
-        self.unet=ConditionalUnet1D(act_dim,feat*obs_h,down_dims=down_dims)
+        self.unet=ConditionalUnet1D(act_dim,cond_dim,down_dims=down_dims)
         self.sched=DDPM()
     def crop_images(self,img,train):
         # img (B,H,4,S,S): random crop in training, centre crop at inference
@@ -86,12 +87,16 @@ class DPPolicy(nn.Module):
             return torch.gather(img,4,cols)
         o=(S-c)//2;return img[...,o:o+c,o:o+c]
     def cond(self,low,img=None,train=False):
-        # low (B,H,obs_dim) normalised; img (B,H,4,S,S) in [-1,1]
-        f=[low]
+        # low (B,H,obs_dim) normalised; img (B,Hi,4,S,S) in [-1,1] (Hi = last img_h frames)
+        B=low.shape[0]
+        if self.legacy_cond and self.use_image:
+            H=img.shape[1];x=self.crop_images(img,train).reshape(B*H,*img.shape[2:3],self.crop,self.crop)
+            return torch.cat([low,self.encoder(x).reshape(B,H,-1)],-1).reshape(B,-1)
+        f=[low.reshape(B,-1)]
         if self.use_image:
-            B,H=img.shape[:2];x=self.crop_images(img,train).reshape(B*H,*img.shape[2:3],self.crop,self.crop)
-            f.append(self.encoder(x).reshape(B,H,-1))
-        return torch.cat(f,-1).reshape(low.shape[0],-1)
+            Hi=img.shape[1];x=self.crop_images(img,train).reshape(B*Hi,*img.shape[2:3],self.crop,self.crop)
+            f.append(self.encoder(x).reshape(B,-1))
+        return torch.cat(f,-1)
     def loss(self,low,act,img=None,t=None,noise=None):
         c=self.cond(low,img,train=self.training);B=act.shape[0]
         if t is None:t=torch.randint(0,self.sched.T,(B,),device=act.device)
