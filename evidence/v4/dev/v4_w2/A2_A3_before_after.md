@@ -19,7 +19,7 @@ passes on the same line (dev script v2; v1 released at once, its affected episod
 - "cut geometry OK" = the oracle part of success (valid pieces, no strips, every cut within 8 mm) regardless of the
   method's own verify. The gap to "success" is mostly vision_probe false negatives (A1, v4_w1).
 
-## Scripted skill sequences (dev only, not a method) — generated 2026-12-07 02:20
+## Scripted skill sequences (dev only, not a method) — generated 2026-12-07 02:23
 
 | instruction | variant | seed set | N | success | cut geometry OK (pieces+strips+8 mm) | cut errors mm (cut1 / cut2): median, max | failures |
 |---|---|---|---|---|---|---|---|
@@ -29,7 +29,7 @@ passes on the same line (dev script v2; v1 released at once, its affected episod
 | I1_three_pieces | before | held-out 48200-399 | 5 | 2/5 | 3/5 | 1.0, 1.3 / 3.1, 14.4 | OBSERVATION_UNCERTAIN×1, EVAL_FAILED_AFTER_METHOD_COMPLETE×1, RELEASED_UNVERIFIED×1 |
 | I2_cut_at_third | after | tuning 48000-199 | 3 | 3/3 | 3/3 | 0.8, 1.0 | - |
 | I2_cut_at_third | after | held-out 48200-399 | 4 | 3/4 | 4/4 | 1.0, 1.3 | RELEASED_UNVERIFIED×1 |
-| I3_trim_tip_then_halve | after | tuning 48000-199 | 1 | 0/1 | 0/1 | 6.2, 6.2 / 8.5, 8.5 | FORBIDDEN_CONTACT×1 |
+| I3_trim_tip_then_halve | after | tuning 48000-199 | 2 | 0/2 | 0/2 | 6.2, 6.2 / 8.9, 8.9 | RECOVER_RETRACT_PATH_BLOCKED×1, FORBIDDEN_CONTACT×1 |
 | I3_trim_tip_then_halve | after | held-out 48200-399 | 1 | 1/1 | 1/1 | 0.1, 0.1 / 0.8, 0.8 | - |
 | I3_trim_tip_then_halve | after_w6E | tuning 48000-199 | 4 | 1/4 | 3/4 | 5.9, 6.0 / 0.5, 8.7 | RELEASED_UNVERIFIED×2, EVAL_FAILED_AFTER_METHOD_COMPLETE×1 |
 | I3_trim_tip_then_halve | after_w6E | held-out 48200-399 | 2 | 0/2 | 1/2 | 6.1, 6.1 / 8.4, 8.4 | RELEASED_UNVERIFIED×2 |
@@ -63,6 +63,7 @@ Per episode:
 - I2_cut_at_third_after 48202: OK; geometry OK; errors ['1.0'] mm; mass [62.6, 37.4] %
 - I2_cut_at_third_after 48203: OK; geometry OK; errors ['1.0'] mm; mass [62.3, 37.7] %
 - I2_cut_at_third_after 48204: RELEASED_UNVERIFIED; geometry OK; errors ['1.3'] mm; mass [62.9, 36.5] %
+- I3_trim_tip_then_halve_after 48000: RECOVER_RETRACT_PATH_BLOCKED; geometry bad; errors ['5.9', '8.9'] mm; mass [95.1, 4.9] %
 - I3_trim_tip_then_halve_after 48004: FORBIDDEN_CONTACT; geometry bad; errors ['6.2', '8.5'] mm; mass [53.5, 41.6, 4.9] %
 - I3_trim_tip_then_halve_after 48202: OK; geometry OK; errors ['0.1', '0.8'] mm; mass [46.8, 46.4, 6.8] %
 - I3_trim_tip_then_halve_after_w6E 48000: RELEASED_UNVERIFIED; geometry OK; errors ['5.9', '0.3'] mm; mass [49.4, 45.7, 4.9] %
