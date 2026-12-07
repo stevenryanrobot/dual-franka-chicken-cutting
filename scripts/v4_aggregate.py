@@ -174,8 +174,20 @@ def main():
             if v1 and v2 and v1['n'] and v2['n']:
                 comps.append({'suite':'G/'+sc,'a':g1,'b':g2,'a_k':v1['successes'],'a_n':v1['n'],'b_k':v2['successes'],'b_n':v2['n'],
                               'fisher_p_two_sided':fisher(v1['successes'],v1['n'],v2['successes'],v2['n'])})
-    res={'generated':time.strftime('%F %T %Z'),'r2_root':a.r2,'r1_root':a.r1,'trials_found_r2':len(rows),'in_progress_or_unreadable':prog,
-         'excluded_not_buildable':[list(x) for x in EX],'expected_r2':expected,'groups_r2':G2,'groups_r1_ag_only':G1,'fisher':comps,
+    # make_tables.py (paper) compatibility: 'groups', 's3_capability', 'trials_found' as in v3_aggregate; 'expected' nested {suite: {method: N}}
+    s3cap={}
+    for k,v in G2.items():
+        su,m,c=k.split('/')
+        if su!='S3' or c=='ALL':continue
+        s3cap.setdefault(c,{})[m]={'successes':v['successes'],'n':v['n'],'api_error_trials':v['api_error_trials'],'valid_n':v['valid_n'],
+                                   'note':({'SM':'needs new rules','DPstate':'needs new demonstrations','DPimage':'needs new demonstrations'}.get(m) if v['successes']==0 else None)}
+    nested={}
+    for k,E in expected.items():
+        su,m,c=k.split('/')
+        if c=='ALL':nested.setdefault(su,{})[m]=E
+    res={'generated':time.strftime('%F %T %Z'),'round':2,'r2_root':a.r2,'r1_root':a.r1,'trials_found':len(rows),'in_progress_or_unreadable':prog,
+         'excluded_not_buildable':[list(x) for x in EX],'expected':nested,'expected_cells':expected,'groups':G2,'s3_capability':s3cap,
+         'groups_r1_ag_only':G1,'fisher':comps,
          'notes':{'success':'evaluator success AND no method failure (result.json "success"); API_ERROR = failure (prereg), valid-trial rate also given',
                   'wilson95':'Wilson score interval, z=1.96','extra_cut_strokes':'cut-skill executions beyond the instruction\'s number of cuts (SM/AG/G only)',
                   'verify_vs_oracle':'method\'s own verify decision vs oracle graph separation at that moment, per verify call',
