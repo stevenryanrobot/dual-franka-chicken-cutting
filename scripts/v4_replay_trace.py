@@ -67,9 +67,13 @@ def intent_of(steps):
             cuts[k]=s['cut_position'];cut_started=True
         if s['skill']=='verify':last_verify=verify_sep(s['detail']);passes[k]=passes.get(k,0)+1
     while len(cuts)<=k:cuts.append(None)
+    # action once the extra passes are used up: the trace's own last action only if the trace ended in that situation
+    # (last verify NOT separated); otherwise unknown from this trace -> abort, what every round-1 GPT trace that reached
+    # exhaustion chose (72200, 72205, 72304, 71001, 71700). (v3skills run 00:37: 'release' gave RELEASED_UNVERIFIED.)
     term=steps[-1]['skill'] if steps else 'abort'
-    return {'cuts':cuts,'cuts_reached':k+1,'terminal':term if term in ('abort','release') else 'release',
-            'last_verify':last_verify,'passes':passes}
+    exhausted_here=last_verify is False and term in ('abort','release')
+    return {'cuts':cuts,'cuts_reached':k+1,'terminal':term if exhausted_here else 'abort',
+            'terminal_from':'trace' if exhausted_here else 'round1_majority_on_exhaustion','last_verify':last_verify,'passes':passes}
 
 def majority_cuts(instruction_id):
     """Majority cut_position list of all round-1 AG traces of this instruction (valid trials, non-API_ERROR)."""
