@@ -50,7 +50,7 @@ bump_after_cut 3/4 -> 3/4; push_occlusion_sync 2/3 -> 3/3; stiffness_ood 1/4 -> 
 kerf open, follow 0.023 -> released uncut; drag 20 mm: follow 0.092 -> NOT separated -> re-cut -> success);
 shape_ood 0/3 -> 0/3 (TISSUE_SLIP / RECOVER_RETRACT_PATH_BLOCKED = A4, v4_w6).
 ### Held-out partial cuts 47380-47396 — probe lab, paired (`lab/holdout_neg/`, `lab/holdout_neg_confusion.md`)
-17 states (2 h of the 3 mm bottom-clearance runs actually cut through -> 3 separated, 14 partial):
+17 states (the three 3 mm bottom-clearance runs cut through -> 3 separated, 14 partial):
 
 | variant | TP | FN | FP | TN |
 |---|---|---|---|---|
