@@ -29,7 +29,7 @@ r = −0.94; all 7 round-1 S1 position failures are scenes shifted > 6 mm). No v
   `S2_KINDS[(s-25000) % 8]`, `s2_overrides(kind, s)`), recorder = tag v3-prereg-r1 code (src identical to master; default SM path
   byte-identical to the frozen demo recorder), kept = SM COMPLETE and evaluator success; contiguous prefix at the 01:30 cut-off.
 - Model: V2 configuration, **initialised from the selected v3 DP-image V2 best@69k** and fine-tuned (fresh AdamW, cosine over 40k,
-  convergence rule with min 5k iterations). Min–max normalisers = union of the v3 checkpoint's ranges and the new data's ranges (disturbed
+  convergence rule with min 5k iterations — a deviation from the rule's "≥ 20 000 iterations" floor, which was written for training from scratch; P2 starts from a converged checkpoint. Applies only to the additional variant). Min–max normalisers = union of the v3 checkpoint's ranges and the new data's ranges (disturbed
   scenes, e.g. lateral_offset, leave the old ranges and must not be clipped). Training from scratch did not fit the night's time budget.
 - Selected among its own candidates by the same validation rule (seeds 30500–30519, undisturbed scenes); no disturbed validation seeds.
 
