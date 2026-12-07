@@ -28,6 +28,9 @@ VARIANTS={
  # P2: additional variant "DP + perturbed demos": V2 config, initialised from the selected v3
  #     DP-image V2 best@69k (its normalisers kept), fine-tuned on the 200 demos + the SM demos
  #     recorded in S2-class disturbed scenes (dev seeds 25000+); fresh cosine schedule over `iters`
+ # V3 (DP-state): V0 config, more demos (200 v3 demos + the v4 extra demos, seeds 20213+ in order,
+ #     same frozen recorder); trained from scratch with the v3 schedule / convergence rule
+ 'V3':{},
  'P2':{'pred_h':32,'act_h':16,'iters':40000,'min_iters':5000},
 }
 
