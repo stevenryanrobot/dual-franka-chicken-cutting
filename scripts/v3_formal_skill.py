@@ -19,6 +19,10 @@ Rules (V3_DESIGN §8.1/8.3):
   * budget: the planner refuses requests at >= 4000 ledger lines (BUDGET_EXHAUSTED); the runner stops launching
     new AG trials once that happens.
 --out-root lets the runner run from a clean worktree while writing into the main repository's evidence tree.
+Round 2 (v4, --round 2): requires evidence/v4/PREREGISTRATION_r2.md committed and tag v4-prereg-r2 in HEAD's history
+(dualcut.v3.rounds), default output evidence/v4/formal/, videos ~/Documents/chicken_cutting/data_v4/formal_videos/,
+and skips the scenes the committed round-2 scene-build check lists as not buildable (PREREGISTRATION_r2: excluded for
+every method, no replacement). Round 1 behaviour is unchanged.
 """
 import argparse,contextlib,io,json,os,shutil,subprocess,sys,time
 from concurrent.futures import ProcessPoolExecutor,as_completed
@@ -29,8 +33,12 @@ VIDEOS=Path.home()/'Documents/chicken_cutting/data_v3/formal_videos'
 
 def git(*a):return subprocess.run(['git',*a],cwd=REPO,capture_output=True,text=True).stdout.strip()
 
-def preflight(allow_unregistered=False):
-    if not allow_unregistered and not git('log','--oneline','--','evidence/v3/PREREGISTRATION.md'):
+def preflight(allow_unregistered=False,round_k=1):
+    if round_k>=2:
+        from dualcut.v3.rounds import check_registered
+        msg=check_registered(REPO,round_k)
+        if msg:sys.exit(msg)
+    elif not allow_unregistered and not git('log','--oneline','--','evidence/v3/PREREGISTRATION.md'):
         sys.exit('REFUSED: evidence/v3/PREREGISTRATION.md is not committed yet (formal seeds may not be run)')
     if git('status','--porcelain','--untracked-files=no'):
         sys.exit('REFUSED: tracked files are modified (dirty tree); run from a clean checkout/worktree')
@@ -42,20 +50,20 @@ def trials(suite,method,kinds=None,round_k=1):
     from dualcut.v3.scenarios import formal_trials
     return [t for t in formal_trials(suite,method,round_k) if not kinds or t['kind'] in kinds]
 
-def run_trial(t,method,out_root):
+def run_trial(t,method,out_root,videos=VIDEOS):
     from dualcut.v3.skill_episode import run_skill_episode
     rel=Path(t['suite'])/method/t['kind']/f"seed_{t['seed']}";final=out_root/rel;tmp=final.with_name(final.name+'.tmp')
     if (final/'result.json').exists():return {'trial':str(rel),'skipped':True}
     if tmp.exists():shutil.rmtree(tmp)
-    vtmp=VIDEOS/rel.parent/(rel.name+'.tmp')/'overview.mp4'
+    vtmp=videos/rel.parent/(rel.name+'.tmp')/'overview.mp4'
     if vtmp.parent.exists():shutil.rmtree(vtmp.parent)
     buf=io.StringIO()
     with contextlib.redirect_stdout(buf):
         r=run_skill_episode(t['overrides'],tmp,planner={'SM':'rule','AG':'gpt'}[method],suite=t['suite'],scenario_kind=t['kind'],
-                            instruction_id=t['instruction_id'],goal=t['goal'],video=True,gpt_tag=f'formal/{rel}',
+                            instruction_id=t['instruction_id'],goal=t['goal'],video=True,gpt_tag=(f'formal/{rel}' if t['round']==1 else f"formal_r{t['round']}/{rel}"),
                             posthoc=True,video_path=vtmp,ts_gzip=True,extra={'trial_path':str(rel),'test_round':t['round']})
     (tmp/'console.txt').write_text(buf.getvalue())
-    vfinal=VIDEOS/rel/'overview.mp4'
+    vfinal=videos/rel/'overview.mp4'
     if vfinal.parent.exists():shutil.rmtree(vfinal.parent)
     vfinal.parent.parent.mkdir(parents=True,exist_ok=True);vtmp.parent.rename(vfinal.parent)
     res=json.loads((tmp/'result.json').read_text())
@@ -93,9 +101,16 @@ def main():
     a=argparse.ArgumentParser();a.add_argument('--suite',choices=['S1','S2','S3'],required=True)
     a.add_argument('--method',choices=['SM','AG'],required=True);a.add_argument('--kinds',nargs='*')
     a.add_argument('--round',type=int,default=1,help='test round k (PREREGISTRATION §1b)')
-    a.add_argument('--workers',type=int,default=4);a.add_argument('--out-root',default=str(REPO/'evidence/v3/formal'))
+    a.add_argument('--workers',type=int,default=4);a.add_argument('--out-root',default=None,help='default: evidence/v3/formal (round 1), evidence/v4/formal (round 2)')
     a.add_argument('--list',action='store_true',help='print the trial list and exit (no simulation)');a=a.parse_args()
-    T=trials(a.suite,a.method,a.kinds,a.round)
+    from dualcut.v3.rounds import info,excluded
+    R=info(a.round);T=trials(a.suite,a.method,a.kinds,a.round)
+    if a.out_root is None:a.out_root=str(REPO/R['formal'])
+    videos=VIDEOS if a.round==1 else R['videos']
+    EX=excluded(REPO,a.round)
+    for t in [t for t in T if (t['suite'],t['kind'],t['seed']) in EX]:
+        print(f"skip {t['suite']}/{t['kind']}/{t['seed']}: scene not buildable (round {a.round} scene-build check; excluded for every method)",flush=True)
+    T=[t for t in T if (t['suite'],t['kind'],t['seed']) not in EX]
     if a.list:
         for t in T:print(t['suite'],t['kind'],t['seed'],'round',t['round'])
         print(len(T),'trials');return
@@ -103,12 +118,12 @@ def main():
         m=os.environ.get('OPENAI_MODEL') or FORMAL_MODEL
         if m!=FORMAL_MODEL:sys.exit(f'REFUSED: formal AG model must be {FORMAL_MODEL} (OPENAI_MODEL={m})')
         os.environ['OPENAI_MODEL']=FORMAL_MODEL
-    commit=preflight();out_root=Path(a.out_root);out_root.mkdir(parents=True,exist_ok=True)
+    commit=preflight(round_k=a.round);out_root=Path(a.out_root);out_root.mkdir(parents=True,exist_ok=True)
     if a.workers>12:sys.exit('cut_w1 limit: <= 12 simulation processes')
     print(f'{time.strftime("%F %T")} {a.suite}/{a.method}: {len(T)} trials, commit {commit}, out {out_root}',flush=True)
     stop=False
     with ProcessPoolExecutor(a.workers) as ex:
-        futs={ex.submit(run_trial,t,a.method,out_root):t for t in T}
+        futs={ex.submit(run_trial,t,a.method,out_root,videos):t for t in T}
         for f in as_completed(futs):
             t=futs[f]
             try:r=f.result()

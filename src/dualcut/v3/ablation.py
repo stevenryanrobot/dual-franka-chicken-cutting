@@ -90,14 +90,18 @@ def g_overrides(kind,seed):
     if kind=='G_offset':return s2_overrides('lateral_offset',seed)
     raise ValueError(kind)
 
-def g_trials():
+def g_seeds(k,round_k=1):
+    """PREREGISTRATION §1b: scene k of test round round_k uses 73000+100k+10(round_k-1)+i, i=0..9."""
+    return [G_SEED0+100*k+10*(round_k-1)+i for i in range(G_N)]
+
+def g_trials(round_k=1):
     """Formal trial list in round-robin order: seed index i over all (group, scene)
     cells before seed index i+1 (balanced N if stopped early). Same seeds in every
-    group (paired); scene k uses seeds 73000+100k .. +9."""
+    group (paired); scene k uses seeds 73000+100k+10(round_k-1) .. +9 (round 1: 73000+100k .. +9)."""
     out=[]
     for i in range(G_N):
         for k,scene in enumerate(G_SCENES):
-            s=G_SEED0+100*k+i
+            s=g_seeds(k,round_k)[i]
             for g in G_GROUPS:out.append({'group':g,'scene':scene,'seed':s,'index':i})
     return out
 
