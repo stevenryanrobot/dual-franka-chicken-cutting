@@ -168,13 +168,14 @@ class ReplayPlanner:
                 'literal_decisions':sum(1 for t in self.trace if t['phase']=='literal'),'diverged_at':self.diverged_at,
                 'intent':self.intent,'filled_from_majority':self.filled,'latency_s_total':0.}
 
-def run_one(trace,dev_seed,label,out_root):
+def run_one(trace,dev_seed,label,out_root,cfg_over=None):
     if not 40000<=dev_seed<=49999:raise SystemExit(f'refused: {dev_seed} is not a development seed')
     from dualcut.v3 import skill_episode as se
     from dualcut.v3.scenarios import s2_overrides,s3_overrides,train_overrides
     t=trace
     ov={'S1':lambda:train_overrides(dev_seed),'S2':lambda:s2_overrides(t['kind'],dev_seed),
         'S3':lambda:s3_overrides(t['instruction_id'],dev_seed)}[t['suite']]()
+    ov={**ov,**(cfg_over or {})}            # dev-only config overrides (e.g. a candidate's parameter), recorded in result
     rel=Path(label)/t['suite']/t['kind']/f"src_{t['seed']}__dev_{dev_seed}";final=out_root/rel;tmp=final.with_name(final.name+'.tmp')
     if (final/'result.json').exists():return {'trial':str(rel),'skipped':True}
     if tmp.exists():shutil.rmtree(tmp)
@@ -186,7 +187,7 @@ def run_one(trace,dev_seed,label,out_root):
         r=se.run_skill_episode(ov,tmp,planner='gpt',suite=f"replay_{t['suite']}",scenario_kind=t['kind'],
                                instruction_id=t['instruction_id'],goal=t['goal'],video=False,gpt_tag='replay',
                                extra={'replay_of':t['trial'],'replay_label':label,'dev_seed':dev_seed,
-                                      'r1_success':t['r1_success'],'r1_failure':t['r1_failure'],'src_pythonpath':os.environ.get('PYTHONPATH')})
+                                      'cfg_overrides':cfg_over or {},'r1_success':t['r1_success'],'r1_failure':t['r1_failure'],'src_pythonpath':os.environ.get('PYTHONPATH')})
     (tmp/'console.txt').write_text(buf.getvalue())
     res=json.loads((tmp/'result.json').read_text())
     res['method']='REPLAY';res['planner']='replay';res['replay']=res.pop('gpt',None);res.pop('task_seconds',None)
@@ -225,15 +226,25 @@ def main():
     a.add_argument('--dev-seeds',nargs='*',type=int,default=[48400],help='every trace on every one of these seeds')
     a.add_argument('--pair',type=int,metavar='BASE',help='instead: trace i on its own dev seed BASE+i (more scene coverage)');a.add_argument('--label',default='master')
     a.add_argument('--workers',type=int,default=3);a.add_argument('--out-root',default=str(OUT))
+    a.add_argument('--override',nargs='*',default=[],metavar='KEY=VALUE',help='dev-only Config overrides (numbers parsed as float/int)')
+    a.add_argument('--only',nargs='*',help='restrict the preset to these round-1 seeds')
     a.add_argument('--table');a.add_argument('--show-intent',action='store_true');a=a.parse_args()
     if a.table:table(a.table);return
     rels=list(a.traces)+(PRESET_KEY if a.preset=='key' else [])
+    if a.only:rels=[r for r in rels if r.split('seed_')[-1] in a.only]
     T=[load_trace(r) for r in rels]
+    def num(v):
+        for f in (int,float):
+            try:return f(v)
+            except ValueError:pass
+        return v
+    over={k:num(v) for k,v in (x.split('=',1) for x in a.override)}
     if a.show_intent:
         for t in T:print(t['trial'],t['r1_failure'],intent_of(t['steps']),'majority',majority_cuts(t['instruction_id']))
         return
     if a.workers>3:sys.exit('v4_w5 limit: <= 3 simulation processes')
-    jobs=[(t,a.pair+i) for i,t in enumerate(T)] if a.pair is not None else [(t,s) for s in a.dev_seeds for t in T]
+    base=list(a.traces)+(PRESET_KEY if a.preset=='key' else [])     # --pair seed = position in the full list (stable under --only)
+    jobs=[(t,a.pair+base.index(t['trial'])) for t in T] if a.pair is not None else [(t,s) for s in a.dev_seeds for t in T]
     lo,hi=(int(x) for x in os.environ.get('REPLAY_SEED_RANGE','48400-48599').split('-'))
     for _,s in jobs:
         if not lo<=s<=hi:sys.exit(f'dev seed {s} outside REPLAY_SEED_RANGE {lo}-{hi} (v4_w5 default 48400-48599; set yours, never 70000-79999)')
@@ -241,7 +252,7 @@ def main():
     out_root=Path(a.out_root)
     print(f'{time.strftime("%F %T")} replay {len(jobs)} episodes label={a.label} PYTHONPATH={os.environ.get("PYTHONPATH")}',flush=True)
     with ProcessPoolExecutor(a.workers) as ex:
-        futs={ex.submit(run_one,t,s,a.label,out_root):(t['trial'],s) for t,s in jobs}
+        futs={ex.submit(run_one,t,s,a.label,out_root,over):(t['trial'],s) for t,s in jobs}
         for f in as_completed(futs):
             try:print(time.strftime('%T'),json.dumps(f.result(),ensure_ascii=False),flush=True)
             except Exception as e:print(time.strftime('%T'),'ERROR',futs[f],type(e).__name__,e,flush=True)

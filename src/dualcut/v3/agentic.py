@@ -123,6 +123,17 @@ is the middle of the whole piece only before any cut. For a line in the middle o
 give cut_position as a fraction of the whole meat length (e.g. the middle of the part left of a cut at fraction f is
 f/2). If the estimates are missing or inconsistent, fall back to the plain rules above."""
 
+# r2 only: the same tool, with the cut_position description made consistent with the null-line note above (the v3 text
+# "use it whenever the cut is meant to be in the middle" is wrong once a piece has been cut off; v4_w2 I3 = 0.75, 0.375).
+import copy as _copy
+TOOL_R2=_copy.deepcopy(TOOL)
+TOOL_R2['parameters']['properties']['cut_position']['description']=(
+    'Only for align: position of the cut line across the observed long axis, as a fraction 0..1 of the WHOLE meat length '
+    'measured from the LEFT end (world -y end); open gaps of earlier cuts are not counted. null = default line through the '
+    'centre of ALL meat visible at the latest observe (pieces already cut off included): use null only for a cut through '
+    'the middle of the whole meat; for the middle of a remaining piece or any other place give the fraction. '
+    'Must be null for every other skill.')
+
 R2_VERIFY_KEYS=('follow_ratio','segment_follow_ratios','min_kerf_m','segment_kerf_m','pad_dy_m','marker_dy_m','segment_shift_m')
 
 def _rnd(x,n=4):
@@ -239,6 +250,7 @@ class GPTPlannerV3:
         self.variant=variant or os.environ.get('AG_PROMPT_VARIANT') or 'v3'
         if self.variant not in PROMPT_VARIANTS:raise PlannerFailure('CONFIG_ERROR',f'AG_PROMPT_VARIANT={self.variant!r} not in {PROMPT_VARIANTS}')
         self.instructions=INSTRUCTIONS if self.variant=='v3' else INSTRUCTIONS+R2_ADDENDUM
+        self.tool=TOOL if self.variant=='v3' else TOOL_R2
         self.executor=None;self.r2_memory={}
         # v4 round-2 accounting (env, default off = v3): cap counted over ledger lines whose tag starts with the prefix
         # (round 2: 'formal_r2' = formal_r2/... formal trials + formal_r2_validate/... agent-freeze episodes)
@@ -262,7 +274,7 @@ class GPTPlannerV3:
             if n>=self.budget_limit:
                 raise PlannerFailure('BUDGET_EXHAUSTED',f"ledger has {n} requests{' tagged '+self.budget_prefix if self.budget_prefix else ''} >= limit {self.budget_limit}")
             if n>=BUDGET_WARN:self.budget_warning=True
-            kw=dict(model=self.model,instructions=self.instructions,input=input_items,tools=[TOOL],
+            kw=dict(model=self.model,instructions=self.instructions,input=input_items,tools=[self.tool],
                     tool_choice={'type':'function','name':'execute_skill'},parallel_tool_calls=False)
             if self.prev_id:kw['previous_response_id']=self.prev_id
             t=time.perf_counter();self.requests+=1

@@ -55,7 +55,7 @@ def test_switch_off_is_byte_identical_to_v3_frozen(tmp_path,monkeypatch,env):
     assert oa==ob==['observe','stabilize','align']
     assert json.dumps(ra,sort_keys=True)==json.dumps(rb,sort_keys=True)        # every request kwarg, incl. instructions/tools/input
     assert _strip_time(la)==_strip_time(lb)                                    # same ledger records (tags included)
-    assert agentic.INSTRUCTIONS==F.INSTRUCTIONS and agentic.TOOL==F.TOOL
+    assert agentic.INSTRUCTIONS==F.INSTRUCTIONS and agentic.TOOL==F.TOOL and all(r['tools']==[F.TOOL] for r in rb)
     assert hashlib.sha256(agentic.INSTRUCTIONS.encode()).hexdigest()==R1_INSTRUCTIONS_SHA
     assert all(r['instructions']==F.INSTRUCTIONS for r in rb)
 
@@ -90,7 +90,9 @@ def test_r2_adds_perception_only(tmp_path,monkeypatch):
     p=GPTPlannerV3('goal',model='gpt-6-astra',client=c,ledger_path=tmp_path/'l.jsonl',sleep=lambda s:None)
     p.attach(fake_executor());p.choose(SNAPS[0])
     req=c.requests[0];assert req['instructions'].startswith(agentic.INSTRUCTIONS) and req['instructions']!=agentic.INSTRUCTIONS
-    assert req['tools']==[agentic.TOOL]
+    assert req['tools']==[agentic.TOOL_R2] and agentic.TOOL_R2['name']==agentic.TOOL['name']
+    assert agentic.TOOL_R2['parameters']['properties']['skill']==agentic.TOOL['parameters']['properties']['skill']
+    assert 'WHOLE meat' in agentic.TOOL_R2['parameters']['properties']['cut_position']['description']
     snap=json.loads(req['input'][0]['content'].split('Current snapshot (JSON):\n',1)[1])
     pr=snap.pop('perception_r2');assert snap==SNAPS[0]                    # v3 fields untouched
     txt=json.dumps(pr);assert 'truth' not in txt and 'broken_fraction' not in txt and 'some_new' not in txt
