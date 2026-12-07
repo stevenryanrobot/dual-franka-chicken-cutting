@@ -109,7 +109,7 @@ def set_rng_state(s):
 
 def files(d):return sorted(Path(os.path.expanduser(d)).glob('seed_*.npz'))
 
-def run(model_kind,variant,demos=DATA/'demos',val=DATA/'val_demos',ckroot=DATA/'full',evroot='evidence/v3/dp',max_minutes=720.,seed=0,iters=None):
+def run(model_kind,variant,demos=DATA/'demos',val=DATA/'val_demos',ckroot=DATA/'full',evroot='evidence/v3/dp',max_minutes=720.,seed=0,iters=None,init=None):
     c=V.config(model_kind,variant)
     if iters:c['iters']=iters
     images=model_kind=='image';dev='cuda';torch.backends.cuda.matmul.allow_tf32=True;torch.backends.cudnn.allow_tf32=True
@@ -125,9 +125,23 @@ def run(model_kind,variant,demos=DATA/'demos',val=DATA/'val_demos',ckroot=DATA/'
         assert resume['cfg']['train_files']==[Path(f).name for f in tr_files] and resume['cfg']['val_files']==[Path(f).name for f in va_files],'demo set changed since last.pt'
     li=V.low_index(c);cache=DATA/'cache'
     kw=dict(images=images,obs_h=c['obs_h'],pred_h=c['pred_h'],img_h=c['img_h'],low_index=li,cache_dir=cache)
-    tr=DemoSet(tr_files,**kw);va=DemoSet(va_files,tr.obs_norm,tr.act_norm,**kw)
+    from .dataset import Normalizer
+    initck=torch.load(init,map_location='cpu',weights_only=False) if (init and resume is None) else None
+    if initck is not None:
+        # v4 fine-tuning: min-max normalisers = union of the initial checkpoint's ranges and the new training
+        # set's ranges (dims whose range did not grow keep exactly the mapping the initial weights expect;
+        # disturbed-scene demos may leave the old range, e.g. lateral_offset, and must not be clipped)
+        tmp=DemoSet(tr_files,images=False,obs_h=c['obs_h'],pred_h=c['pred_h'],img_h=c['img_h'],low_index=li)
+        def union(a,b):return Normalizer(np.minimum(a.lo,b.lo),np.maximum(a.hi,b.hi))
+        on=union(Normalizer.load(initck['meta']['obs_norm']),tmp.obs_norm);an=union(Normalizer.load(initck['meta']['act_norm']),tmp.act_norm)
+        del tmp;tr=DemoSet(tr_files,on,an,**kw)
+    elif resume is not None and resume['cfg'].get('init'):
+        tr=DemoSet(tr_files,Normalizer.load(resume['meta']['obs_norm']),Normalizer.load(resume['meta']['act_norm']),**kw)
+    else:tr=DemoSet(tr_files,**kw)
+    va=DemoSet(va_files,tr.obs_norm,tr.act_norm,**kw)
     torch.manual_seed(seed);np.random.seed(seed);random.seed(seed)
     model=DPPolicy(len(li),ACT_DIM,c['obs_h'],c['pred_h'],use_image=images,down_dims=tuple(c['down_dims']),img_h=c['img_h']).to(dev)
+    if initck is not None:model.load_state_dict(initck['model'])
     ema=EMA(model);nparam=sum(p.numel() for p in model.parameters())
     meta={'mode':model_kind,'variant':variant,'obs_horizon':c['obs_h'],'img_horizon':c['img_h'] if images else None,'pred_horizon':c['pred_h'],
           'action_horizon':c['act_h'],'obs_dim':len(li),'low_index':li,'act_dim':ACT_DIM,'down_dims':c['down_dims'],
@@ -138,6 +152,8 @@ def run(model_kind,variant,demos=DATA/'demos',val=DATA/'val_demos',ckroot=DATA/'
          'optimizer':f'AdamW lr {c["lr"]} wd 1e-6 betas (.95,.999), cosine LR over {c["iters"]} iters, {c["warmup"]} warmup',
          'ema':'power 0.75 max 0.9999','train_files':[Path(f).name for f in tr_files],'val_files':[Path(f).name for f in va_files],
          'train_demos':len(tr_files),'val_demos':len(va_files),'train_samples':tr.n,'val_samples':va.n,'train_frames':int(sum(tr.frames_per_demo)),
+         'init':(str(init) if init else None),'init_iter':(initck['iter'] if initck is not None else None),
+         'train_demo_dirs':sorted({str(Path(f).parent) for f in tr_files}),
          'seed':seed,'torch':torch.__version__,'gpu':torch.cuda.get_device_name(0)}
     opt=torch.optim.AdamW(model.parameters(),lr=c['lr'],weight_decay=1e-6,betas=(.95,.999))
     sched=torch.optim.lr_scheduler.LambdaLR(opt,lambda s:min(1.,(s+1)/c['warmup'])*.5*(1+math.cos(math.pi*min(1.,s/c['iters']))))
@@ -218,7 +234,8 @@ def main(argv=None):
     ap.add_argument('--demos',default=str(DATA/'demos'));ap.add_argument('--val',default=str(DATA/'val_demos'))
     ap.add_argument('--ckroot',default=str(DATA/'full'));ap.add_argument('--evroot',default='evidence/v3/dp')
     ap.add_argument('--max_minutes',type=float,default=720.);ap.add_argument('--iters',type=int,default=None)
+    ap.add_argument('--init',default=None,help='v4: initialise weights + normalisers from this checkpoint (fine-tuning)')
     a=ap.parse_args(argv)
-    return run(a.model,a.variant,a.demos,a.val,a.ckroot,a.evroot,a.max_minutes,iters=a.iters)
+    return run(a.model,a.variant,a.demos,a.val,a.ckroot,a.evroot,a.max_minutes,iters=a.iters,init=a.init)
 
 if __name__=='__main__':print(main())

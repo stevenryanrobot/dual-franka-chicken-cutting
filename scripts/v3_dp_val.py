@@ -13,8 +13,8 @@ from pathlib import Path
 from multiprocessing import get_context
 os.environ.setdefault('MUJOCO_GL','egl')
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'src'))
-DATA=Path(os.path.expanduser('~/Documents/chicken_cutting/data_v3/dp'))
-EV=Path(os.path.expanduser('~/Documents/chicken_cutting/dual_franka_cutting/evidence/v3/dp'))   # main checkout (runs may execute in a frozen worktree)
+DATA=Path(os.path.expanduser(os.environ.get('DP_DATA','~/Documents/chicken_cutting/data_v3/dp')))
+EV=Path(os.path.expanduser(os.environ.get('DP_EV','~/Documents/chicken_cutting/dual_franka_cutting/evidence/v3/dp')))   # main checkout (runs may execute in a frozen worktree); v4: DP_DATA=data_v4/dp DP_EV=<worktree>/evidence/v4/dp
 VAL_SEEDS=range(30500,30520)
 
 def one(job):
