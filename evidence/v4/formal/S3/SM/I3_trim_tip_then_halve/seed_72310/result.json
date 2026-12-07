@@ -1,0 +1,220 @@
+{
+  "method": "SM",
+  "planner": "rule",
+  "suite": "S3",
+  "scenario_kind": "I3_trim_tip_then_halve",
+  "instruction_id": "I3_trim_tip_then_halve",
+  "goal": "先把薄的那头修掉（从薄的一端切掉全长的 1/4），再把剩下的部分从长度正中间切成两段",
+  "seed": 72310,
+  "overrides": {
+    "seed": 72310,
+    "position_jitter": 0.01,
+    "yaw_jitter": 0.15,
+    "knife_contact_always": 1,
+    "fl_mesh": "fillet_v1",
+    "fl_scale_x": 0.9985880871079176,
+    "fl_scale_y": 1.0999506491886861,
+    "fl_scale_z": 1.119888693848205,
+    "tissue_friction": 0.9696530092897514,
+    "fl_k": 21.80910111729677,
+    "max_agent_steps": 48,
+    "max_episode_time": 240.0
+  },
+  "config_sha256": "396169b6477b64a1c856dcaaca033a22422b2f669b245e19da13113e08ad2d16",
+  "git_commit": "8a8323fe470ca95a7e7e2c66f87b68a6f32296e1",
+  "vision": "rgbd",
+  "controller": "force",
+  "success": false,
+  "eval": {
+    "task": "I3_trim_tip_then_halve",
+    "success": false,
+    "graph_components": 2,
+    "mass_fractions": [
+      0.5558739385371283,
+      0.44412606146287176
+    ],
+    "valid_pieces": 2,
+    "target_pieces": 3,
+    "extra_strips": 0,
+    "cuts": [
+      {
+        "target_y_m": 0.0548515246200334,
+        "broken_links": 0,
+        "median_y_m": null,
+        "error_m": null
+      },
+      {
+        "target_y_m": -0.013207921798516556,
+        "broken_links": 136,
+        "median_y_m": -0.003398566059538868,
+        "error_m": 0.009809355738977687
+      }
+    ],
+    "cut_position_ok": false,
+    "cut_pos_tol_m": 0.008,
+    "broken_links_total": 136,
+    "graph_separated_2x15": true
+  },
+  "failure_reason": "EVAL_FAILED_AFTER_METHOD_COMPLETE",
+  "error": null,
+  "method_final_state": "COMPLETE",
+  "method_verified": true,
+  "verify_log": [
+    {
+      "t": 37.68999999999794,
+      "mode": "vision_probe",
+      "decision": true,
+      "pad_dy_m": -0.019943976318416896,
+      "marker_dy_m": 0.0,
+      "follow_ratio": 0.0,
+      "segment_follow_ratios": [
+        -0.0,
+        -0.0,
+        -0.0
+      ],
+      "segment_shift_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "segment_kerf_m": [
+        0.010713284112138916,
+        0.010953119515126668,
+        0.009268213659795622
+      ],
+      "min_kerf_m": 0.009268213659795622,
+      "graph_truth_separated": true,
+      "graph_truth_broken_fraction": 1.0
+    }
+  ],
+  "recover_log": [],
+  "sim_seconds": 39.89000000000844,
+  "wall_seconds": 181.44246317600482,
+  "peak_knife_force_N": 2.3452594563948543,
+  "peak_knife_force_norm_N_physics": 2.3738476790018077,
+  "peak_hold_force_norm_N": 3.0101777628140067,
+  "hold_force_std_N": 0.0352947325276254,
+  "hold_force_mean_N": 0.9962662512659043,
+  "force_metrics": {
+    "peak_knife_force_norm_N_100Hz": 2.3452594563948543,
+    "contact_samples": 1656,
+    "hold_force_mean_N": 0.9962662512659043,
+    "hold_force_std_N": 0.0352947325276254
+  },
+  "recoveries": 0,
+  "skills": [
+    {
+      "skill": "observe",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 6.593007128685713e-06,
+      "status": "OK",
+      "detail": "localized using rgbd",
+      "sim_time": 0.4000000000000003,
+      "state": "OBSERVED"
+    },
+    {
+      "skill": "stabilize",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 2.825006959028542e-06,
+      "status": "OK",
+      "detail": "support force 0.53 N",
+      "sim_time": 7.679999999998463,
+      "state": "STABILIZED"
+    },
+    {
+      "skill": "align",
+      "cut_position": null,
+      "sim_time_start": 7.679999999998463,
+      "decision_wall_s": 1.7040001694113016e-06,
+      "status": "OK",
+      "detail": "knife aligned",
+      "sim_time": 10.500000000001341,
+      "state": "ALIGNED"
+    },
+    {
+      "skill": "cut",
+      "cut_position": null,
+      "sim_time_start": 10.500000000001341,
+      "decision_wall_s": 6.5820058807730675e-06,
+      "status": "OK",
+      "detail": "bounded cutting stroke ended; separation still requires verification",
+      "sim_time": 31.889999999971028,
+      "state": "CUT_DONE"
+    },
+    {
+      "skill": "retract",
+      "cut_position": null,
+      "sim_time_start": 31.889999999971028,
+      "decision_wall_s": 3.6569981602951884e-06,
+      "status": "OK",
+      "detail": "knife clear",
+      "sim_time": 34.08999999998075,
+      "state": "RETRACTED"
+    },
+    {
+      "skill": "verify",
+      "cut_position": null,
+      "sim_time_start": 34.08999999998075,
+      "decision_wall_s": 5.640002200379968e-06,
+      "status": "OK",
+      "detail": "vision_probe: pad dragged 19.9 mm, free half followed 0.0 mm (|ratio| 0.00 < 0.03?), narrowest open kerf 9.3 mm (>= 2.5?) -> free half independent and kerf open: separated",
+      "sim_time": 37.68999999999794,
+      "state": "VERIFIED"
+    },
+    {
+      "skill": "release",
+      "cut_position": null,
+      "sim_time_start": 37.68999999999794,
+      "decision_wall_s": 4.859000910073519e-06,
+      "status": "OK",
+      "detail": "support released",
+      "sim_time": 39.89000000000844,
+      "state": "COMPLETE"
+    }
+  ],
+  "cuts_log": [],
+  "cuts_started": 1,
+  "video": {
+    "file": "/home/steven/Documents/chicken_cutting/data_v4/formal_videos/S3/SM/I3_trim_tip_then_halve/seed_72310/overview.mp4",
+    "frames": 395,
+    "fps": 10,
+    "overlay": false,
+    "sha256": "571312d4d9c16e1386a72d9e89a3b2529a28faf50b7b87b2c05ec80034936b71"
+  },
+  "trial_path": "S3/SM/I3_trim_tip_then_halve/seed_72310",
+  "test_round": 2,
+  "posthoc_pre": {
+    "status": "OK",
+    "t": 0.4000000000000003,
+    "observation": {
+      "center": [
+        0.44367907330714274,
+        0.004282469688826142
+      ],
+      "surface_z": 0.14655613476184326,
+      "direction": [
+        0.9905407832326489,
+        0.13721864579148957,
+        0.0
+      ],
+      "confidence": 1.0,
+      "mode": "rgbd",
+      "timestamp": 0.4000000000000003,
+      "support_offset": 0.04,
+      "support_z": 0.14837902052695578
+    },
+    "visible_centroid_xy": [
+      0.446181430524356,
+      0.004629118786415008
+    ],
+    "visible_points": 7489
+  },
+  "posthoc_probe": {
+    "status": "SKIPPED",
+    "vision_separated": null,
+    "reason": "task I3_trim_tip_then_halve: probe only for single-cut halves"
+  },
+  "task_seconds": 39.89000000000844
+}
