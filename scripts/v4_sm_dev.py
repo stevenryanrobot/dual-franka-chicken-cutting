@@ -27,9 +27,25 @@ def run_case(c,out):
     elif kind in S3_INSTRUCTIONS:ov=s3_overrides(kind,seed);goal=S3_INSTRUCTIONS[kind];instr=kind
     else:ov=s2_overrides(kind,seed);goal=GOAL_HALVES;instr='halves'
     ov={**ov,**c.get('overrides',{})}
+    planner='rule'
+    if c.get('script'):
+        # dev-only fixed skill sequence (library mechanics check, NOT a method; as scripts/v3_calib_dev_episode.py)
+        from dualcut.v3 import skill_episode as se
+        seq=[tuple(x) for x in c['script']]
+        class ScriptPlanner(se.GPTPlannerV3):
+            provider='script'
+            def __init__(self,goal,tag=''):self.seq=list(seq);self.last_choice=None;self.trace=[];self.model='script(dev-only)'
+            def choose(self,snap,sim_time=None,last_result=None):
+                sk,cp=self.seq.pop(0) if self.seq else ('abort',None)
+                if sk not in snap['allowed_skills']:sk,cp='abort',None
+                self.last_choice={'skill':sk,'cut_position':cp}
+                self.trace.append({'kind':'decision','sim_time':sim_time,'state':snap['state'],'skill':sk,'cut_position':cp,'reason':'dev script','response_id':None})
+                return sk
+            def summary(self,task_seconds_sim=None):return {'calls':0,'latency_s_total':0.,'model':self.model,'note':'dev script, not a method'}
+        se.GPTPlannerV3=ScriptPlanner;planner='gpt';run_skill_episode=se.run_skill_episode
     buf=io.StringIO()
     with contextlib.redirect_stdout(buf):
-        r=run_skill_episode(ov,tmp,planner='rule',suite='v4dev',scenario_kind=kind,instruction_id=instr,goal=goal,video=False,
+        r=run_skill_episode(ov,tmp,planner=planner,suite='v4dev',scenario_kind=kind,instruction_id=instr,goal=goal,video=False,
                             extra={'v4_variant':c['variant']})
     (tmp/'console.txt').write_text(buf.getvalue())
     if d.exists():shutil.rmtree(d)
