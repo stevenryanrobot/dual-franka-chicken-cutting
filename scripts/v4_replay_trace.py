@@ -129,8 +129,17 @@ class ReplayPlanner:
         if st=='PAUSED':return ('recover' if 'recover' in allowed else 'abort'),None
         return 'abort',None
 
+    def attach(self,executor):self.executor=executor;self.r2_memory={}
+
     def choose(self,snapshot,sim_time=None,last_result=None):
         allowed=snapshot['allowed_skills'];self.requests+=1
+        pr=None
+        if getattr(self,'executor',None) is not None:   # exercise the r2 state summary on a real executor (recorded only)
+            try:
+                from dualcut.v3.agentic import r2_perception
+                t0=time.perf_counter();pr=r2_perception(self.executor,self.r2_memory);pr['_compute_s']=round(time.perf_counter()-t0,3)
+            except ImportError:pr=None
+            except Exception as e:pr={'error':f'{type(e).__name__}: {e}'}
         if self.literal:
             why=self._context_ok(snapshot,allowed)
             if why is None:
@@ -146,7 +155,8 @@ class ReplayPlanner:
         self.last_choice={'skill':skill,'cut_position':cp}
         self.trace.append({'kind':'decision','sim_time':sim_time,'state':snapshot['state'],'allowed_skills':allowed,
                            'skill':skill,'cut_position':cp,'reason':f'replay/{phase}','response_id':None,'phase':phase,
-                           'input_tokens':0,'output_tokens':0,'cached_tokens':0,'latency_s':0.,'illegal':False})
+                           'input_tokens':0,'output_tokens':0,'cached_tokens':0,'latency_s':0.,'illegal':False,
+                           **({'perception_r2':pr} if pr is not None else {})})
         return skill
 
     def summary(self,task_seconds_sim=None):

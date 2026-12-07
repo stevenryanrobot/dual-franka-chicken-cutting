@@ -120,3 +120,9 @@ def test_round2_tag_prefix_and_prefixed_budget(tmp_path,monkeypatch):
     assert json.loads(led.read_text().splitlines()[-1])['tag']=='formal_r2/S3/AG/x/seed_2'
     with pytest.raises(PlannerFailure) as e:p.choose(SNAPS[1])                # r2 count 3 >= 3: refused before the request
     assert e.value.reason=='BUDGET_EXHAUSTED' and len(c.requests)==1
+
+def test_r2_numbers_are_json_safe():
+    from dualcut.v3.agentic import _rnd
+    assert _rnd(float('nan')) is None and _rnd(float('inf')) is None and _rnd([1.23456,float('nan')])==[1.2346,None]
+    import numpy as np
+    assert isinstance(_rnd(np.float32(.5)),float)

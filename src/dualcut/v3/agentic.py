@@ -124,8 +124,9 @@ R2_VERIFY_KEYS=('follow_ratio','segment_follow_ratios','min_kerf_m','segment_ker
 
 def _rnd(x,n=4):
     if isinstance(x,(list,tuple)):return [_rnd(v,n) for v in x]
-    try:return round(float(x),n)
+    try:v=float(x)
     except (TypeError,ValueError):return None
+    return round(v,n) if v==v and abs(v)!=float('inf') else None      # NaN/inf -> null (result files use allow_nan=False)
 
 def r2_perception(executor,memory):
     """The extra 'perception_r2' snapshot field. Only perception / robot state: executor.geometry (RGB-D point cloud of
