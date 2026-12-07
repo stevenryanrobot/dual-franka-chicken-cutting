@@ -17,6 +17,18 @@ from pathlib import Path
 from multiprocessing import get_context
 os.environ.setdefault('MUJOCO_GL','egl')
 
+def _fail_record(out,seed,overrides,e,kind=None):
+    """v4 (exception handling only): a seed whose scene cannot be built / whose recording raises is
+    logged as a failed attempt (kept=False) with the error - never retried, never replaced."""
+    import traceback,subprocess
+    j={'seed':seed,'overrides':overrides,'kept':False,'success':False,'failure_reason':f'EXCEPTION: {type(e).__name__}: {e}',
+       'exception':traceback.format_exc(),'sim_seconds':0.,'wall_seconds':0.,'n_frames':0,'sm_state':None,'recoveries':0,
+       'git_commit':None,'eval':{'success':False},'scene_build_error':'stiffness too high' in str(e) or 'Config' in traceback.format_exc()}
+    if kind:j['kind']=kind
+    p=Path(out)/f'seed_{seed}.json';tmp=p.with_name(p.name+'.tmp');tmp.write_text(json.dumps(j,indent=1,default=str)+'\n');os.replace(tmp,p)
+    print(f"seed {seed}{' '+kind if kind else ''}: kept=False EXCEPTION {type(e).__name__}: {e}",flush=True)
+    return {k:j[k] for k in ('seed','kept','sim_seconds','wall_seconds','n_frames','failure_reason','sm_state','recoveries','git_commit')}|{'eval_success':False}|({'kind':kind} if kind else {})
+
 def one(args):
     seed,out,src=args
     sys.path.insert(0,src)
@@ -24,7 +36,8 @@ def one(args):
     from dualcut.v3.dp.recorder import record_demo
     kind=S2_KINDS[(seed-25000)%len(S2_KINDS)]
     out=Path(out);ov=s2_overrides(kind,seed)
-    r=record_demo(ov,out/f'seed_{seed}.npz',out/f'seed_{seed}.json')
+    try:r=record_demo(ov,out/f'seed_{seed}.npz',out/f'seed_{seed}.json')
+    except Exception as e:return _fail_record(out,seed,ov,e,kind)
     print(f"seed {seed} {kind}: kept={r['kept']} sim={r['sim_seconds']:.1f}s wall={r['wall_seconds']:.0f}s frames={r['n_frames']} fail={r['failure_reason']} src={r['dualcut_file']}",flush=True)
     return {k:r[k] for k in ('seed','kept','sim_seconds','wall_seconds','n_frames','failure_reason','sm_state','recoveries','git_commit')}|{'eval_success':r['eval']['success'],'kind':kind}
 
