@@ -49,7 +49,17 @@ mean cut strokes 1.40 -> 1.10); slip_push_weak 3/4 -> 4/4 (RELEASED_UNVERIFIED r
 bump_after_cut 3/4 -> 3/4; push_occlusion_sync 2/3 -> 3/3; stiffness_ood 1/4 -> 2/4 (v3 FP at 47235: 17 % cut,
 kerf open, follow 0.023 -> released uncut; drag 20 mm: follow 0.092 -> NOT separated -> re-cut -> success);
 shape_ood 0/3 -> 0/3 (TISSUE_SLIP / RECOVER_RETRACT_PATH_BLOCKED = A4, v4_w6).
-Partial-cut negatives on held-out seeds 47380-47396: `lab/holdout_neg/` (see STATUS for the table).
+### Held-out partial cuts 47380-47396 — probe lab, paired (`lab/holdout_neg/`, `lab/holdout_neg_confusion.md`)
+17 states (the three 3 mm bottom-clearance runs cut through -> 3 separated, 14 partial):
+
+| variant | TP | FN | FP | TN |
+|---|---|---|---|---|
+| v3 (10 mm) | 0 | 3 | 1 (47387: 52 % cut, follow 0.027) | 13 |
+| drag 20 mm | 2 | 1 | 1 (47389: 5 mm bottom hinge, 99 % cut, follow 0.029; v3 there 0.044) | 13 |
+
+**False positives over all held-out data (SM first+later probes and lab): v3 2, drag 20 mm 1** — not more, but
+one NEW case (47389) that v3 got right. The FP guard is still the 0.03 follow ratio; a nearly severed piece hinged
+at the bottom barely pulls the free half, at either drag distance. Reported as a remaining limitation.
 
 ## Not fixed (honest list)
 - bump_after_cut 47229 (both probes): the bump lands during the first probe (free half "follows", ratio -6: a
@@ -57,4 +67,4 @@ Partial-cut negatives on held-out seeds 47380-47396: `lab/holdout_neg/` (see STA
   RELEASED_UNVERIFIED. Retry-after-disturbance, not probe motion.
 - slip_push_weak tuning 47103/47104: real gap but visible kerf closed (pad slides; more drag does not move it).
 - The partial-cut negatives are synthetic (early stop / bottom hinge); v3's two real FPs are partial cuts of that
-  kind. FP 0 on 18 tuning + held-out negatives is evidence, not proof.
+  kind. held-out: one FP each for v3 (47387) and drag 20 mm (47389).
