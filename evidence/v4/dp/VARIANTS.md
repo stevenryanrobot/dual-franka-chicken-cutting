@@ -50,3 +50,6 @@ r = −0.94; all 7 round-1 S1 position failures are scenes shifted > 6 mm). No v
   (8.6–11.8 mm) + 1 not cut through. Consistent with the diagnosis: most remaining DP-state failures are cut-position errors that more
   demos cannot remove. Per the rule the v3 DP-state is kept.
 - Selection written 2026-12-07 02:44 (`SELECTED.md`, sha256 there). Figures: `train_curves_v4_en.png`, `val_rollouts_v4_en.png`.
+| DP-image | **P2** (v4 ADDITIONAL; 200 + 34 perturbed demos, fine-tuned from v3 V2 best@69k) | planned_iters_reached (40k; not converged by the rule) | 40 000 (≈70 min) | best 36k: 0.000938; last 40k: 0.000935 (other normaliser — not comparable to the main runs) | best 19/20; last 19/20 | **ADDITIONAL `DPimage_pert` = last@40k** (tie → lower loss) |
+
+- P2 selected 02:57 among its own candidates only; it does not replace the main DP-image baseline (V2c best@116k).
