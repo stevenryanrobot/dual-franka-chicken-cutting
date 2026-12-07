@@ -121,7 +121,8 @@ def probe_after(sim,pre,task='halves'):
         decision,info=ex.vision_probe()
         out.update(status='OK',vision_separated=bool(decision),info=info,
                    thresholds={'verify_follow_ratio':c.verify_follow_ratio,'fl_verify_min_kerf_m':c.fl_verify_min_kerf,
-                               'verify_probe_force_N':c.verify_probe_force,'verify_probe_distance_m':c.verify_probe_distance})
+                               'verify_probe_force_N':c.verify_probe_force,'verify_probe_distance_m':c.verify_probe_distance,
+                               'fl_probe_drag_m':c.fl_probe_drag,'fl_probe_regrip_m':c.fl_probe_regrip})
     except (SimulationError,ObservationError,ValueError) as e:
         out['reason']=str(e)
     finally:

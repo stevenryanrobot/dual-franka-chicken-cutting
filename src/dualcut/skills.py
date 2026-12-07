@@ -560,8 +560,9 @@ class SkillExecutor:
         """Light separation probe using only RGB-D and the robot's own state.
 
         With the knife retracted, the support pad presses its half harder and
-        drags it a few millimetres away from the seam (along -n), then
-        returns. The free half's markers are tracked in RGB-D before/after,
+        drags it away from the seam (along -n; fillet: cfg.fl_probe_drag, 20 mm
+        since v4 A1, the pad slides on soft meat and 10 mm often left a
+        through-cut kerf closed), then returns (box model only). The free half's markers are tracked in RGB-D before/after,
         split into three segments along the seam; the largest |follow ratio|
         of any segment decides, so one coupled end is not averaged away. If
         any seam connection survives, part of the free half is pulled along.
@@ -581,8 +582,14 @@ class SkillExecutor:
                 pts=observe_meat_points(s);return pts[((pts[:,:2]-np.array(o.center))@n)>.008]
         else:
             track=lambda:observe_marker_points(s)
+        fl=self.c.tissue_model=='fillet'
+        D=self.c.fl_probe_drag if (fl and self.c.fl_probe_drag>0) else self.c.verify_probe_distance
+        if fl and self.c.fl_probe_regrip>0:
+            # v4: re-press the pad closer to the executed line (more of the support
+            # half is dragged rigidly; lifted first, see _place_support)
+            self._place_support(replace(o,support_offset=float(np.sign(o.support_offset) or 1.)*self.c.fl_probe_regrip))
         before=track();pad0=s.left.pose()[0];old_target=self.hold.target
-        self.hold.target=self.c.verify_probe_force
+        self.hold.target=self.c.verify_probe_force;kerf_frames=[]
         try:
             for _ in range(round(1./self.dt)):self.tick('probe_press')
             if self.c.tissue_model=='fillet':
@@ -593,13 +600,21 @@ class SkillExecutor:
                     self.tick('probe_press')
             base=self.hold_ref[:2].copy();m=round(1.5/self.dt)
             for j in range(m):
-                self.hold_ref[:2]=base-self.c.verify_probe_distance*min(1.,(j+1)/(.7*m))*n;self.tick('probe_drag')
-            for _ in range(round(.3/self.dt)):self.tick('probe_settle')
+                self.hold_ref[:2]=base-D*min(1.,(j+1)/(.7*m))*n;self.tick('probe_drag')
+            for _ in range(round((self.c.fl_probe_hold if fl else .3)/self.dt)):self.tick('probe_settle')
             after=track();pad1=s.left.pose()[0]
-            full_after=observe_meat_points(s) if self.c.tissue_model=='fillet' else None
+            full_after=observe_meat_points(s) if fl else None
+            if fl and self.c.fl_probe_frames>0:
+                # v4: kerf on further camera frames while the drag is held (optionally
+                # with the pad unloaded); per-segment widest opening is kept
+                if self.c.fl_probe_unload>0:self.hold.target=self.c.fl_probe_unload
+                for _ in range(int(self.c.fl_probe_frames)):
+                    for _ in range(max(1,round(1./self.c.camera_hz/self.dt))):self.tick('probe_settle')
+                    try:kerf_frames.append(kerf_widths(observe_meat_points(s),np.array(o.center),d,n))
+                    except ObservationError:pass
             if self.c.tissue_model!='fillet':
                 for j in range(m):
-                    self.hold_ref[:2]=base-self.c.verify_probe_distance*(1-min(1.,(j+1)/(.7*m)))*n;self.tick('probe_return')
+                    self.hold_ref[:2]=base-D*(1-min(1.,(j+1)/(.7*m)))*n;self.tick('probe_return')
             # fillet: no return stroke. Pushing back at the probe force shoved
             # the support piece ~14 mm toward (past) the cut, closing the kerf
             # and putting it under the old cut line; the piece stays where the
@@ -608,7 +623,7 @@ class SkillExecutor:
             self.hold.target=old_target
         for _ in range(round(.5/self.dt)):self.tick('probe_settle')
         pad_dn=float((pad1-pad0)[:2]@n)
-        if abs(pad_dn)<.5*self.c.verify_probe_distance:raise SimulationError(f'VERIFY_PROBE_FAILED: pad moved {pad_dn:.4f} m')
+        if abs(pad_dn)<.5*D:raise SimulationError(f'VERIFY_PROBE_FAILED: pad moved {pad_dn:.4f} m')
         ref=np.median(before[:,:2],axis=0)
         ub=(before[:,:2]-ref)@d;ua=(after[:,:2]-ref)@d;nb=(before[:,:2]-ref)@n;na=(after[:,:2]-ref)@n
         # Equal-count segments along the seam (robust to stray pixels).
@@ -631,6 +646,9 @@ class SkillExecutor:
             # not proof (it also happens when the drag barely moved the
             # anchored support half).
             kerf=kerf_widths(full_after,np.array(o.center),d,n)
+            if kerf_frames:
+                info['segment_kerf_first_m']=kerf;info['kerf_frames_m']=kerf_frames
+                kerf=[float(x) for x in np.max(np.array([kerf]+kerf_frames),axis=0)]
             info['segment_kerf_m']=kerf;info['min_kerf_m']=float(np.min(kerf))
             decision=decision and float(np.min(kerf))>=self.c.fl_verify_min_kerf
         return decision,info
