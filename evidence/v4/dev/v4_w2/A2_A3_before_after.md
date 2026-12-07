@@ -19,20 +19,20 @@ passes on the same line (dev script v2; v1 released at once, its affected episod
 - "cut geometry OK" = the oracle part of success (valid pieces, no strips, every cut within 8 mm) regardless of the
   method's own verify. The gap to "success" is mostly vision_probe false negatives (A1, v4_w1).
 
-## Scripted skill sequences (dev only, not a method) — generated 2026-12-07 02:23
+## Scripted skill sequences (dev only, not a method) — generated 2026-12-07 02:42
 
 | instruction | variant | seed set | N | success | cut geometry OK (pieces+strips+8 mm) | cut errors mm (cut1 / cut2): median, max | failures |
 |---|---|---|---|---|---|---|---|
 | I1_three_pieces | after | tuning 48000-199 | 5 | 4/5 | 4/5 | 1.0, 1.1 / 3.4, 11.5 | EVAL_FAILED_AFTER_METHOD_COMPLETE×1 |
-| I1_three_pieces | after | held-out 48200-399 | 4 | 4/4 | 4/4 | 1.0, 1.0 / 2.6, 3.6 | - |
+| I1_three_pieces | after | held-out 48200-399 | 5 | 5/5 | 5/5 | 1.0, 1.3 / 2.6, 4.0 | - |
 | I1_three_pieces | before | tuning 48000-199 | 5 | 4/5 | 4/5 | 1.0, 1.1 / 4.9, 11.7 | EVAL_FAILED_AFTER_METHOD_COMPLETE×1 |
 | I1_three_pieces | before | held-out 48200-399 | 5 | 2/5 | 3/5 | 1.0, 1.3 / 3.1, 14.4 | OBSERVATION_UNCERTAIN×1, EVAL_FAILED_AFTER_METHOD_COMPLETE×1, RELEASED_UNVERIFIED×1 |
-| I2_cut_at_third | after | tuning 48000-199 | 3 | 3/3 | 3/3 | 0.8, 1.0 | - |
-| I2_cut_at_third | after | held-out 48200-399 | 4 | 3/4 | 4/4 | 1.0, 1.3 | RELEASED_UNVERIFIED×1 |
-| I3_trim_tip_then_halve | after | tuning 48000-199 | 2 | 0/2 | 0/2 | 6.2, 6.2 / 8.9, 8.9 | RECOVER_RETRACT_PATH_BLOCKED×1, FORBIDDEN_CONTACT×1 |
-| I3_trim_tip_then_halve | after | held-out 48200-399 | 1 | 1/1 | 1/1 | 0.1, 0.1 / 0.8, 0.8 | - |
-| I3_trim_tip_then_halve | after_w6E | tuning 48000-199 | 4 | 1/4 | 3/4 | 5.9, 6.0 / 0.5, 8.7 | RELEASED_UNVERIFIED×2, EVAL_FAILED_AFTER_METHOD_COMPLETE×1 |
-| I3_trim_tip_then_halve | after_w6E | held-out 48200-399 | 2 | 0/2 | 1/2 | 6.1, 6.1 / 8.4, 8.4 | RELEASED_UNVERIFIED×2 |
+| I2_cut_at_third | after | tuning 48000-199 | 5 | 3/5 | 5/5 | 1.0, 1.1 | RELEASED_UNVERIFIED×2 |
+| I2_cut_at_third | after | held-out 48200-399 | 5 | 4/5 | 5/5 | 1.0, 1.3 | RELEASED_UNVERIFIED×1 |
+| I3_trim_tip_then_halve | after | tuning 48000-199 | 5 | 1/5 | 2/5 | 5.9, 6.2 / 8.5, 8.9 | RECOVER_RETRACT_PATH_BLOCKED×1, OBSERVATION_UNCERTAIN×1, RELEASED_UNVERIFIED×1, FORBIDDEN_CONTACT×1 |
+| I3_trim_tip_then_halve | after | held-out 48200-399 | 5 | 3/5 | 4/5 | 0.8, 6.1 / 1.2, 7.8 | FORBIDDEN_CONTACT×1, RELEASED_UNVERIFIED×1 |
+| I3_trim_tip_then_halve | after_w6E | tuning 48000-199 | 5 | 1/5 | 3/5 | 5.9, 6.2 / 0.5, 8.7 | RELEASED_UNVERIFIED×3, EVAL_FAILED_AFTER_METHOD_COMPLETE×1 |
+| I3_trim_tip_then_halve | after_w6E | held-out 48200-399 | 5 | 0/5 | 4/5 | 2.8, 6.1 / 0.5, 8.4 | RELEASED_UNVERIFIED×5 |
 | I3_trim_tip_then_halve | before | tuning 48000-199 | 5 | 1/5 | 1/5 | 6.5, 8.1 / 10.9, 12.7 | EVAL_FAILED_AFTER_METHOD_COMPLETE×1, RELEASED_UNVERIFIED×2, SUPPORT_NOT_ESTABLISHED×1 |
 | I3_trim_tip_then_halve | before | held-out 48200-399 | 5 | 1/5 | 1/5 | 0.6, 6.9 / 5.9, 8.8 | EVAL_FAILED_AFTER_METHOD_COMPLETE×2, RECOVER_RETRACT_PATH_BLOCKED×1, RELEASED_UNVERIFIED×1 |
 
@@ -46,6 +46,7 @@ Per episode:
 - I1_three_pieces_after 48201: OK; geometry OK; errors ['0.8', '3.6'] mm; mass [51.6, 37.7, 10.8] %
 - I1_three_pieces_after 48202: OK; geometry OK; errors ['1.0', '2.3'] mm; mass [50.1, 37.4, 12.5] %
 - I1_three_pieces_after 48203: OK; geometry OK; errors ['1.0', '2.6'] mm; mass [50.7, 37.7, 11.6] %
+- I1_three_pieces_after 48204: OK; geometry OK; errors ['1.3', '4.0'] mm; mass [51.9, 36.5, 11.0] %
 - I1_three_pieces_before 48000: OK; geometry OK; errors ['0.8', '4.9'] mm; mass [51.3, 37.7, 11.1] %
 - I1_three_pieces_before 48001: OK; geometry OK; errors ['1.1', '2.8'] mm; mass [50.9, 37.0, 12.2] %
 - I1_three_pieces_before 48002: OK; geometry OK; errors ['1.0', '2.6'] mm; mass [50.3, 37.3, 12.4] %
@@ -57,21 +58,35 @@ Per episode:
 - I1_three_pieces_before 48203: OK; geometry OK; errors ['1.0', '2.6'] mm; mass [50.7, 37.7, 11.6] %
 - I1_three_pieces_before 48204: RELEASED_UNVERIFIED; geometry bad; errors ['1.3', '5.6'] mm; mass [62.9, 36.5] %
 - I2_cut_at_third_after 48000: OK; geometry OK; errors ['0.8'] mm; mass [62.3, 37.7] %
+- I2_cut_at_third_after 48001: RELEASED_UNVERIFIED; geometry OK; errors ['1.1'] mm; mass [63.0, 37.0] %
 - I2_cut_at_third_after 48002: OK; geometry OK; errors ['1.0'] mm; mass [62.7, 37.3] %
 - I2_cut_at_third_after 48003: OK; geometry OK; errors ['0.8'] mm; mass [62.0, 38.0] %
+- I2_cut_at_third_after 48004: RELEASED_UNVERIFIED; geometry OK; errors ['1.0'] mm; mass [63.2, 36.8] %
+- I2_cut_at_third_after 48200: OK; geometry OK; errors ['0.9'] mm; mass [62.4, 37.6] %
 - I2_cut_at_third_after 48201: OK; geometry OK; errors ['0.8'] mm; mass [62.3, 37.7] %
 - I2_cut_at_third_after 48202: OK; geometry OK; errors ['1.0'] mm; mass [62.6, 37.4] %
 - I2_cut_at_third_after 48203: OK; geometry OK; errors ['1.0'] mm; mass [62.3, 37.7] %
 - I2_cut_at_third_after 48204: RELEASED_UNVERIFIED; geometry OK; errors ['1.3'] mm; mass [62.9, 36.5] %
 - I3_trim_tip_then_halve_after 48000: RECOVER_RETRACT_PATH_BLOCKED; geometry bad; errors ['5.9', '8.9'] mm; mass [95.1, 4.9] %
+- I3_trim_tip_then_halve_after 48001: OK; geometry OK; errors ['5.9', '4.7'] mm; mass [50.0, 45.4, 4.6] %
+- I3_trim_tip_then_halve_after 48002: OBSERVATION_UNCERTAIN; geometry bad; errors ['1.0', '-'] mm; mass [92.8, 7.2] %
+- I3_trim_tip_then_halve_after 48003: RELEASED_UNVERIFIED; geometry OK; errors ['5.9', '0.3'] mm; mass [49.6, 45.9, 4.5] %
 - I3_trim_tip_then_halve_after 48004: FORBIDDEN_CONTACT; geometry bad; errors ['6.2', '8.5'] mm; mass [53.5, 41.6, 4.9] %
+- I3_trim_tip_then_halve_after 48200: FORBIDDEN_CONTACT; geometry bad; errors ['4.8', '7.8'] mm; mass [95.3, 4.7] %
+- I3_trim_tip_then_halve_after 48201: OK; geometry OK; errors ['6.1', '2.4'] mm; mass [48.4, 47.1, 4.4] %
 - I3_trim_tip_then_halve_after 48202: OK; geometry OK; errors ['0.1', '0.8'] mm; mass [46.8, 46.4, 6.8] %
+- I3_trim_tip_then_halve_after 48203: OK; geometry OK; errors ['0.2', '1.2'] mm; mass [47.6, 46.0, 6.3] %
+- I3_trim_tip_then_halve_after 48204: RELEASED_UNVERIFIED; geometry OK; errors ['0.8', '0.4'] mm; mass [46.7, 46.6, 6.7] %
 - I3_trim_tip_then_halve_after_w6E 48000: RELEASED_UNVERIFIED; geometry OK; errors ['5.9', '0.3'] mm; mass [49.4, 45.7, 4.9] %
 - I3_trim_tip_then_halve_after_w6E 48001: OK; geometry OK; errors ['6.0', '0.5'] mm; mass [49.3, 46.1, 4.6] %
 - I3_trim_tip_then_halve_after_w6E 48002: RELEASED_UNVERIFIED; geometry OK; errors ['0.1', '0.0'] mm; mass [47.4, 45.4, 6.9] %
 - I3_trim_tip_then_halve_after_w6E 48003: EVAL_FAILED_AFTER_METHOD_COMPLETE; geometry bad; errors ['5.9', '8.7'] mm; mass [53.0, 42.4, 4.5] %
+- I3_trim_tip_then_halve_after_w6E 48004: RELEASED_UNVERIFIED; geometry bad; errors ['6.2', '8.1'] mm; mass [52.5, 41.8, 4.9] %
 - I3_trim_tip_then_halve_after_w6E 48200: RELEASED_UNVERIFIED; geometry bad; errors ['5.5', '8.4'] mm; mass [54.3, 41.2, 4.5] %
 - I3_trim_tip_then_halve_after_w6E 48201: RELEASED_UNVERIFIED; geometry OK; errors ['6.1', '0.5'] mm; mass [49.1, 46.5, 4.4] %
+- I3_trim_tip_then_halve_after_w6E 48202: RELEASED_UNVERIFIED; geometry OK; errors ['0.1', '4.0'] mm; mass [51.4, 41.8, 6.8] %
+- I3_trim_tip_then_halve_after_w6E 48203: RELEASED_UNVERIFIED; geometry OK; errors ['2.8', '0.3'] mm; mass [48.4, 45.8, 4.9] %
+- I3_trim_tip_then_halve_after_w6E 48204: RELEASED_UNVERIFIED; geometry OK; errors ['0.8', '0.2'] mm; mass [48.3, 45.1, 6.7] %
 - I3_trim_tip_then_halve_before 48000: EVAL_FAILED_AFTER_METHOD_COMPLETE; geometry bad; errors ['7.1', '4.3'] mm; mass [53.8, 43.9, 2.3] %
 - I3_trim_tip_then_halve_before 48001: RELEASED_UNVERIFIED; geometry bad; errors ['1.8', '10.9'] mm; mass [48.4, 41.7, 5.2, 4.6] %
 - I3_trim_tip_then_halve_before 48002: OK; geometry OK; errors ['0.6', '3.3'] mm; mass [55.1, 41.2, 3.7] %
