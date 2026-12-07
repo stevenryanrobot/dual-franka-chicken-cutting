@@ -12,7 +12,7 @@ def run(x):
     if (DATA/name/'result.json').exists():return name,'exists'
     if (DATA/name).exists():
         import shutil;shutil.rmtree(DATA/name)   # unfinished attempt (no result.json): restart it
-    env=dict(os.environ,PYTHONPATH=str(WT/'src'),MUJOCO_GL='egl')
+    env=dict(os.environ,PYTHONPATH=os.environ.get('W2_SRC',str(WT/'src')),MUJOCO_GL='egl')
     cmd=['systemd-run','--user','--scope','-p','MemoryMax=30G',str(PY),str(WT/'scripts/v4/w2_dev_episode.py'),'--task',task,'--seed',seed,'--tag',tag,*extra]
     with open(LOG/f'{name}.log','w') as f:rc=subprocess.call(cmd,stdout=f,stderr=subprocess.STDOUT,env=env,cwd=WT)
     return name,rc

@@ -1,0 +1,374 @@
+{
+ "method": "AG",
+ "planner": "gpt",
+ "suite": "dev_S3",
+ "scenario_kind": "I1_three_pieces",
+ "instruction_id": "I1_three_pieces",
+ "goal": "\u628a\u9e21\u80f8\u5207\u6210\u4e09\u6bb5\uff08\u4e24\u5200\uff09",
+ "seed": 48003,
+ "overrides": {
+  "seed": 48003,
+  "position_jitter": 0.01,
+  "yaw_jitter": 0.15,
+  "knife_contact_always": 1,
+  "fl_mesh": "fillet_v1",
+  "fl_scale_x": 1.0433833615973218,
+  "fl_scale_y": 1.1035520383530173,
+  "fl_scale_z": 1.094169213192428,
+  "tissue_friction": 0.7753487034090638,
+  "fl_k": 23.059926843203854,
+  "max_agent_steps": 48,
+  "max_episode_time": 240.0
+ },
+ "config_sha256": "a1c3c38ac08e7ec7a57dcd6eba10490c047f542423fa0e282aa37221e95bb5ed",
+ "git_commit": "0ea024a823a8036b1e4e9dfb7ca31d89aece8312",
+ "vision": "rgbd",
+ "controller": "force",
+ "success": true,
+ "eval": {
+  "task": "I1_three_pieces",
+  "success": true,
+  "graph_components": 3,
+  "mass_fractions": [
+   0.5243622268672795,
+   0.37954888155363614,
+   0.09608889157908447
+  ],
+  "valid_pieces": 3,
+  "target_pieces": 3,
+  "extra_strips": 0,
+  "cuts": [
+   {
+    "target_y_m": -0.02083808660819532,
+    "broken_links": 128,
+    "median_y_m": -0.021618582484575877,
+    "error_m": 0.0007804958763805575
+   },
+   {
+    "target_y_m": 0.03985727550122063,
+    "broken_links": 93,
+    "median_y_m": 0.04658204440163968,
+    "error_m": 0.006724768900419051
+   }
+  ],
+  "cut_position_ok": true,
+  "cut_pos_tol_m": 0.008,
+  "broken_links_total": 221,
+  "graph_separated_2x15": true
+ },
+ "failure_reason": null,
+ "error": null,
+ "method_final_state": "COMPLETE",
+ "method_verified": true,
+ "verify_log": [
+  {
+   "t": 37.59999999999751,
+   "mode": "vision_probe",
+   "decision": true,
+   "pad_dy_m": -0.00994144749868919,
+   "marker_dy_m": 0.0,
+   "follow_ratio": 0.0,
+   "segment_follow_ratios": [
+    -0.0,
+    -0.0,
+    -0.0
+   ],
+   "segment_shift_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "segment_kerf_m": [
+    0.0051192841887796586,
+    0.004656578881128824,
+    0.006806059788847327
+   ],
+   "min_kerf_m": 0.004656578881128824,
+   "graph_truth_separated": true,
+   "graph_truth_broken_fraction": 1.0
+  },
+  {
+   "t": 91.96000000025707,
+   "mode": "vision_probe",
+   "decision": true,
+   "pad_dy_m": -0.00985804649854039,
+   "marker_dy_m": 0.0001678970933793088,
+   "follow_ratio": 0.017031477119139996,
+   "segment_follow_ratios": [
+    -0.0,
+    -0.0,
+    -0.017031477119139996
+   ],
+   "segment_shift_m": [
+    0.0,
+    0.0,
+    0.0001678970933793088
+   ],
+   "segment_kerf_m": [
+    0.019789696233053808,
+    0.014746910179788297,
+    0.010542367815911382
+   ],
+   "min_kerf_m": 0.010542367815911382,
+   "graph_truth_separated": true,
+   "graph_truth_broken_fraction": 1.0
+  }
+ ],
+ "recover_log": [],
+ "sim_seconds": 94.16000000026757,
+ "wall_seconds": 610.0790333409968,
+ "peak_knife_force_N": 2.485773996133774,
+ "peak_knife_force_norm_N_physics": 3.0711101261841236,
+ "peak_hold_force_norm_N": 3.070270098719528,
+ "hold_force_std_N": 0.016509280258713448,
+ "hold_force_mean_N": 0.9976972490851697,
+ "force_metrics": {
+  "peak_knife_force_norm_N_100Hz": 2.485773996133774,
+  "contact_samples": 3236,
+  "hold_force_mean_N": 0.9976972490851697,
+  "hold_force_std_N": 0.016509280258713448
+ },
+ "recoveries": 0,
+ "skills": [
+  {
+   "skill": "observe",
+   "cut_position": null,
+   "sim_time_start": 0.4000000000000003,
+   "decision_wall_s": 8.63599416334182e-06,
+   "status": "OK",
+   "detail": "localized using rgbd",
+   "sim_time": 0.4000000000000003,
+   "state": "OBSERVED",
+   "reason": "dev script",
+   "response_id": null
+  },
+  {
+   "skill": "stabilize",
+   "cut_position": null,
+   "sim_time_start": 0.4000000000000003,
+   "decision_wall_s": 1.103100657928735e-05,
+   "status": "OK",
+   "detail": "support force 0.56 N",
+   "sim_time": 7.579999999998519,
+   "state": "STABILIZED",
+   "reason": "dev script",
+   "response_id": null
+  },
+  {
+   "skill": "align",
+   "cut_position": 0.3333333333333333,
+   "sim_time_start": 7.579999999998519,
+   "decision_wall_s": 1.1461001122370362e-05,
+   "status": "OK",
+   "detail": "knife aligned at cut_position 0.333 of the observed long axis (from the left end); support pad on the left side (re-placed)",
+   "sim_time": 18.350000000002584,
+   "state": "ALIGNED",
+   "reason": "dev script",
+   "response_id": null
+  },
+  {
+   "skill": "cut",
+   "cut_position": null,
+   "sim_time_start": 18.350000000002584,
+   "decision_wall_s": 5.5810087360441685e-06,
+   "status": "OK",
+   "detail": "bounded cutting stroke ended; separation still requires verification",
+   "sim_time": 31.539999999971844,
+   "state": "CUT_DONE",
+   "reason": "dev script",
+   "response_id": null
+  },
+  {
+   "skill": "retract",
+   "cut_position": null,
+   "sim_time_start": 31.539999999971844,
+   "decision_wall_s": 1.3215001672506332e-05,
+   "status": "OK",
+   "detail": "knife clear",
+   "sim_time": 33.73999999997908,
+   "state": "RETRACTED",
+   "reason": "dev script",
+   "response_id": null
+  },
+  {
+   "skill": "verify",
+   "cut_position": null,
+   "sim_time_start": 33.73999999997908,
+   "decision_wall_s": 2.0688006770797074e-05,
+   "status": "OK",
+   "detail": "vision_probe: pad dragged 9.9 mm, free half followed 0.0 mm (|ratio| 0.00 < 0.03?), narrowest open kerf 4.7 mm (>= 2.5?) -> free half independent and kerf open: separated",
+   "sim_time": 37.59999999999751,
+   "state": "VERIFIED",
+   "reason": "dev script",
+   "response_id": null
+  },
+  {
+   "skill": "observe",
+   "cut_position": null,
+   "sim_time_start": 37.59999999999751,
+   "decision_wall_s": 5.359994247555733e-06,
+   "status": "OK",
+   "detail": "localized using rgbd",
+   "sim_time": 37.59999999999751,
+   "state": "OBSERVED",
+   "reason": "dev script",
+   "response_id": null
+  },
+  {
+   "skill": "stabilize",
+   "cut_position": null,
+   "sim_time_start": 37.59999999999751,
+   "decision_wall_s": 6.072004907764494e-06,
+   "status": "OK",
+   "detail": "support force 0.61 N",
+   "sim_time": 44.000000000028066,
+   "state": "STABILIZED",
+   "reason": "dev script",
+   "response_id": null
+  },
+  {
+   "skill": "align",
+   "cut_position": 0.6666666666666666,
+   "sim_time_start": 44.000000000028066,
+   "decision_wall_s": 1.065000833477825e-05,
+   "status": "OK",
+   "detail": "knife aligned at cut_position 0.667 of the observed long axis (from the left end); support pad on the left side (re-placed)",
+   "sim_time": 57.070000000090474,
+   "state": "ALIGNED",
+   "reason": "dev script",
+   "response_id": null
+  },
+  {
+   "skill": "cut",
+   "cut_position": null,
+   "sim_time_start": 57.070000000090474,
+   "decision_wall_s": 8.977003744803369e-06,
+   "status": "OK",
+   "detail": "bounded cutting stroke ended; separation still requires verification",
+   "sim_time": 86.33000000023019,
+   "state": "CUT_DONE",
+   "reason": "dev script",
+   "response_id": null
+  },
+  {
+   "skill": "retract",
+   "cut_position": null,
+   "sim_time_start": 86.33000000023019,
+   "decision_wall_s": 1.619000977370888e-05,
+   "status": "OK",
+   "detail": "knife clear",
+   "sim_time": 88.53000000024069,
+   "state": "RETRACTED",
+   "reason": "dev script",
+   "response_id": null
+  },
+  {
+   "skill": "verify",
+   "cut_position": null,
+   "sim_time_start": 88.53000000024069,
+   "decision_wall_s": 8.987000910565257e-06,
+   "status": "OK",
+   "detail": "vision_probe: pad dragged 9.9 mm, free half followed 0.2 mm (|ratio| 0.02 < 0.03?), narrowest open kerf 10.5 mm (>= 2.5?) -> free half independent and kerf open: separated",
+   "sim_time": 91.96000000025707,
+   "state": "VERIFIED",
+   "reason": "dev script",
+   "response_id": null
+  },
+  {
+   "skill": "release",
+   "cut_position": null,
+   "sim_time_start": 91.96000000025707,
+   "decision_wall_s": 7.934009772725403e-06,
+   "status": "OK",
+   "detail": "support released",
+   "sim_time": 94.16000000026757,
+   "state": "COMPLETE",
+   "reason": "dev script",
+   "response_id": null
+  }
+ ],
+ "cuts_log": [
+  {
+   "cut_number": 1,
+   "cut_position": 0.3333333333333333,
+   "verified": true,
+   "t": 37.59999999999751
+  }
+ ],
+ "cuts_started": 2,
+ "video": null,
+ "gpt": {
+  "calls": 0,
+  "latency_s_total": 0.0,
+  "model": "script(dev-only)",
+  "note": "dev script, not a method"
+ },
+ "task_seconds": 94.16000000026757,
+ "v4_w2": {
+  "clear_view": false,
+  "sequence": [
+   [
+    "observe",
+    null
+   ],
+   [
+    "stabilize",
+    null
+   ],
+   [
+    "align",
+    0.3333333333333333
+   ],
+   [
+    "cut",
+    null
+   ],
+   [
+    "retract",
+    null
+   ],
+   [
+    "verify",
+    null
+   ],
+   [
+    "observe",
+    null
+   ],
+   [
+    "stabilize",
+    null
+   ],
+   [
+    "align",
+    0.6666666666666666
+   ],
+   [
+    "cut",
+    null
+   ],
+   [
+    "retract",
+    null
+   ],
+   [
+    "verify",
+    null
+   ],
+   [
+    "release",
+    null
+   ]
+  ],
+  "i3_second": "default",
+  "i3_def": "v4",
+  "TASK": {
+   "cuts": [
+    0.3333333333333333,
+    0.6666666666666666
+   ],
+   "pieces": 3,
+   "piece_min": 0.05
+  }
+ }
+}

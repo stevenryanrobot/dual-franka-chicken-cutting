@@ -33,13 +33,18 @@ class ScriptPlanner(GPTPlannerV3):
     failed align/cut is repeated, as the round-1 AG did); aborts when a step is not allowed."""
     provider='script'
     def __init__(self,goal,tag=''):
-        self.seq=list(SEQ);self.last_choice=None;self.trace=[];self.model='script(dev-only)';self.last=(None,None);self.last_align=('align',None)
+        self.seq=list(SEQ);self.last_choice=None;self.trace=[];self.model='script(dev-only)';self.last=(None,None);self.last_align=('align',None);self.passes=0
     def choose(self,snap,sim_time=None,last_result=None):
         if snap['state']=='PAUSED' and 'recover' in snap['allowed_skills']:
             sk,cp='recover',None
             if self.last[0]=='cut':self.seq[:0]=[self.last_align,('cut',None)]
             elif self.last[0]=='align':self.seq[:0]=[self.last_align]
         else:
+            lr=last_result or {}
+            if lr.get('skill')=='verify' and lr.get('status')=='OK' and 'NOT separated' in (lr.get('detail') or '') and self.passes<2:
+                # as the round-1 AG / prompt: after NOT separated, up to two extra passes on the same line
+                self.passes+=1;self.seq=[('observe',None),('stabilize',None),self.last_align,('cut',None),('retract',None),('verify',None)]+self.seq   # next-cut steps stay queued after the re-cut
+            elif lr.get('skill')=='verify' and 'NOT separated' not in (lr.get('detail') or ''):self.passes=0
             sk,cp=self.seq.pop(0) if self.seq else ('abort',None)
             if sk not in snap['allowed_skills']:sk,cp='abort',None
             if sk=='align':self.last_align=(sk,cp)
@@ -62,7 +67,7 @@ def main():
     SEQ[:]=seq(a.task,a.i3_second);skill_episode.GPTPlannerV3=ScriptPlanner
     r=skill_episode.run_skill_episode(ov,out,planner='gpt',suite='dev_S3',scenario_kind=a.task,instruction_id=a.task,
                                       goal=goal,video=a.video,gpt_tag=f'dev/v4_w2/{name}')
-    r2=json.load(open(out/'result.json'));r2['v4_w2']={'clear_view':not a.no_clear_view,'sequence':SEQ,'i3_second':a.i3_second,'i3_def':a.i3_def,'TASK':TASKS[a.task]}
+    r2=json.load(open(out/'result.json'));r2['v4_w2']={'clear_view':not a.no_clear_view,'sequence':SEQ,'i3_second':a.i3_second,'i3_def':a.i3_def,'script_version':2,'clear_view_version':getattr(skills.SkillExecutor,'CLEAR_VIEW_VERSION',1),'pythonpath':os.environ.get('PYTHONPATH'),'W6_VARIANT':os.environ.get('W6_VARIANT',''),'TASK':TASKS[a.task]}
     json.dump(r2,open(out/'result.json','w'),indent=1,default=str)
     ev=ROOT/'evidence/v4/dev/v4_w2/episodes'/name;ev.mkdir(parents=True,exist_ok=True)
     for f in ('result.json','gpt_trace.json','console.txt'):
