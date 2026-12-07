@@ -143,9 +143,6 @@ class SkillResult:
     state: str
     def dump(self):return asdict(self)
 
-import os as _os
-_W6=_os.environ.get('W6_VARIANT','');_W6_DIAG=bool(_os.environ.get('W6_DIAG'));_W6_EMBED=float(_os.environ.get('W6_EMBED','0.004'));_W6_HOLDX=float(_os.environ.get('W6_HOLDX','2.0'))
-
 class SkillExecutor:
     ALLOWED={
         'READY':{'observe','abort'},'OBSERVED':{'stabilize','observe','abort'},
@@ -460,6 +457,8 @@ class SkillExecutor:
                 f"support pad on the {'left' if o.support_offset>0 else 'right'} side"+(' (re-placed)' if moved else '')
                 +('; follows the executed cut line' if info.get('follows_executed_line') else ''))
 
+    EMBED_DEPTH=.004   # v4 A4: lateral seam tracking stops once the blade is this far below the observed surface
+
     def do_cut(self):
         # Fillet: with 2 mm clearance the bottom layer (links 1-4 mm above the
         # board) is squashed against the board instead of severed (seeds
@@ -481,7 +480,6 @@ class SkillExecutor:
                 if not ok or s.check_pose(s.right,q):raise SimulationError('CUT_PLAN_FAILED')
                 seed=q
         s.cut_enabled=True;on_bottom=0;engaged=False;lat_hold=0.
-        if _W6_DIAG:p_,_=s.nodes();self._w6_t0=p_[:,:2].mean(0)
         for j in range(round(self.c.cut_timeout/self.dt)):
             if j%max(1,self.c.control_hz//self.c.camera_hz)==0 and getattr(self,'param_track',False):
                 # parameterised line: track the held (support-side) piece (see refresh_param_line)
@@ -504,11 +502,18 @@ class SkillExecutor:
             # Visual seam tracking (along the seam normal) is rate limited
             # independently of normal force.
             target_lateral=float((np.array(o.center)-c0)@n)
-            if 'E' in _W6:
-                if not engaged and ref[2]<o.surface_z-_W6_EMBED:engaged=True;lat_hold=lateral
-                if engaged:target_lateral=lat_hold
-            if _W6_DIAG and j%max(1,self.c.control_hz//self.c.camera_hz)==0:
-                p_,_=s.nodes();print(f'W6DIAG t={s.data.time:.2f} z={1000*(ref[2]-self.c.table_z):.1f} obs={1000*float((np.array(o.center)-c0)@n):.1f} lat={1000*lateral:.1f} true={1000*float((p_[:,:2].mean(0)-self._w6_t0)@n):.1f} br={self.sim.tissue.broken_fraction:.2f} eng={int(engaged)}',flush=True)
+            # v4 (A4): once the blade is embedded (reference below the observed
+            # surface by EMBED_DEPTH) the lateral reference is frozen. An embedded
+            # blade that follows the visible-meat shift drags the meat the same
+            # way (~75 % of the knife motion), which shifts the view further:
+            # positive feedback, 1 -> 12 mm in ~5 s -> repeated TISSUE_SLIP on the
+            # large shape_ood fillets and the soft stiffness_ood ones, and the
+            # chased blade ended on the pad (RECOVER_RETRACT_PATH_BLOCKED).
+            # Diagnosed and tuned on dev seeds 47400-47411 (workers/v4/v4_w6_STATUS.md).
+            # The slip / lateral-deviation gates below still use the observed
+            # shift every frame (unchanged 12 mm / 8 mm thresholds).
+            if not engaged and ref[2]<o.surface_z-self.EMBED_DEPTH:engaged=True;lat_hold=lateral
+            if engaged:target_lateral=lat_hold
             lateral+=float(np.clip(target_lateral-lateral,-.015*self.dt,.015*self.dt))
             # Local controller sees wrist force, never the damage array.
             f=float(s.contact_force(s.right)[2])
@@ -663,18 +668,15 @@ class SkillExecutor:
         s=self.sim;fault=self.fault;self.recoveries+=1;log={'fault':fault,'t_start':float(s.data.time)}
         s.cut_enabled=False
         p,_=s.right.pose();target=np.array([p[0],p[1],max(p[2],self.c.table_z+.11)])
-        if 'R' not in _W6:
-            seed=s.data.qpos[s.right.qidx].copy()
-            for a in np.linspace(0,1,12)[1:]:
-                q,ok=s.right.solve(p+a*(target-p),seed=seed)
-                if not ok:raise SimulationError('RECOVER_RETRACT_PATH_BLOCKED: IK')
-                bad=s.check_pose(s.right,q)
-                if bad:raise SimulationError(f'RECOVER_RETRACT_PATH_BLOCKED: {bad[0]}')
-                seed=q
-            log['retract_path']='confirmed'
-            self.move(s.right,target,duration=2.)
-        else:
-            self._recover_retract(p,target,log)
+        seed=s.data.qpos[s.right.qidx].copy()
+        for a in np.linspace(0,1,12)[1:]:
+            q,ok=s.right.solve(p+a*(target-p),seed=seed)
+            if not ok:raise SimulationError('RECOVER_RETRACT_PATH_BLOCKED: IK')
+            bad=s.check_pose(s.right,q)
+            if bad:raise SimulationError(f'RECOVER_RETRACT_PATH_BLOCKED: {bad[0]}')
+            seed=q
+        log['retract_path']='confirmed'
+        self.move(s.right,target,duration=2.)
         # Park the knife higher and toward its own (+y) side so that the
         # support arm can re-grasp a displaced tissue without crossing it.
         # move() preflights IK and collisions for the whole path.
@@ -703,9 +705,6 @@ class SkillExecutor:
         self.cut_position=None;self.retry_pass=False
         try:self.update_geometry(observation)
         except ObservationError:self.geometry=None
-        if 'H' in _W6 and fault=='TISSUE_SLIP':
-            # the held half slid under the pad: re-grasp with a firmer press (bounded)
-            self.hold.target=min(_W6_HOLDX*self.c.hold_force,.5*self.c.max_hold_force);log['hold_force_target_N']=self.hold.target
         # Re-grasp: lift the pad, then press again at the re-observed pose.
         self.holding=False;lp,_=s.left.pose()
         self.move(s.left,[lp[0],lp[1],lp[2]+.02],duration=1.)
@@ -720,37 +719,6 @@ class SkillExecutor:
         log['t_end']=float(s.data.time);log['support_force_N']=float(f);self.recover_log.append(log)
         self.fault=None;self.recoverable=False;self.state='STABILIZED'
         return f'recovered from {fault}: knife withdrawn on a checked path, re-observed (attempt {attempt+1}), support re-established at {f:.2f} N'
-
-    def _recover_retract(self,p,top,log):
-        """Checked knife withdrawal for recover. Candidate paths, each fully
-        preflighted (IK + collision at every waypoint) before any motion:
-        straight up; else first a short in-kerf shift AWAY from the support
-        pad along the seam normal (3 / 6 mm, the blade is touching the pad
-        after the meat was dragged toward it), then straight up. If none is
-        clear the knife does not move (RECOVER_RETRACT_PATH_BLOCKED)."""
-        s=self.sim;L0=getattr(self,'line_obs',None);away=None
-        if L0 is not None:
-            _,n0,_=seam_frame(L0,self.c.align_yaw);away=np.r_[n0 if L0.support_offset>=0 else -n0,0.]
-        cands=[[top]]
-        if away is not None:
-            for dd in (.003,.006):cands.append([p+dd*away,top+dd*away])
-        last=None
-        for path in cands:
-            seed=s.data.qpos[s.right.qidx].copy();a0=p;ok_all=True
-            for wp in path:
-                for a in np.linspace(0,1,12)[1:]:
-                    q,ok=s.right.solve(a0+a*(wp-a0),seed=seed)
-                    if not ok:last='IK';ok_all=False;break
-                    bad=s.check_pose(s.right,q)
-                    if bad:last=bad[0];ok_all=False;break
-                    seed=q
-                if not ok_all:break
-                a0=wp
-            if ok_all:
-                log['retract_path']='confirmed' if len(path)==1 else f'confirmed after {1000*np.linalg.norm(path[0]-p):.0f} mm shift away from the pad'
-                for wp in path:self.move(s.right,wp,duration=1. if wp is not path[-1] else 2.)
-                return
-        raise SimulationError(f'RECOVER_RETRACT_PATH_BLOCKED: {last}')
 
     def do_abort(self):
         self.sim.cut_enabled=False;self.holding=False;self.state='ABORTED'
