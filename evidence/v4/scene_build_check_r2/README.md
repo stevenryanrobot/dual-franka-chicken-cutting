@@ -1,4 +1,4 @@
-# Round 2 scene-build check (2026-12-07 00:15 EST, code 756abc8)
+# Round 2 scene-build check (2026-12-07 03:15 EST, code 7a0a53a)
 
 Only `Simulation(Config.load(**overrides))` per formal scene (no method, no stepping). Scenes: 140; not buildable: **1**.
 
