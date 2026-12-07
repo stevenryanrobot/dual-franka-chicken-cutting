@@ -105,6 +105,38 @@ def test_verified_allows_observe_to_start_next_cut(monkeypatch):
     assert snap['cut_plan']['cut_number']==2 and snap['cut_plan']['cuts_verified_separated']==1
     assert snap['meat_geometry']['long_axis_length_m']==pytest.approx(.18,abs=.0015)
 
+def test_next_cut_observe_clears_the_view_first(monkeypatch):
+    """v4 A2: only the observe that starts the NEXT cut (state VERIFIED) moves both tools back to their start
+    poses before observing; the first observe and a re-cut observe do not."""
+    calls=[]
+    ex=fake_executor(monkeypatch,'VERIFIED');monkeypatch.setattr(ex,'clear_view',lambda:calls.append(ex.state))
+    ex.execute('observe');assert calls==['VERIFIED'] and ex.state=='OBSERVED'
+    ex=fake_executor(monkeypatch,'READY');monkeypatch.setattr(ex,'clear_view',lambda:calls.append(ex.state))
+    ex.execute('observe');assert calls==['VERIFIED']
+    ex=fake_executor(monkeypatch,'VERIFIED');monkeypatch.setattr(ex,'clear_view',lambda:calls.append(ex.state))
+    monkeypatch.setattr(SkillExecutor,'CLEAR_VIEW',False);ex.execute('observe');assert calls==['VERIFIED']
+
+def test_new_line_from_an_occluded_view_clears_the_view_first(monkeypatch):
+    """v4 A2 v2: align(cut_position) for a NEW line re-observes from a clear view unless the last geometry was
+    clear (first observe of the episode / after clear_view); a re-cut follows the executed line without clearing."""
+    calls=[]
+    ex=fake_executor(monkeypatch,'READY');ex.execute('observe');assert ex.geometry_clear
+    ex.geometry_clear=False          # e.g. geometry from a re-cut observe or a recover
+    def cv():calls.append(1);ex._view_clear=True
+    monkeypatch.setattr(ex,'clear_view',cv)
+    monkeypatch.setattr(ex,'_place_support',lambda o:1.)
+    monkeypatch.setattr(ex,'move',lambda *a,**k:None)
+    monkeypatch.setattr(ex,'refresh_param_line',lambda:None)
+    ex.sim.right=NS(pose=lambda:(np.array([.45,.16,.25]),None));ex.state='STABILIZED'
+    r=ex.execute('align',cut_position=2/3)
+    assert r.status=='OK',r.detail
+    assert calls==[1] and ex.geometry_clear and ex.cut_plan.get('view_cleared_before_new_line')
+
+def test_i3_targets_are_explicit_length_fractions():
+    """v4 A3: I3 = trim the last quarter, then halve the remaining 3/4 by length; thresholds unchanged."""
+    assert TASKS['I3_trim_tip_then_halve']=={'cuts':[.75,.375],'pieces':3,'piece_min':.03}
+    assert '1/4' in S3_INSTRUCTIONS['I3_trim_tip_then_halve'] and '1/5' not in S3_INSTRUCTIONS['I3_trim_tip_then_halve']
+
 def test_illegal_parameters_rejected_by_executor(monkeypatch):
     ex=fake_executor(monkeypatch,'ALIGNED')
     for skill,cp in (('cut',.3),('retract',0.)):

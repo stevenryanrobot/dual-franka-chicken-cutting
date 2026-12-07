@@ -163,6 +163,8 @@ class SkillExecutor:
         self.start_time=float(sim.data.time)
         # v3 S3 (parameterised line / several cuts); unused on the default path
         self.geometry=None;self.cut_index=0;self.cut_position=None;self.cut_plan=None;self.retry_pass=False;self.cuts_log=[]
+        # start poses of both tools (the first observe sees the meat unoccluded from them); read only
+        self.start_pose={a:getattr(sim,a).pose()[0].copy() for a in ('left','right')} if hasattr(getattr(sim,'left',None),'pose') else None
 
     def snapshot(self):
         return {'state':self.state,'allowed_skills':sorted(self.allowed()),'fault':self.fault,
@@ -289,9 +291,37 @@ class SkillExecutor:
         else:
             p,_=self.sim.nodes();pts=p[p[:,2]>np.percentile(p[:,2],40)]
         self.geometry=meat_axis_geometry(pts,o,self.c.table_z)
+        # v4 A2: was this geometry seen with both tools out of the view (first observe of the episode,
+        # or right after clear_view)? A recover / re-cut observe is not.
+        self.geometry_clear=bool(getattr(self,'_view_clear',False));self._view_clear=False
+
+    CLEAR_VIEW=True   # v4 A2 (dev ablation switch only)
+    CLEAR_VIEW_VERSION=2   # 1: next-cut observe only; 2: also before a new parameterised line from an occluded view
+
+    def clear_view(self):
+        """v4 A2: before the observe that starts the next cut (several-cut
+        instructions), move both tools back to their start poses, from which
+        the first observe saw the meat unoccluded. Pad: straight up to the
+        start height, then across; knife: up, then across (its own +y side).
+        The meat is left free meanwhile (as in recover); stabilize re-places
+        the pad. v3 left the pad on the piece just cut, so the observed long
+        axis started at the pad (dev 40300, I1: 134 mm seen vs ~159 mm -> the
+        2/3 line 11.6 mm off; round-1 S3 I1: 4 fails, 2nd cut 12-14 mm off).
+        The v3 candidate (lift 6 cm, slide 6 cm) still occluded the thick end
+        from the top camera (AG I3@40301: default line 14.2 mm off)."""
+        if self.start_pose is None:return
+        s=self.sim;hl=self.start_pose['left'];hr=self.start_pose['right']
+        kp,_=s.right.pose()
+        if kp[2]<hr[2]-.002:self.move(s.right,[kp[0],kp[1],hr[2]],duration=1.5)
+        self.move(s.right,hr,duration=2.)
+        self.holding=False;lp,_=s.left.pose()
+        if lp[2]<hl[2]-.002:self.move(s.left,[lp[0],lp[1],hl[2]],duration=1.5)
+        self.move(s.left,hl,duration=2.);self._view_clear=True
 
     def do_observe(self):
         new_cut=self.state=='VERIFIED'
+        if self.state=='READY' or (self.state=='OBSERVED' and getattr(self,'geometry_clear',False)):self._view_clear=True
+        if new_cut and self.CLEAR_VIEW and self.c.tissue_model=='fillet':self.clear_view()
         o=observe(self.sim,self.vision)
         if new_cut:
             # Next cut after a verified one (several-cut instructions): a fresh
@@ -300,7 +330,8 @@ class SkillExecutor:
             self.cut_index+=1;self.verified=False;self.executed_line=None;self.cut_position=None
         self.retry_pass=False
         try:self.update_geometry(o)
-        except ObservationError:self.geometry=None
+        except ObservationError:self.geometry=None;self.geometry_clear=False
+        self._view_clear=False
         if self.c.tissue_model=='fillet' and self.state=='RETRACTED' and getattr(self,'executed_line',None) is not None:
             # Retry after an unverified cut: finish the cut that exists. Re-
             # estimating the line from the (possibly already separated) meat
@@ -428,8 +459,18 @@ class SkillExecutor:
         if self.retry_pass and self.cut_position is not None and abs(frac-self.cut_position)<=.05:
             info={'cut_position':self.cut_position,'follows_executed_line':True}
         else:
+            if self.CLEAR_VIEW and self.CLEAR_VIEW_VERSION>=2 and not getattr(self,'geometry_clear',False):
+                # v4 A2: a NEW line must come from an unoccluded view. After a NOT-separated verify (re-cut observe)
+                # or a recover, the pad / knife are over the meat; a new line from that geometry was 11.7 mm off
+                # (dev 48004, I1 2/3 after a probe false negative; round-1 AG I1 72101 took the same path).
+                self.clear_view();o0=observe(s,self.vision)
+                try:self.update_geometry(o0)
+                except ObservationError:self.geometry=None
+                info0={'view_cleared_before_new_line':True}
+            else:info0={}
             if self.geometry is None:raise ObservationError('OBSERVATION_UNCERTAIN: no long-axis geometry from the last observe')
             L,info=line_at_fraction(self.geometry,frac,self.c.fl_pad_offset,self.c.table_z)
+            info.update(info0)
             self.line_obs=self.observation=L;self.cut_position=float(frac);self.executed_line=None;self.retry_pass=False
         o=self.line_obs;_,n,_=seam_frame(o,self.c.align_yaw)
         want=np.array(o.center)-o.support_offset*n
