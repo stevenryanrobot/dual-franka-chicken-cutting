@@ -15,6 +15,10 @@ Rules (V3_DESIGN §8.1/8.3, same as scripts/v3_formal_skill.py):
     config.json, console.txt, gpt_trace.json (C); overview.mp4 -> ~/Documents/chicken_cutting/data_v3/formal_videos/G/...;
   * posthoc.capture_pre before the method acts, posthoc.probe_after at the end (evaluator-side, all groups);
   * failed trials are kept; API errors are failed trials (API_ERROR); BUDGET_EXHAUSTED stops new C trials.
+Round 2 (v4, --round 2): seeds 73000+100k+10+i (PREREGISTRATION §1b, k=2); requires evidence/v4/PREREGISTRATION_r2.md
+committed and tag v4-prereg-r2 in HEAD's history; default output evidence/v4/formal/G/, videos
+~/Documents/chicken_cutting/data_v4/formal_videos/G/; scenes listed as not buildable by the committed round-2 scene-build
+check are skipped (excluded for every group). Round 1 behaviour is unchanged.
 --smoke SEED: one development-seed episode per group (G_nominal scene, seed 44000-44099) into
 evidence/v3/dev/G_smoke/ (no preregistration / clean-tree requirement; development seeds only).
 """
@@ -29,8 +33,12 @@ MAX_WORKERS=6
 
 def git(*a):return subprocess.run(['git',*a],cwd=REPO,capture_output=True,text=True).stdout.strip()
 
-def preflight():
-    if not git('log','--oneline','--','evidence/v3/PREREGISTRATION.md'):
+def preflight(round_k=1):
+    if round_k>=2:
+        from dualcut.v3.rounds import check_registered
+        msg=check_registered(REPO,round_k)
+        if msg:sys.exit(msg)
+    elif not git('log','--oneline','--','evidence/v3/PREREGISTRATION.md'):
         sys.exit('REFUSED: evidence/v3/PREREGISTRATION.md is not committed yet (formal seeds may not be run)')
     if git('status','--porcelain','--untracked-files=no'):
         sys.exit('REFUSED: tracked files are modified (dirty tree); run from a clean checkout/worktree')
@@ -49,8 +57,9 @@ def run_trial(t,out_root,videos_root,suite='G',dev=False):
     buf=io.StringIO()
     with contextlib.redirect_stdout(buf):
         r=run_group(t['group'],g_overrides(t['scene'],t['seed']),tmp,suite=suite,scenario_kind=t['scene'],
-                    instruction_id='halves',goal=GOAL_HALVES,video=True,gpt_tag=f"{'dev' if dev else 'formal'}/G/{rel}",
-                    posthoc=True,video_path=vtmp,ts_gzip=True,extra={'trial_path':f'G/{rel}'})
+                    instruction_id='halves',goal=GOAL_HALVES,video=True,gpt_tag=f"{'dev' if dev else ('formal' if t.get('round',1)==1 else 'formal_r%d'%t['round'])}/G/{rel}",
+                    posthoc=True,video_path=vtmp,ts_gzip=True,
+                    extra={'trial_path':f'G/{rel}',**({'test_round':t['round']} if t.get('round',1)>=2 else {})})
     (tmp/'console.txt').write_text(buf.getvalue())
     vfinal=videos_root/rel/'overview.mp4'
     if vfinal.parent.exists():shutil.rmtree(vfinal.parent)
@@ -66,7 +75,8 @@ def run_trial(t,out_root,videos_root,suite='G',dev=False):
 
 def main():
     a=argparse.ArgumentParser();a.add_argument('--workers',type=int,default=MAX_WORKERS)
-    a.add_argument('--out-root',default=str(REPO/'evidence/v3/formal/G'))
+    a.add_argument('--out-root',default=None,help='default: evidence/v3/formal/G (round 1), evidence/v4/formal/G (round 2)')
+    a.add_argument('--round',type=int,default=1,help='test round k (PREREGISTRATION §1b)')
     a.add_argument('--groups',nargs='*',default=['A','B','C']);a.add_argument('--scenes',nargs='*')
     a.add_argument('--smoke',type=int,help='development seed (44000-44099): one G_nominal episode per group')
     a.add_argument('--list',action='store_true');a=a.parse_args()
@@ -78,11 +88,17 @@ def main():
         out_root=REPO/'evidence/v3/dev/G_smoke';videos=Path.home()/'Documents/chicken_cutting/data_v3/dev_videos/G_smoke'
         suite='G_smoke';commit=git('rev-parse','HEAD')
     else:
-        T=[t for t in g_trials() if t['group'] in a.groups and (not a.scenes or t['scene'] in a.scenes)]
+        from dualcut.v3.rounds import info,excluded
+        R=info(a.round)
+        T=[{**t,'round':a.round} for t in g_trials(a.round) if t['group'] in a.groups and (not a.scenes or t['scene'] in a.scenes)]
+        EX=excluded(REPO,a.round)
+        for t in [t for t in T if ('G',t['scene'],t['seed']) in EX]:
+            print(f"skip G/{t['group']}/{t['scene']}/{t['seed']}: scene not buildable (round {a.round} scene-build check; excluded for every group)",flush=True)
+        T=[t for t in T if ('G',t['scene'],t['seed']) not in EX]
         if a.list:
             for t in T:print(t['index'],t['group'],t['scene'],t['seed'])
             print(len(T),'trials');return
-        commit=preflight();out_root=Path(a.out_root);videos=VIDEOS/'G';suite='G'
+        commit=preflight(a.round);out_root=Path(a.out_root or REPO/(R['formal']+'/G'));videos=(VIDEOS if a.round==1 else R['videos'])/'G';suite='G'
     out_root.mkdir(parents=True,exist_ok=True)
     print(f'{time.strftime("%F %T")} {suite}: {len(T)} trials, commit {commit}, out {out_root}',flush=True)
     stop_c=False;errors=0
