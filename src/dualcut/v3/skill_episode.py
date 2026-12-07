@@ -127,7 +127,7 @@ def run_skill_episode(overrides,out,planner='rule',suite='preview',scenario_kind
         except Exception as e:res['posthoc_probe']={'status':'UNDETERMINED','vision_separated':None,'reason':f'runner: {type(e).__name__}: {e}'}
     if planner=='gpt' and isinstance(provider,GPTPlannerV3):
         g=provider.summary(sim_s);res['gpt']=g;res['task_seconds']=sim_s+g['latency_s_total']
-        _json(out/'gpt_trace.json',{'model':provider.model,'goal':goal,'instructions_sha256':hashlib.sha256(getattr(provider,'instructions',INSTRUCTIONS).encode()).hexdigest(),'instructions':getattr(provider,'instructions',INSTRUCTIONS),'tool':TOOL,
+        _json(out/'gpt_trace.json',{'model':provider.model,'goal':goal,'instructions_sha256':hashlib.sha256(getattr(provider,'instructions',INSTRUCTIONS).encode()).hexdigest(),'instructions':getattr(provider,'instructions',INSTRUCTIONS),'tool':getattr(provider,'tool',TOOL),
                                     'calls':provider.trace,'summary':g})
     elif planner=='gpt':
         res['gpt']={'calls':0,'model':None,'note':'planner could not be constructed'}
