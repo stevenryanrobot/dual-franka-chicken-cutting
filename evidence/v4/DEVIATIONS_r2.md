@@ -51,3 +51,20 @@ Each entry: what happened, which trials, what was done, why the preregistered me
      repository) imports the tag's own `run_trial` functions from `scripts/v3_formal_skill.py` / `scripts/v3_ablation_run.py` and only
      changes which trials are started when; episodes, evaluator and output files are those of the tagged runners.
 - **Credit running out mid-run** is handled as preregistered (probe; quota trials moved to `formal_api_error_quota/`, rerun later).
+
+## R2-D3 — AG round 2 execution record (2026-12-07 08:50–10:45 EST; written by v4_finisher after the run)
+
+- **No deviation from R2-D2 / PREREGISTRATION_r2 in how trials were run.** Freeze check (3 development episodes) → S3 30 → S2 40 → S1 29 →
+  ablation C; every pilot gate passed; no trial was rerun; no extra GPT call. Ledger: 1159 requests tagged `formal_r2*`, 0 failed
+  requests, estimated USD 18.67 (freeze check 46 requests / USD 0.98).
+- **Credit / API errors.** 0 HTTP 429 quota events during the run, so no trial was moved to `formal_api_error_quota/` (the directory does
+  not exist) and nothing was rerun. 0 API_ERROR trials, 0 illegal choices.
+- **Not run (budget).** The budget stop (spent + 4 × reserve > USD 20) at 10:44:23 left 2 of the 20 planned group-C trials unstarted:
+  `G/C/G_resist_high/seed_73214`, `G/C/G_offset/seed_73314` (rotation order; `formal/AG_R2_NOT_RUN_BUDGET.md`). Reported as
+  "not run (budget)", not failures, not in n. Group C n = 18.
+- **Exception inside the frozen method.** `S3/AG/I3_trim_tip_then_halve/seed_72312` ended with `failure_reason = IndexError`
+  (`vision_probe` computed a percentile of an empty point set during `verify`, `error.txt`). This is method behaviour, not
+  infrastructure: it is counted as a failure as recorded by the tagged runner (the oracle also reports 1 piece, i.e. not cut). The
+  frozen code was not changed.
+- **Reporting only.** `scripts/v4_aggregate.py` and `scripts/v3_ablation_summary.py` were changed after the run *only in labels*: group-C
+  cells now say "n run of 5 planned (R2-D2); +m not run (budget)" instead of "in progress n/10". No count, criterion or trial changed.

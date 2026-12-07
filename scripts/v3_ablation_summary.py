@@ -62,6 +62,13 @@ def stats(T_all):
 
 def f(x,d=2):return '–' if x is None else f'{x:.{d}f}'
 
+def r2c_tag(g,s,n):
+    """Round-2 group-C cell tag under R2-D2 (5 seeds per scene; not-run (budget) trials listed separately)."""
+    f=REPO/'evidence/v4/formal/AG_R2_NOT_RUN_BUDGET.md'
+    nr=[l[2:].strip() for l in f.read_text().splitlines() if l.startswith('- G/C/')] if f.exists() else []
+    m=sum(1 for t in nr if s=='ALL' or t.split('/')[2]==s)
+    return f" ({n} run of {5*(len(G_SCENES) if s=='ALL' else 1)} planned, R2-D2{f'; +{m} not run (budget)' if m else ''})"
+
 def main():
     a=argparse.ArgumentParser();a.add_argument('--root',default=None);a.add_argument('--round',type=int,default=1,help='test round (2: v4 round 2, evidence/v4/formal/G)');a=a.parse_args()
     if a.root is None:a.root=str(REPO/('evidence/v3/formal/G' if a.round==1 else 'evidence/v4/formal/G'))
@@ -84,14 +91,17 @@ def main():
        'from 02:21:45 EST (HTTP 429 insufficient_quota); per the boss DECISION of 02:40 they are kept and listed, not counted in n, and no '
        'further group-C trials were run. Cells with n < 10 are marked in progress / stopped.' if a.round==1 else
        'Round 2 (v4): n = valid trials (success denominator); API_ERROR trials, if any, are listed separately (prereg r2). Group C (GPT) '
-       'runs only when OpenAI credit is available: cells without any C trial are "pending (API credit)"; cells with n < 10 are in progress.'),'',
+       'runs only when OpenAI credit is available: cells without any C trial are "pending (API credit)". Budget rule DEVIATIONS_r2 R2-D2 '
+       '(fixed before any round-2 GPT call): group C runs only the first 5 preregistered seeds per scene (73010+100k … +4) under a USD 20 '
+       'cap; trials listed in evidence/v4/formal/AG_R2_NOT_RUN_BUDGET.md are "not run (budget)" — not failures, not in n.'),'',
        f'Code commits: {", ".join(c or "?" for c in commits) or "–"}','',
        '| Group | Scene | n | API_ERROR (excl.) | Success | Wilson 95% | Overload ABORT | Other failures | Peak knife F median / max (N) | Mean contact F (N) | Sim time median (s) | Task time median (s) | GPT calls |',
        '|---|---|---:|---:|---:|---|---:|---|---|---:|---:|---:|---:|']
     for g in G_GROUPS:
         for s in list(G_SCENES)+['ALL']:
             st=S['groups'][g] if s=='ALL' else S['cells'][f'{g}/{s}']
-            n=st['n'];tag='' if s=='ALL' or n>=G_N else ((f' (stopped: {n}/{G_N}, GPT credit exhausted)' if a.round==1 else (' (pending (API credit))' if n==0 else f' (in progress {n}/{G_N})')) if g=='C' else f' (in progress {n}/{G_N})')
+            n=st['n'];tag='' if s=='ALL' or n>=G_N else ((f' (stopped: {n}/{G_N}, GPT credit exhausted)' if a.round==1 else (' (pending (API credit))' if n==0 else r2c_tag(g,s,n))) if g=='C' else f' (in progress {n}/{G_N})')
+            if a.round==2 and g=='C' and s=='ALL' and n:tag=r2c_tag(g,s,n)
             other={k:v for k,v in st['failure_reasons'].items() if k.split(':')[0] not in OVERLOAD}
             w=st['wilson95'];L.append(f"| {LABEL[g] if s=='G_nominal' else g} | {'**all scenes**' if s=='ALL' else s}{tag} | {n} | {st['api_errors']} | {st['successes']}/{n} | "
                  f"{'–' if w[0] is None else f'{w[0]:.2f}–{w[1]:.2f}'} | {st['overload_aborts']} | "

@@ -1,0 +1,29 @@
+Traceback (most recent call last):
+  File "/home/steven/Documents/chicken_cutting/wt_v4_ag_r2/src/dualcut/v3/skill_episode.py", line 78, in run_skill_episode
+    r=executor.execute(choice) if cp is None else executor.execute(choice,cut_position=cp);last_result=r.dump()
+      ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/steven/Documents/chicken_cutting/wt_v4_ag_r2/src/dualcut/skills.py", line 270, in execute
+    detail=getattr(self,'do_'+skill)() if cut_position is None else self.do_align(float(cut_position))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/steven/Documents/chicken_cutting/wt_v4_ag_r2/src/dualcut/skills.py", line 597, in do_verify
+    decision,info=self.vision_probe()
+                  ^^^^^^^^^^^^^^^^^^^
+  File "/home/steven/Documents/chicken_cutting/wt_v4_ag_r2/src/dualcut/skills.py", line 685, in vision_probe
+    edges=np.r_[-np.inf,np.percentile(ub,[100/3,200/3]),np.inf];follow=[];shift=[]
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/steven/Documents/chicken_cutting/dual_franka_cutting/.venv/lib/python3.12/site-packages/numpy/lib/_function_base_impl.py", line 4259, in percentile
+    return _quantile_unchecked(
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/home/steven/Documents/chicken_cutting/dual_franka_cutting/.venv/lib/python3.12/site-packages/numpy/lib/_function_base_impl.py", line 4523, in _quantile_unchecked
+    return _ureduce(a,
+           ^^^^^^^^^^^
+  File "/home/steven/Documents/chicken_cutting/dual_franka_cutting/.venv/lib/python3.12/site-packages/numpy/lib/_function_base_impl.py", line 3893, in _ureduce
+    r = func(a, **kwargs)
+        ^^^^^^^^^^^^^^^^^
+  File "/home/steven/Documents/chicken_cutting/dual_franka_cutting/.venv/lib/python3.12/site-packages/numpy/lib/_function_base_impl.py", line 4682, in _quantile_ureduce_func
+    result = _quantile(arr,
+             ^^^^^^^^^^^^^^
+  File "/home/steven/Documents/chicken_cutting/dual_franka_cutting/.venv/lib/python3.12/site-packages/numpy/lib/_function_base_impl.py", line 4806, in _quantile
+    slices_having_nans = np.isnan(arr[-1, ...])
+                                  ~~~^^^^^^^^^
+IndexError: index -1 is out of bounds for axis 0 with size 0

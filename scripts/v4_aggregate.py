@@ -54,10 +54,30 @@ def expected_r2(repo=REPO):
             for t in formal_trials(s,m,2):
                 if (s,t['kind'],t['seed']) in EX:continue
                 e[f"{s}/{m}/{t['kind']}"]+=1;e[f'{s}/{m}/ALL']+=1
+    nr=not_run_budget(repo)
     for t in g_trials(2):
         if ('G',t['scene'],t['seed']) in EX:continue
+        # DEVIATIONS_r2 R2-D2 (fixed before any round-2 GPT call): group C = first 5 preregistered seeds per scene;
+        # trials listed in AG_R2_NOT_RUN_BUDGET.md are "not run (budget)": not failures, not in E / n.
+        if t['group']=='C' and (t['seed']-73010)%100>=5:continue
+        if f"G/{t['group']}/{t['scene']}/seed_{t['seed']}" in nr:continue
         e[f"G/{t['group']}/{t['scene']}"]+=1;e[f"G/{t['group']}/ALL"]+=1
+    for s in ('S1','S2','S3'):
+        for m in CORE:
+            for t in formal_trials(s,m,2):
+                if f"{s}/{m}/{t['kind']}/seed_{t['seed']}" in nr:
+                    e[f"{s}/{m}/{t['kind']}"]-=1;e[f'{s}/{m}/ALL']-=1
     return dict(e),sorted(EX)
+
+def not_run_budget(repo=REPO):
+    """Trial paths listed in evidence/v4/formal/AG_R2_NOT_RUN_BUDGET.md (R2-D2), e.g. 'G/C/G_offset/seed_73314'."""
+    f=Path(repo)/'evidence/v4/formal/AG_R2_NOT_RUN_BUDGET.md'
+    if not f.exists():return set()
+    return {l[2:].strip() for l in f.read_text().splitlines() if l.startswith('- ') and '/seed_' in l and ' ' not in l[2:].strip()}
+
+def not_run_count(key,repo=REPO):
+    p=key.split('/');nr=not_run_budget(repo)
+    return sum(1 for t in nr if t.split('/')[:2]==p[:2] and (p[2]=='ALL' or t.split('/')[2]==p[2]))
 
 # ------------------------------------------------------------------ per-trial extras
 def mean_contact_force(d,cache):
@@ -130,6 +150,8 @@ def cell_r2(groups,expected,key,method):
     t=rate(v)
     if v.get('api_error_trials'):t+=f"; valid {rate(v,True)}; API_ERROR {v['api_error_trials']}"
     if E and v['n']<E:t+=f' (in progress {v["n"]}/{E})'
+    m=not_run_count(key)
+    if m:t+=f' (+{m} not run (budget))'
     return t
 
 def cell_r1(groups1,key):
@@ -326,7 +348,8 @@ def main():
     for k,E in sorted(expected.items()):
         if k.endswith('/ALL'):
             n=G2.get(k,{}).get('n',0)
-            L.append(f"| {k[:-4]} | {n}/{E}{'' if n>=E else (' — '+PENDING if k.split('/')[1] in ('AG','C') and n==0 else ' — in progress')} |")
+            m=not_run_count(k)
+            L.append(f"| {k[:-4]} | {n}/{E}{'' if n>=E else (' — '+PENDING if k.split('/')[1] in ('AG','C') and n==0 else ' — in progress')}{f' (+{m} not run (budget); group C planned 5 seeds/scene, R2-D2)' if m else (' (group C: 5 seeds/scene, R2-D2)' if k.startswith('G/C/') else '')} |")
     L.append('')
     commits=Counter(str(r.get('git_commit'))[:7] for r in rows)
     if commits:L+=['Code commits of round-2 trials: '+', '.join(f'`{c}`×{n}' for c,n in commits.most_common()),'']
