@@ -102,8 +102,13 @@ class Config:
     fl_process_stab: float = 1.5   # numerical: process-zone stiffness cap, sum(k w^2) dt^2/m <= this (omega*dt <= 1.22)
     fl_verify_min_kerf: float = 0.0025  # vision_probe: open kerf required in every segment (chosen on tuning seeds 1000-1002: through-cut >=4.8 mm, hinged/partial <=1.2 mm)
     fl_pad_offset: float = 0.040    # support pad centre distance from the cut line (fillet)
-    # v4 A1 vision_probe motion (fillet). Defaults = v3 frozen probe.
-    fl_probe_drag: float = 0.0      # >0: drag distance (m) for the fillet probe instead of verify_probe_distance
+    # v4 A1 vision_probe motion (fillet). Only fl_probe_drag differs from the v3 frozen probe.
+    # v4 A1: fillet probe drag 20 mm (v3: verify_probe_distance 10 mm). Pad slides on the soft meat: a 10 mm pad
+    # stroke moved the support half ~2-3 mm and left the kerf of a through-cut closed in >= 1 segment (v3 formal:
+    # 114 of 346 probes on separated meat said NOT separated). Chosen on tuning seeds 47000-47199 (lab, same
+    # post-cut states: FN 10/33 -> 4/33, FP 0 -> 0 on 18 partial cuts, min follow ratio of partial cuts 0.030 -> 0.039);
+    # thresholds (verify_follow_ratio, fl_verify_min_kerf) unchanged. 0 = use verify_probe_distance (v3).
+    fl_probe_drag: float = 0.020    # >0: drag distance (m) for the fillet probe instead of verify_probe_distance
     fl_probe_regrip: float = 0.0    # >0: before probing, lift the pad and re-press it this far (m, pad centre) from the executed line
     fl_probe_frames: int = 0        # >0: also measure the kerf on this many camera frames while the drag is held; per-segment max
     fl_probe_unload: float = 0.0    # >0: after the drag, lower the pad force target to this (N) before the kerf frames

@@ -560,8 +560,9 @@ class SkillExecutor:
         """Light separation probe using only RGB-D and the robot's own state.
 
         With the knife retracted, the support pad presses its half harder and
-        drags it a few millimetres away from the seam (along -n), then
-        returns. The free half's markers are tracked in RGB-D before/after,
+        drags it away from the seam (along -n; fillet: cfg.fl_probe_drag, 20 mm
+        since v4 A1, the pad slides on soft meat and 10 mm often left a
+        through-cut kerf closed), then returns (box model only). The free half's markers are tracked in RGB-D before/after,
         split into three segments along the seam; the largest |follow ratio|
         of any segment decides, so one coupled end is not averaged away. If
         any seam connection survives, part of the free half is pulled along.

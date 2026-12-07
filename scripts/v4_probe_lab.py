@@ -20,7 +20,7 @@ from dualcut.agent import RulePlanner
 from dualcut.v3.scenarios import train_overrides,s2_overrides
 
 VARIANTS={
- 'v3':{},
+ 'v3':{'fl_probe_drag':0.},   # explicit: the default became 0.020 (v4 A1)
  'drag15':{'fl_probe_drag':.015},
  'drag20':{'fl_probe_drag':.020},
  'drag25':{'fl_probe_drag':.025},
