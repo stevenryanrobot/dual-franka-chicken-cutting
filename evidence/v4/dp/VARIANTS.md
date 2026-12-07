@@ -35,3 +35,18 @@ r = −0.94; all 7 round-1 S1 position failures are scenes shifted > 6 mm). No v
 
 ## Results
 (filled in below as runs finish; times from `date`)
+
+| model | variant | stop | iterations | candidates (iter: val denoise loss) | validation successes /20 | status |
+|---|---|---|---:|---|---|---|
+| DP-image | V2 (v3) | time_cap | 69 000 | best 69k: 0.001463 | best 18/20 | v3 pick; candidate |
+| DP-image | **V2c** (v4) | **converged** | 126 000 (289.8 min cumulative) | best 116k: 0.001154; last 126k: 0.001192 | **best 20/20**; last 20/20 | **SELECTED (best@116k)** |
+| DP-state | V0 (v3) | converged | 65 000 | best 55k: 0.001253; last 65k: 0.001297 | best 17/20; last 16/20 | **SELECTED (kept, best@55k)** |
+| DP-state | V3 (v4, 217 demos) | converged | 71 000 (69.1 min) | best 61k: 0.001191; last 71k: 0.001204 | best 16/20; last 11/20 | not better → v3 pick kept |
+
+- V2c: the v3 DP-image was clearly under-trained — the validation denoising loss fell another 21 % after the 69k time cap and both
+  V2c candidates succeed on all 20 validation scenes.
+- V3 (+17 demos, +8.5 %): lower denoising loss but not more validation successes (best 16/20 vs 17/20). Failures (all ended by the end flag, no
+  watchdog): best@61k = 3 cut-position errors (8.5, 9.7, 10.8 mm) + 1 not cut through (1 piece); last@71k = 8 cut-position errors
+  (8.6–11.8 mm) + 1 not cut through. Consistent with the diagnosis: most remaining DP-state failures are cut-position errors that more
+  demos cannot remove. Per the rule the v3 DP-state is kept.
+- Selection written 2026-12-07 02:44 (`SELECTED.md`, sha256 there). Figures: `train_curves_v4_en.png`, `val_rollouts_v4_en.png`.
