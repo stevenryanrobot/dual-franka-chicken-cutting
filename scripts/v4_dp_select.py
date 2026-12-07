@@ -50,7 +50,7 @@ if __name__=='__main__':
         if not p.exists():md+=[f'## ADDITIONAL {run}: no validation result',''];continue
         rows=sorted(rows_of(p,True),key=lambda r:(-r['successes'],r['val_denoise_loss'],r['iter']))
         if not rows:md+=[f'## ADDITIONAL {run}: validation incomplete',''];continue
-        s=rows[0];out[run]={**s,'sha256':sha(s['file']),'additional':True,'ranking':rows}
+        s=rows[0];key=run.split('_')[0]+'_pert';out[key]={**s,'sha256':sha(s['file']),'additional':True,'ranking':rows}
         md+=[f"## ADDITIONAL variant (does not replace a main baseline) {run}: {s['candidate']} @ {s['iter']} (validation {s['successes']}/20)",
-             f"- checkpoint: `{s['file']}`",f"- sha256: `{out[run]['sha256']}`",'']+[f"- {r['candidate']} @ {r['iter']}: {r['successes']}/20, loss {r['val_denoise_loss']:.6f}" for r in rows]+['']
+             f"- checkpoint: `{s['file']}`",f"- sha256: `{out[key]['sha256']}` (SELECTED.json key `{key}`)",'']+[f"- {r['candidate']} @ {r['iter']}: {r['successes']}/20, loss {r['val_denoise_loss']:.6f}" for r in rows]+['']
     (EV4/'SELECTED.json').write_text(json.dumps(out,indent=1)+'\n');(EV4/'SELECTED.md').write_text('\n'.join(md)+'\n');print('\n'.join(md))

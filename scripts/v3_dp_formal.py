@@ -81,7 +81,7 @@ def prereg_committed():
 
 if __name__=='__main__':
     ap=argparse.ArgumentParser();ap.add_argument('--suite',choices=['S1','S2','S3'],required=True)
-    ap.add_argument('--method',choices=['DPstate','DPimage'],required=True);ap.add_argument('--workers',type=int,default=6)
+    ap.add_argument('--method',choices=['DPstate','DPimage','DPimage_pert'],required=True)   # DPimage_pert: v4 ADDITIONAL variant (perturbed demos); model kind from the checkpoint meta;ap.add_argument('--workers',type=int,default=6)
     ap.add_argument('--dev',action='store_true',help='development seeds into --out (smoke test)');ap.add_argument('--out',default=None)
     ap.add_argument('--selected',default=None,help='default: <main>/evidence/v3/dp/SELECTED.json (round 1); round 2: <main>/evidence/v4/dp/SELECTED.json if it exists, else the v3 file')
     ap.add_argument('--round',type=int,default=1,help='test round k (PREREGISTRATION §1b)')
