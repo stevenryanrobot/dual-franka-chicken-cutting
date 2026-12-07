@@ -153,6 +153,11 @@ def main():
         for r in rs:by[f"{r['_suite']}/{r['_method']}/{r['_cell']}"].append(r);by[f"{r['_suite']}/{r['_method']}/ALL"].append(r)
         return {k:summarise(v,cache) for k,v in sorted(by.items())}
     G2=group(rows);G1=group(rows1)
+    # add-on DP variants (e.g. DPimage_pert, v4_w3): expected = the DPimage cell sizes for S1/S2 (prereg r2 §10: "at least S1 + S2"), S3 if present
+    for m in sorted({r['_method'] for r in rows if r['_suite'] in ('S1','S2','S3') and r['_method'] not in CORE}):
+        for k,E in list(expected.items()):
+            su,mm,c=k.split('/')
+            if mm=='DPimage' and (su in ('S1','S2') or any(r['_method']==m and r['_suite']==su for r in rows)):expected[f'{su}/{m}/{c}']=E
     for k,v in G2.items():v['expected']=expected.get(k);v['complete']=None if v['expected'] is None else v['n']>=v['expected']
     cf.write_text(json.dumps(cache)+'\n')
     methods=list(CORE)+sorted({r['_method'] for r in rows if r['_suite']!='G' and r['_method'] not in CORE})   # e.g. DP add-on variants
