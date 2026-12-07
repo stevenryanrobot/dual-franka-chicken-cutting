@@ -105,6 +105,22 @@ def test_verified_allows_observe_to_start_next_cut(monkeypatch):
     assert snap['cut_plan']['cut_number']==2 and snap['cut_plan']['cuts_verified_separated']==1
     assert snap['meat_geometry']['long_axis_length_m']==pytest.approx(.18,abs=.0015)
 
+def test_next_cut_observe_clears_the_view_first(monkeypatch):
+    """v4 A2: only the observe that starts the NEXT cut (state VERIFIED) moves both tools back to their start
+    poses before observing; the first observe and a re-cut observe do not."""
+    calls=[]
+    ex=fake_executor(monkeypatch,'VERIFIED');monkeypatch.setattr(ex,'clear_view',lambda:calls.append(ex.state))
+    ex.execute('observe');assert calls==['VERIFIED'] and ex.state=='OBSERVED'
+    ex=fake_executor(monkeypatch,'READY');monkeypatch.setattr(ex,'clear_view',lambda:calls.append(ex.state))
+    ex.execute('observe');assert calls==['VERIFIED']
+    ex=fake_executor(monkeypatch,'VERIFIED');monkeypatch.setattr(ex,'clear_view',lambda:calls.append(ex.state))
+    monkeypatch.setattr(SkillExecutor,'CLEAR_VIEW',False);ex.execute('observe');assert calls==['VERIFIED']
+
+def test_i3_targets_are_explicit_length_fractions():
+    """v4 A3: I3 = trim the last quarter, then halve the remaining 3/4 by length; thresholds unchanged."""
+    assert TASKS['I3_trim_tip_then_halve']=={'cuts':[.75,.375],'pieces':3,'piece_min':.03}
+    assert '1/4' in S3_INSTRUCTIONS['I3_trim_tip_then_halve'] and '1/5' not in S3_INSTRUCTIONS['I3_trim_tip_then_halve']
+
 def test_illegal_parameters_rejected_by_executor(monkeypatch):
     ex=fake_executor(monkeypatch,'ALIGNED')
     for skill,cp in (('cut',.3),('retract',0.)):

@@ -77,7 +77,9 @@ def s2_overrides(kind,seed):
 S3_INSTRUCTIONS={
  'I1_three_pieces':'把鸡胸切成三段（两刀）',
  'I2_cut_at_third':'在离左端 1/3 处切一刀',
- 'I3_trim_tip_then_halve':'先把薄的那头修掉（切掉尖端约 1/5），再从中间切开',
+ # v4 A3 (round 2; v3: '先把薄的那头修掉（切掉尖端约 1/5），再从中间切开'): explicit length fractions,
+ # consistent with evaluator.TASKS (0.75, then 0.375 of the length from the left end).
+ 'I3_trim_tip_then_halve':'先把薄的那头修掉（从薄的一端切掉全长的 1/4），再把剩下的部分从长度正中间切成两段',
 }
 S3_LIMITS={'max_agent_steps':48,'max_episode_time':240.}
 

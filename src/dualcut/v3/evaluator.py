@@ -19,7 +19,12 @@ TASKS={
  'halves':{'cuts':[None],'pieces':2,'piece_min':.15},
  'I1_three_pieces':{'cuts':[1/3,2/3],'pieces':3,'piece_min':.05},   # prereg: the right length-third is only 12.1-12.5 % of the mass (dev 40300-40315), 15 % made I1 infeasible for any method
  'I2_cut_at_third':{'cuts':[1/3],'pieces':2,'piece_min':.15},
- 'I3_trim_tip_then_halve':{'cuts':[.8,None],'pieces':3,'piece_min':.03},
+ # v4 A3 (round 2): explicit length fractions. v3 'about one fifth' (0.8): an ideal straight cut leaves
+ # 3.7-5.4 % (dev 48000-48399) but the tip mass steps over node layers and round-1 AG cuts 0.6-7.4 mm off left
+ # 2.5-4.4 %, 3 of 7 below 3 % (threshold unchanged). 0.75: 6.3-9.0 % at the line, >= 3.7 % even 8 mm toward the tip.
+ # Second cut = the middle of the remaining 3/4 by length (0.375), no longer the plan centroid (0.448 L),
+ # which was neither 'the rest in half' by length nor by mass (round-1 pieces 0.54-0.59 / 0.37-0.43).
+ 'I3_trim_tip_then_halve':{'cuts':[.75,.375],'pieces':3,'piece_min':.03},
 }
 
 def target_lines(tissue,task):
