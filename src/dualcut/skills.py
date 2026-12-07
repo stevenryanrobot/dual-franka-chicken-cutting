@@ -457,6 +457,8 @@ class SkillExecutor:
                 f"support pad on the {'left' if o.support_offset>0 else 'right'} side"+(' (re-placed)' if moved else '')
                 +('; follows the executed cut line' if info.get('follows_executed_line') else ''))
 
+    EMBED_DEPTH=.004   # v4 A4: lateral seam tracking stops once the blade is this far below the observed surface
+
     def do_cut(self):
         # Fillet: with 2 mm clearance the bottom layer (links 1-4 mm above the
         # board) is squashed against the board instead of severed (seeds
@@ -477,7 +479,7 @@ class SkillExecutor:
                 xy=c0+u*d;q,ok=s.right.solve([xy[0],xy[1],z],R,seed=seed)
                 if not ok or s.check_pose(s.right,q):raise SimulationError('CUT_PLAN_FAILED')
                 seed=q
-        s.cut_enabled=True;on_bottom=0
+        s.cut_enabled=True;on_bottom=0;engaged=False;lat_hold=0.
         for j in range(round(self.c.cut_timeout/self.dt)):
             if j%max(1,self.c.control_hz//self.c.camera_hz)==0 and getattr(self,'param_track',False):
                 # parameterised line: track the held (support-side) piece (see refresh_param_line)
@@ -500,6 +502,18 @@ class SkillExecutor:
             # Visual seam tracking (along the seam normal) is rate limited
             # independently of normal force.
             target_lateral=float((np.array(o.center)-c0)@n)
+            # v4 (A4): once the blade is embedded (reference below the observed
+            # surface by EMBED_DEPTH) the lateral reference is frozen. An embedded
+            # blade that follows the visible-meat shift drags the meat the same
+            # way (~75 % of the knife motion), which shifts the view further:
+            # positive feedback, 1 -> 12 mm in ~5 s -> repeated TISSUE_SLIP on the
+            # large shape_ood fillets and the soft stiffness_ood ones, and the
+            # chased blade ended on the pad (RECOVER_RETRACT_PATH_BLOCKED).
+            # Diagnosed and tuned on dev seeds 47400-47411 (workers/v4/v4_w6_STATUS.md).
+            # The slip / lateral-deviation gates below still use the observed
+            # shift every frame (unchanged 12 mm / 8 mm thresholds).
+            if not engaged and ref[2]<o.surface_z-self.EMBED_DEPTH:engaged=True;lat_hold=lateral
+            if engaged:target_lateral=lat_hold
             lateral+=float(np.clip(target_lateral-lateral,-.015*self.dt,.015*self.dt))
             # Local controller sees wrist force, never the damage array.
             f=float(s.contact_force(s.right)[2])

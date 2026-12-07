@@ -1,0 +1,173 @@
+{
+  "method": "SM",
+  "planner": "rule",
+  "suite": "dev_v4_w6",
+  "scenario_kind": "shape_ood",
+  "instruction_id": "halves",
+  "goal": "把鸡胸横着切成两半",
+  "seed": 47410,
+  "overrides": {
+    "seed": 47410,
+    "position_jitter": 0.01,
+    "yaw_jitter": 0.15,
+    "knife_contact_always": 1,
+    "fl_mesh": "fillet_s3",
+    "fl_scale_x": 1.2835195094848826,
+    "fl_scale_y": 1.2835195094848826,
+    "fl_scale_z": 1.2835195094848826,
+    "tissue_friction": 0.6355689240368059,
+    "fl_k": 28.44147861212525
+  },
+  "config_sha256": "e1ab2fe04413d869c75b588f9c7a6c4bc340645fd12c79b8b3d8002e45b9b030",
+  "git_commit": "d28a1f655356b1070bc1aaa243a447ac9423b882",
+  "vision": "rgbd",
+  "controller": "force",
+  "success": true,
+  "eval": {
+    "task": "halves",
+    "success": true,
+    "graph_components": 2,
+    "mass_fractions": [
+      0.6527247858098433,
+      0.3472752141901565
+    ],
+    "valid_pieces": 2,
+    "target_pieces": 2,
+    "extra_strips": 0,
+    "cuts": [
+      {
+        "target_y_m": 0.0,
+        "broken_links": 160,
+        "median_y_m": 0.0065108023138230955,
+        "error_m": 0.0065108023138230955
+      }
+    ],
+    "cut_position_ok": true,
+    "cut_pos_tol_m": 0.008,
+    "broken_links_total": 160,
+    "graph_separated_2x15": true
+  },
+  "failure_reason": null,
+  "error": null,
+  "method_final_state": "COMPLETE",
+  "method_verified": true,
+  "verify_log": [
+    {
+      "t": 36.64999999999297,
+      "mode": "vision_probe",
+      "decision": true,
+      "pad_dy_m": -0.009893187713545491,
+      "marker_dy_m": 2.5543269686626596e-05,
+      "follow_ratio": 0.0025819048850810166,
+      "segment_follow_ratios": [
+        -6.497896991358869e-07,
+        -0.0025819048850810166,
+        -0.0004100532754971163
+      ],
+      "segment_shift_m": [
+        6.428491467879577e-09,
+        2.5543269686626596e-05,
+        4.0567340270471555e-06
+      ],
+      "segment_kerf_m": [
+        0.003923399334882629,
+        0.004180719684244044,
+        0.0038008073007706773
+      ],
+      "min_kerf_m": 0.0038008073007706773,
+      "graph_truth_separated": true,
+      "graph_truth_broken_fraction": 1.0
+    }
+  ],
+  "recover_log": [],
+  "sim_seconds": 38.850000000003476,
+  "wall_seconds": 253.90941130099236,
+  "peak_knife_force_N": 2.7625993772022124,
+  "peak_knife_force_norm_N_physics": 2.7625993772022124,
+  "peak_hold_force_norm_N": 3.0379581832102454,
+  "hold_force_std_N": 0.034435846282216256,
+  "hold_force_mean_N": 0.996805950535683,
+  "force_metrics": {
+    "peak_knife_force_norm_N_100Hz": 2.7625993772022124,
+    "contact_samples": 1573,
+    "hold_force_mean_N": 0.996805950535683,
+    "hold_force_std_N": 0.034435846282216256
+  },
+  "recoveries": 0,
+  "skills": [
+    {
+      "skill": "observe",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 3.1859963200986385e-06,
+      "status": "OK",
+      "detail": "localized using rgbd",
+      "sim_time": 0.4000000000000003,
+      "state": "OBSERVED"
+    },
+    {
+      "skill": "stabilize",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 2.481701085343957e-05,
+      "status": "OK",
+      "detail": "support force 0.76 N",
+      "sim_time": 7.639999999998485,
+      "state": "STABILIZED"
+    },
+    {
+      "skill": "align",
+      "cut_position": null,
+      "sim_time_start": 7.639999999998485,
+      "decision_wall_s": 4.218003596179187e-06,
+      "status": "OK",
+      "detail": "knife aligned",
+      "sim_time": 10.310000000001109,
+      "state": "ALIGNED"
+    },
+    {
+      "skill": "cut",
+      "cut_position": null,
+      "sim_time_start": 10.310000000001109,
+      "decision_wall_s": 4.068002454005182e-06,
+      "status": "OK",
+      "detail": "bounded cutting stroke ended; separation still requires verification",
+      "sim_time": 30.88999999997336,
+      "state": "CUT_DONE"
+    },
+    {
+      "skill": "retract",
+      "cut_position": null,
+      "sim_time_start": 30.88999999997336,
+      "decision_wall_s": 2.5750050554051995e-06,
+      "status": "OK",
+      "detail": "knife clear",
+      "sim_time": 33.08999999997597,
+      "state": "RETRACTED"
+    },
+    {
+      "skill": "verify",
+      "cut_position": null,
+      "sim_time_start": 33.08999999997597,
+      "decision_wall_s": 4.187997546978295e-06,
+      "status": "OK",
+      "detail": "vision_probe: pad dragged 9.9 mm, free half followed 0.0 mm (|ratio| 0.00 < 0.03?), narrowest open kerf 3.8 mm (>= 2.5?) -> free half independent and kerf open: separated",
+      "sim_time": 36.64999999999297,
+      "state": "VERIFIED"
+    },
+    {
+      "skill": "release",
+      "cut_position": null,
+      "sim_time_start": 36.64999999999297,
+      "decision_wall_s": 3.406996256671846e-06,
+      "status": "OK",
+      "detail": "support released",
+      "sim_time": 38.850000000003476,
+      "state": "COMPLETE"
+    }
+  ],
+  "cuts_log": [],
+  "cuts_started": 1,
+  "video": null,
+  "task_seconds": 38.850000000003476
+}
