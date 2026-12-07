@@ -23,3 +23,31 @@ Each entry: what happened, which trials, what was done, why the preregistered me
 - **Why the protocol is unchanged.** Methods, checkpoints (sha256 in SELECTED.json), seeds, success criteria and evaluator are unchanged; no
   trial was selected or dropped by outcome — the interrupted trials had no outcome. Parallelism does not affect results (one trial per
   process, deterministic sampler). The runner has no OOM retry; it was not changed after the freeze — the mitigation is lower parallelism.
+
+## R2-D2 — AG round 2 budget rules (user: "save credit, don't waste it"); fixed 2026-12-07 08:5x EST, BEFORE any AG round-2 call or result
+
+- **When / state.** OpenAI credit was topped up by the user on 2026-12-07 morning. Before the first round-2 GPT request the boss paused
+  the credit watchdog (job `v4_AG_R2`, 08:46). At the time these rules were fixed: 0 ledger lines tagged `formal_r2*`, no
+  `evidence/v4/AG_FREEZE.json`, no AG / group-C trial directory under `evidence/v4/formal/`. The rules were therefore set without any
+  knowledge of round-2 AG outcomes. Reason: budget only (user instruction, BOSS_BRIEF_v4 addendum 12-07 08:47).
+- **Rules (replace the preregistered 3000-call cap as the operative limit; the 3000-call cap stays as a backstop in the planner).**
+  1. Order unchanged: agent-side freeze check (3 development episodes, `validate_r2.py`) → S3 (30) → S2 (40) → S1 (29) → ablation C.
+  2. **Ablation C reduced to the first 5 preregistered seeds of each scene** (seed index 0–4, i.e. 73010+100g … +4; 20 trials instead of
+     40). Groups A and B keep all 10 seeds per scene in the main report; a second table compares A / B / C on the same 5 seeds per scene.
+  3. **Hard budget: USD 20 for all round-2 GPT use** (freeze check + formal trials + retries), estimated from the ledger tokens of every
+     `formal_r2*` request at the planner's verified gpt-6-astra prices (input $10 / cached input $1 / output $50 per 1M tokens; cache
+     writes are not reported by the API and not included). A trial is started only if spent + reserve ≤ 20, where reserve = (running
+     trials + 1) × the largest per-trial cost of that suite seen so far (round 1 maximum as the floor: S3 $0.93, S2/S1/C $0.34).
+     Trials not started because of the budget are reported as **"not run (budget)"** — not failures, not in the denominator — and listed in
+     `evidence/v4/formal/AG_R2_NOT_RUN_BUDGET.md`. Trials are taken in the preregistered rotation order, so N stays balanced across cells.
+  4. **Pilot gate per suite:** the first 2 trials of each suite (rotation order) run first; the suite continues only if neither shows a
+     systematic problem: API_ERROR or BUDGET_EXHAUSTED outcome, ≥ 3 failed request attempts in total, ILLEGAL_CHOICES (or ≥ 3 illegal
+     choices in a trial), or more GPT calls than 3 × the round-1 median of the suite (S3 > 39; S2, S1, C > 30). Otherwise the run stops
+     for diagnosis (infrastructure only; methods, prompts, seeds and criteria stay frozen). A failed task outcome by itself does not stop
+     the run.
+  5. No completed trial is rerun; no development / debugging GPT calls besides the 3 freeze episodes; one runner at a time (no duplicate
+     trials in parallel); request retry rule unchanged (≤ 3 attempts per request).
+  6. Model unchanged (gpt-6-astra); code = clean worktree at tag `v4-prereg-r2`. The scheduler `v4_ag/budget_run.py` (outside the
+     repository) imports the tag's own `run_trial` functions from `scripts/v3_formal_skill.py` / `scripts/v3_ablation_run.py` and only
+     changes which trials are started when; episodes, evaluator and output files are those of the tagged runners.
+- **Credit running out mid-run** is handled as preregistered (probe; quota trials moved to `formal_api_error_quota/`, rerun later).
