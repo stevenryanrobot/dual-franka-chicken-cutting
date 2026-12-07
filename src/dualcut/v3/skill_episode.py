@@ -66,6 +66,7 @@ def run_skill_episode(overrides,out,planner='rule',suite='preview',scenario_kind
         if writer:frame(sim)
         executor=SkillExecutor(sim,'rgbd','force',frame if writer else None)
         provider=GPTPlannerV3(goal,tag=gpt_tag or f'{suite}/{out.name}') if planner=='gpt' else RulePlanner(cfg.max_recoveries)
+        if hasattr(provider,'attach'):provider.attach(executor)     # v4: read access for the r2 prompt variant only
         for _ in range(cfg.max_agent_steps):
             snap=executor.snapshot();st=float(sim.data.time);t=time.perf_counter()
             cp=None
@@ -126,7 +127,7 @@ def run_skill_episode(overrides,out,planner='rule',suite='preview',scenario_kind
         except Exception as e:res['posthoc_probe']={'status':'UNDETERMINED','vision_separated':None,'reason':f'runner: {type(e).__name__}: {e}'}
     if planner=='gpt' and isinstance(provider,GPTPlannerV3):
         g=provider.summary(sim_s);res['gpt']=g;res['task_seconds']=sim_s+g['latency_s_total']
-        _json(out/'gpt_trace.json',{'model':provider.model,'goal':goal,'instructions_sha256':hashlib.sha256(INSTRUCTIONS.encode()).hexdigest(),'instructions':INSTRUCTIONS,'tool':TOOL,
+        _json(out/'gpt_trace.json',{'model':provider.model,'goal':goal,'instructions_sha256':hashlib.sha256(getattr(provider,'instructions',INSTRUCTIONS).encode()).hexdigest(),'instructions':getattr(provider,'instructions',INSTRUCTIONS),'tool':TOOL,
                                     'calls':provider.trace,'summary':g})
     elif planner=='gpt':
         res['gpt']={'calls':0,'model':None,'note':'planner could not be constructed'}
