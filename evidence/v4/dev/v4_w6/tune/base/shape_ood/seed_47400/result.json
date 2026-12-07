@@ -1,0 +1,206 @@
+{
+  "method": "SM",
+  "planner": "rule",
+  "suite": "dev_v4_w6",
+  "scenario_kind": "shape_ood",
+  "instruction_id": "halves",
+  "goal": "把鸡胸横着切成两半",
+  "seed": 47400,
+  "overrides": {
+    "seed": 47400,
+    "position_jitter": 0.01,
+    "yaw_jitter": 0.15,
+    "knife_contact_always": 1,
+    "fl_mesh": "fillet_s3",
+    "fl_scale_x": 1.2616026138107022,
+    "fl_scale_y": 1.2616026138107022,
+    "fl_scale_z": 1.2616026138107022,
+    "tissue_friction": 0.992237872709833,
+    "fl_k": 24.904542296289808
+  },
+  "config_sha256": "66fba216e8d41f348bb4be89db935583fc2282598c79f824c3f52e8eaa8f3afc",
+  "git_commit": "756abc8efcd2a61668dc44cd07a4416aab883260",
+  "vision": "rgbd",
+  "controller": "force",
+  "success": false,
+  "eval": {
+    "task": "halves",
+    "success": false,
+    "graph_components": 1,
+    "mass_fractions": [
+      0.9999999999999988
+    ],
+    "valid_pieces": 1,
+    "target_pieces": 2,
+    "extra_strips": 0,
+    "cuts": [
+      {
+        "target_y_m": 0.0,
+        "broken_links": 131,
+        "median_y_m": 0.006037187230264124,
+        "error_m": 0.006037187230264124
+      }
+    ],
+    "cut_position_ok": true,
+    "cut_pos_tol_m": 0.008,
+    "broken_links_total": 131,
+    "graph_separated_2x15": false
+  },
+  "failure_reason": "TISSUE_SLIP",
+  "error": null,
+  "method_final_state": "ABORTED",
+  "method_verified": false,
+  "verify_log": [],
+  "recover_log": [
+    {
+      "fault": "TISSUE_SLIP",
+      "t_start": 26.309999999984033,
+      "retract_path": "confirmed",
+      "knife_parked": true,
+      "pad_cleared": true,
+      "observe_attempts": 1,
+      "t_end": 41.250000000014936,
+      "support_force_N": 0.9094304312508696
+    },
+    {
+      "fault": "TISSUE_SLIP",
+      "t_start": 52.68000000006951,
+      "retract_path": "confirmed",
+      "knife_parked": true,
+      "pad_cleared": true,
+      "observe_attempts": 1,
+      "t_end": 67.62000000014085,
+      "support_force_N": 0.9028779339186253
+    }
+  ],
+  "sim_seconds": 78.0600000001907,
+  "wall_seconds": 319.8479134999943,
+  "peak_knife_force_N": 2.7883956247669195,
+  "peak_knife_force_norm_N_physics": 2.842680750997501,
+  "peak_hold_force_norm_N": 2.0680580423028445,
+  "hold_force_std_N": 0.03768887385602998,
+  "hold_force_mean_N": 0.9989019915215697,
+  "force_metrics": {
+    "peak_knife_force_norm_N_100Hz": 2.7883956247669195,
+    "contact_samples": 1975,
+    "hold_force_mean_N": 0.9989019915215697,
+    "hold_force_std_N": 0.03768887385602998
+  },
+  "recoveries": 2,
+  "skills": [
+    {
+      "skill": "observe",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 2.344007953070104e-06,
+      "status": "OK",
+      "detail": "localized using rgbd",
+      "sim_time": 0.4000000000000003,
+      "state": "OBSERVED"
+    },
+    {
+      "skill": "stabilize",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 2.845001290552318e-06,
+      "status": "OK",
+      "detail": "support force 0.69 N",
+      "sim_time": 7.679999999998463,
+      "state": "STABILIZED"
+    },
+    {
+      "skill": "align",
+      "cut_position": null,
+      "sim_time_start": 7.679999999998463,
+      "decision_wall_s": 1.7229904187843204e-06,
+      "status": "OK",
+      "detail": "knife aligned",
+      "sim_time": 10.310000000001109,
+      "state": "ALIGNED"
+    },
+    {
+      "skill": "cut",
+      "cut_position": null,
+      "sim_time_start": 10.310000000001109,
+      "decision_wall_s": 2.062995918095112e-06,
+      "status": "FAILED",
+      "detail": "TISSUE_SLIP",
+      "sim_time": 26.309999999984033,
+      "state": "PAUSED"
+    },
+    {
+      "skill": "recover",
+      "cut_position": null,
+      "sim_time_start": 26.309999999984033,
+      "decision_wall_s": 2.7550122467800975e-06,
+      "status": "OK",
+      "detail": "recovered from TISSUE_SLIP: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 0.91 N",
+      "sim_time": 41.250000000014936,
+      "state": "STABILIZED"
+    },
+    {
+      "skill": "align",
+      "cut_position": null,
+      "sim_time_start": 41.250000000014936,
+      "decision_wall_s": 3.7569989217445254e-06,
+      "status": "OK",
+      "detail": "knife aligned",
+      "sim_time": 44.180000000028926,
+      "state": "ALIGNED"
+    },
+    {
+      "skill": "cut",
+      "cut_position": null,
+      "sim_time_start": 44.180000000028926,
+      "decision_wall_s": 2.7249916456639767e-06,
+      "status": "FAILED",
+      "detail": "TISSUE_SLIP",
+      "sim_time": 52.68000000006951,
+      "state": "PAUSED"
+    },
+    {
+      "skill": "recover",
+      "cut_position": null,
+      "sim_time_start": 52.68000000006951,
+      "decision_wall_s": 2.5949993869289756e-06,
+      "status": "OK",
+      "detail": "recovered from TISSUE_SLIP: knife withdrawn on a checked path, re-observed (attempt 1), support re-established at 0.90 N",
+      "sim_time": 67.62000000014085,
+      "state": "STABILIZED"
+    },
+    {
+      "skill": "align",
+      "cut_position": null,
+      "sim_time_start": 67.62000000014085,
+      "decision_wall_s": 3.235996700823307e-06,
+      "status": "OK",
+      "detail": "knife aligned",
+      "sim_time": 70.56000000015489,
+      "state": "ALIGNED"
+    },
+    {
+      "skill": "cut",
+      "cut_position": null,
+      "sim_time_start": 70.56000000015489,
+      "decision_wall_s": 2.154003595933318e-06,
+      "status": "FAILED",
+      "detail": "TISSUE_SLIP",
+      "sim_time": 78.0600000001907,
+      "state": "PAUSED"
+    },
+    {
+      "skill": "abort",
+      "cut_position": null,
+      "sim_time_start": 78.0600000001907,
+      "decision_wall_s": 5.510009941644967e-06,
+      "status": "OK",
+      "detail": "episode halted",
+      "sim_time": 78.0600000001907,
+      "state": "ABORTED"
+    }
+  ],
+  "cuts_log": [],
+  "cuts_started": 1,
+  "video": null,
+  "task_seconds": 78.0600000001907
+}
