@@ -117,8 +117,11 @@ separated. When verify says NOT separated only because a number is just below it
 along most of the line, verifying once more (verify is allowed again in RETRACTED) can be better than a re-cut pass,
 which may cut a thin strip off a nearly separated face. When choosing the next cut_position, compare where earlier
 cuts actually went (executed_frac / observed_gap_frac) and the piece sizes with the instruction, and place the next line
-so that the resulting pieces match what the instruction asks for. If the estimates are missing or inconsistent, fall
-back to the plain rules above."""
+so that the resulting pieces match what the instruction asks for. Note on align with cut_position=null: the default line
+goes through the centre of ALL meat visible at the latest observe, including pieces already cut off by earlier cuts; it
+is the middle of the whole piece only before any cut. For a line in the middle of a remaining piece (or anywhere else),
+give cut_position as a fraction of the whole meat length (e.g. the middle of the part left of a cut at fraction f is
+f/2). If the estimates are missing or inconsistent, fall back to the plain rules above."""
 
 R2_VERIFY_KEYS=('follow_ratio','segment_follow_ratios','min_kerf_m','segment_kerf_m','pad_dy_m','marker_dy_m','segment_shift_m')
 
