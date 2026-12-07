@@ -39,6 +39,7 @@ episode was ~2.3 s faster and released before the bump. Retry-after-disturbance 
 holdout 47229 for both probes), not fixed for round 2. Held-out A1 runs 47228-31: 3/4 both probes.
 
 Default path (`scripts/v3_calib_default_check.py --video`, train_overrides(40100)): master identical: true
-(reference reproduced); integrate identical: false, success true, same skill sequence. Changed by A1 (verify
-drags 20 mm) and A4 (lateral tracking frozen after 4 mm embed; the knife reference differs during the cut).
+(reference reproduced); integrate identical: false, success true, same skill sequence. A1 changes the default
+path for certain (verify drags 20 mm); A4 changes the in-cut lateral reference once the blade is embedded
+(not separated from A1 in this single check).
 A2 acts only on parameterised lines / next-cut observes and A3 only on I3, neither on the default path.
