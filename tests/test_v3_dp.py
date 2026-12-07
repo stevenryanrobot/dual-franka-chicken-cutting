@@ -75,7 +75,9 @@ def test_horizon_indices():
 
 def test_variants_only_standard_knobs():
     from dualcut.v3.dp import variants as V
-    allowed={'obs_h','img_h','pred_h','act_h','low_index','low_noise','color_jitter','down_dims','lr','warmup','iters','batch'}
+    # 'min_iters' (v4 P2): training-length knob of the convergence rule, like 'iters' - a fine-tune that starts from a
+    # converged checkpoint needs no 20k-iteration warm-up of the rule (evidence/v4/dp/VARIANTS.md); not an execution rule
+    allowed={'obs_h','img_h','pred_h','act_h','low_index','low_noise','color_jitter','down_dims','lr','warmup','iters','batch','min_iters'}
     for name,v in V.VARIANTS.items():
         assert set(v)<=allowed,(name,set(v)-allowed)
         for m in ('state','image'):
