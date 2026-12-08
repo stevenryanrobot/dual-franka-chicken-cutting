@@ -201,6 +201,7 @@ def generate_comparison_report(
         ("gpt-6-astra (all-30)", formal_s3 / "AG", set(range(72110, 72320))),
     ]
 
+    all30_seeds = set(range(72110, 72120)) | set(range(72210, 72220)) | set(range(72310, 72320))
     for extra_dir in sorted(extra_root.glob("gemini_*")):
         s3_ag = extra_dir / "S3" / "AG"
         if not s3_ag.is_dir():
@@ -209,7 +210,9 @@ def generate_comparison_report(
         seeds_present = {json.loads(p.read_text())["seed"] for p in all_rows}
         if matched_seeds.issubset(seeds_present):
             sources.append((f"{extra_dir.name} (matched-9)", s3_ag, matched_seeds))
-        if len(seeds_present) > len(matched_seeds) or not matched_seeds.issubset(seeds_present):
+        if all30_seeds.issubset(seeds_present):
+            sources.append((f"{extra_dir.name} (all-30)", s3_ag, all30_seeds))
+        elif len(seeds_present) > len(matched_seeds) or not matched_seeds.issubset(seeds_present):
             sources.append((f"{extra_dir.name} (n={len(seeds_present)})", s3_ag, seeds_present))
 
     stats_list: list[dict[str, Any]] = []
@@ -275,16 +278,26 @@ def generate_comparison_report(
                 "k": k_ok,
                 "n": n,
                 "rate": k_ok / n if n else 0.0,
+                "usd_tot": usd_tot,
                 "usd_per_ep": (usd_tot / n) if (n and usd_tot > 0) else 0.0,
                 "med_err_i12": float(med_i12) if med_i12 != "–" else 0.0,
+                "by_i": {
+                    "I1": _by_i("I1_three_pieces"),
+                    "I2": _by_i("I2_cut_at_third"),
+                    "I3": _by_i("I3_trim_tip_then_halve"),
+                },
+                "ill": ill,
             }
         )
 
-    lines.extend(["", "## 2. Per-Seed Outcomes (Matched 9 Seeds: `72110..72312`)", "", "| Instruction | Seed | SM | DP-state | gpt-6-astra | Gemini runs |", "|---|---|---|---|---|---|"])
     gemini_dirs = [(d.name, d / "S3" / "AG") for d in sorted(extra_root.glob("gemini_*")) if (d / "S3" / "AG").is_dir()]
+    has_all30 = any("(all-30)" in s["label"] and "gemini_" in s["label"] for s in stats_list)
+    seed_span = 10 if has_all30 else 3
+    seed_desc = "All 30 Seeds: `72110..72319`" if has_all30 else "Matched 9 Seeds: `72110..72312`"
+    lines.extend(["", f"## 2. Per-Seed Outcomes ({seed_desc})", "", "| Instruction | Seed | SM | DP-state | gpt-6-astra | Gemini runs |", "|---|---|---|---|---|---|"])
     seed_matrix: list[tuple[str, int, dict[str, str]]] = []
     for iid, s0 in [("I1_three_pieces", 72110), ("I2_cut_at_third", 72210), ("I3_trim_tip_then_halve", 72310)]:
-        for s in range(s0, s0 + 3):
+        for s in range(s0, s0 + seed_span):
             def _st(pth: Path) -> str:
                 if not pth.is_file():
                     return "–"
@@ -300,26 +313,32 @@ def generate_comparison_report(
             lines.append(f"| {iid} | `{s}` | {sm_s} | {dps_s} | {gpt_s} | {' ; '.join(g_parts) or '–'} |")
             seed_matrix.append((iid, s, {"SM": sm_s, "DP-state": dps_s, "DP-image": dpi_s, "gpt-6-astra": gpt_s, **g_map}))
 
-    lines.extend(
-        [
-            "",
-            "## 3. Tier Takeaways & Failure Modes",
-            "",
-            "- **Equal headline success (6/9 = 67% each) across all three LLM tiers, vs 0/9 SM, 1/9 DP-state, 0/9 DP-image**, spanning a ~25x per-episode cost spread (`$0.010` Flash-Lite -> `$0.088` Hydrogen medium -> `$0.254` GPT-6-Astra).",
-            "- **`gemini-3.5-flash-lite` (fast / non-thinking):** Clean **6/6** on `I1` + `I2` (`cut_position` 0.33/0.67 and 0.3333), **0/3** on `I3` where all three attempts aligned at `0.25` (thick left end) instead of inferring the thin right end (`0.75`) from `meat_geometry` thickness, triggering alignment collisions (`PAUSED -> abort`). Also logged 5 rejected FSM skips (`OBSERVED -> align`) recovered cleanly by the validator.",
-            "- **`gemini-4-hydrogen` (`thinking_level=\"medium\"`):** **0** illegal FSM choices, solved the `I3` thin-end thickness inference on **3/3** seeds (`0.75` then `0.377`–`0.380`), achieving `3/3` valid piece separation on `I3` (`1/3` within the 8.0 mm cut-position tolerance; `72310` and `72312` finished `cut_2` at `8.94 mm` and `8.83 mm`, `<1 mm` outside tolerance).",
-            "- **`gpt-6-astra` (Round-2 frontier baseline):** **0** illegal transitions and **2/3** on `I3` (`72310` cut 2 at `0.383` gave `0.82 mm` error vs `72312` hitting a frozen `vision_probe` `IndexError`), while losing 1 `I1` (`72110`) and 1 `I2` (`72211`) seed after 3 failed verify retries (`$0.47/ep`).",
-        ]
-    )
+    by_lbl = {s["label"]: s for s in stats_list}
+    lines.extend(["", "## 3. Tier Takeaways & Failure Modes", ""])
+    if has_all30:
+        fl = by_lbl.get("gemini_3.5_flash_lite (all-30)")
+        hy = by_lbl.get("gemini_4_hydrogen_medium (all-30)")
+        gp = by_lbl.get("gpt-6-astra (all-30)")
+        if fl and hy and gp:
+            lines.extend(
+                [
+                    f"- **Full-suite `S3` separation (`n=30`):** `gemini-4-hydrogen` (`medium`) achieves the highest overall success at **{hy['k']}/{hy['n']} ({100*hy['rate']:.1f}%)** for **${hy['usd_tot']:.2f}** (`${hy['usd_per_ep']:.3f}/ep`), vs **`gpt-6-astra` {gp['k']}/{gp['n']} ({100*gp['rate']:.1f}%)** at **${gp['usd_tot']:.2f}** (`${gp['usd_per_ep']:.3f}/ep`, ~2.9x costlier), vs **`gemini-3.5-flash-lite` {fl['k']}/{fl['n']} ({100*fl['rate']:.1f}%)** at **${fl['usd_tot']:.2f}** (`${fl['usd_per_ep']:.3f}/ep`, ~18.5x cheaper than GPT-6-Astra). Non-agentic baselines scored 0/9 (`SM`, `DP-image`) and 1/9 (`DP-state`) on `matched-9`.",
+                    f"- **`gemini-3.5-flash-lite` (fast / non-thinking):** Strong on explicit fractions (**{fl['by_i']['I1']}** `I1`, **{fl['by_i']['I2']}** `I2`), but **{fl['by_i']['I3']}** on `I3` (trimmed-tip + halve): 9/10 aligned at `0.25` (thick left end) instead of inferring the thin right end (`0.75`), colliding during alignment (`PLAN_FAILED`); the 10th (`72315`) corrected `0.75` after a `stabilize` rejection, then passed `cut_position=null` for cut #2 (`9.9 mm` off). Logged {fl['ill']} rejected FSM transitions recovered cleanly.",
+                    f"- **`gemini-4-hydrogen` (`thinking_level=\"medium\"`):** **0** illegal transitions and **0** tool/runtime crashes; **{hy['by_i']['I1']}** `I1`, **{hy['by_i']['I2']}** `I2`, **{hy['by_i']['I3']}** `I3`, using explicit chain-of-thought over `meat_geometry` thickness and `perception_r2` piece fractions (`0.75` then `~0.38`). Five `I1`/`I3` misses were minor placement tolerance overruns (`EVAL_FAILED_AFTER_METHOD_COMPLETE`, typically ~`8.5–12 mm` vs `8.0 mm` tol) and one `I2` seed (`72211`) exited via `RELEASED_UNVERIFIED`.",
+                    f"- **`gpt-6-astra` (Round-2 frontier baseline):** **{gp['by_i']['I1']}** `I1`, **{gp['by_i']['I2']}** `I2`, **{gp['by_i']['I3']}** `I3` (**0** illegal choices), losing `72110` and `72211` to verify aborts and `72312` to an uncaught frozen `vision_probe` `IndexError`.",
+                ]
+            )
+    else:
+        lines.append("- Compare `matched-9` rows above; run `--seeds-mode all30` to unlock full 30-seed tier statistics.")
 
     out_md.parent.mkdir(parents=True, exist_ok=True)
     out_md.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    # Crisp 2-panel PIL figure: Top = Success & Unit Cost bars; Bottom = Per-Seed Instruction Matrix
+    # Crisp 2-panel PIL figure: Top = Headline Bars (all-30 LLMs + matched-9 baselines); Bottom = Seed Matrix
     try:
         from PIL import Image, ImageDraw, ImageFont
 
-        W, H = 1400, 770
+        W, H = 1480, 770 if not has_all30 else 660
         img = Image.new("RGB", (W, H), (246, 248, 252))
         draw = ImageDraw.Draw(img)
         bold_p = "/usr/share/fonts/truetype/ubuntu/Ubuntu-B.ttf"
@@ -327,75 +346,94 @@ def generate_comparison_report(
         f_title = ImageFont.truetype(bold_p, 24) if Path(bold_p).is_file() else ImageFont.load_default()
         f_sub = ImageFont.truetype(reg_p, 15) if Path(reg_p).is_file() else ImageFont.load_default()
         f_bold = ImageFont.truetype(bold_p, 16) if Path(bold_p).is_file() else ImageFont.load_default()
-        f_cell = ImageFont.truetype(bold_p, 13) if Path(bold_p).is_file() else ImageFont.load_default()
+        f_cell = ImageFont.truetype(bold_p, 12 if has_all30 else 13) if Path(bold_p).is_file() else ImageFont.load_default()
 
+        subtitle = (
+            "MuJoCo Tetrahedral Fillet + Force Admittance + RGB-D Vision Probe (All 30 Formal S3 Seeds: 72110..72319; Baselines on Matched-9)"
+            if has_all30
+            else "MuJoCo Tetrahedral Fillet + Force Admittance + RGB-D Vision Probe (9 Matched Round-2 Seeds: 72110..72312)"
+        )
         draw.rectangle([0, 0, W, 68], fill=(20, 26, 36))
         draw.text((24, 12), "Dual-Franka Chicken Cutting S3: 3-Tier LLM Planner vs Baselines", fill=(255, 255, 255), font=f_title)
-        draw.text((24, 42), "MuJoCo Tetrahedral Fillet + Force Admittance + RGB-D Vision Probe (9 Matched Round-2 Seeds: 72110..72312)", fill=(160, 174, 192), font=f_sub)
+        draw.text((24, 42), subtitle, fill=(160, 174, 192), font=f_sub)
 
-        matched_stats = [st for st in stats_list if "(all-30)" not in st["label"]]
+        if has_all30:
+            bar_stats = [
+                st for st in stats_list
+                if st["label"] in ("SM (Fixed State Machine)", "DP-state", "DP-image")
+                or "(all-30)" in st["label"]
+            ]
+        else:
+            bar_stats = [st for st in stats_list if "(all-30)" not in st["label"]]
+
         draw.text((24, 82), "A. Headline Success Rate, I1+I2 Error & Episode API Cost", fill=(15, 23, 42), font=f_bold)
         y = 112
-        for st in matched_stats:
+        for st in bar_stats:
             lbl = st["label"]
             rate = st["rate"]
             col = (14, 116, 144) if "gpt-6-astra" in lbl else ((9, 146, 104) if "hydrogen" in lbl else ((217, 119, 6) if "flash_lite" in lbl else (100, 116, 139)))
             draw.text((26, y + 6), lbl, fill=(30, 41, 59), font=f_bold)
-            bx0, max_bw = 360, 560
+            bx0, max_bw = 380, 560
             draw.rectangle([bx0, y, bx0 + max_bw, y + 30], fill=(226, 232, 240))
             bw = max(8, int(round(rate * max_bw)))
             draw.rectangle([bx0, y, bx0 + bw, y + 30], fill=col)
             cost_note = f"${st['usd_per_ep']:.3f}/ep" if st["usd_per_ep"] > 0 else "$0 (local)"
             err_note = f" | I1+I2 err={st['med_err_i12']:.1f} mm" if st["med_err_i12"] > 0 else ""
             draw.text((bx0 + max_bw + 16, y + 6), f"{st['k']}/{st['n']} ({100*rate:.0f}%){err_note} | {cost_note}", fill=(30, 41, 59), font=f_bold)
-            y += 46
+            y += 44
 
-        # Panel B: Per-Seed Matrix across I1, I2, I3
-        y_b = y + 18
+        y_b = y + 14
         draw.line([(24, y_b), (W - 24, y_b)], fill=(203, 213, 225), width=2)
-        draw.text((24, y_b + 12), "B. Per-Seed Breakdown Across Instructions (Green=PASS, Amber=EVAL_FAIL >8mm, Red=Abort/Plan/Error)", fill=(15, 23, 42), font=f_bold)
+        b_hdr = (
+            "B. All 30 S3 Seeds Across I1 (72110-19), I2 (72210-19), I3 (72310-19)  [Green=PASS, Amber=EVAL >8mm, Red=Plan/Abort/Err]"
+            if has_all30
+            else "B. Per-Seed Breakdown Across Instructions (Green=PASS, Amber=EVAL_FAIL >8mm, Red=Abort/Plan/Error)"
+        )
+        draw.text((24, y_b + 12), b_hdr, fill=(15, 23, 42), font=f_bold)
 
-        col_specs = [
-            ("SM", "SM"),
-            ("DP-state", "DP-state"),
-            ("DP-image", "DP-image"),
-            ("gpt-6-astra", "gpt-6-astra"),
-        ] + [(gname, gname.replace("gemini_", "gem-")) for gname, _ in gemini_dirs]
+        col_specs = (
+            [("gpt-6-astra", "gpt-6-astra")] + [(gname, gname.replace("gemini_", "gem-")) for gname, _ in gemini_dirs]
+            if has_all30
+            else [("SM", "SM"), ("DP-state", "DP-state"), ("DP-image", "DP-image"), ("gpt-6-astra", "gpt-6-astra")] + [(gname, gname.replace("gemini_", "gem-")) for gname, _ in gemini_dirs]
+        )
 
         x0 = 260
-        cw = int((W - x0 - 28) / max(1, len(seed_matrix)))
-        hy = y_b + 46
+        cw = int((W - x0 - 24) / max(1, len(seed_matrix)))
+        hy = y_b + 44
         for idx, (iid, s, _) in enumerate(seed_matrix):
             cx = x0 + idx * cw
             short_i = iid.split("_")[0]
-            draw.text((cx + 8, hy), f"{short_i}", fill=(71, 85, 105), font=f_cell)
-            draw.text((cx + 8, hy + 16), f"{s}", fill=(15, 23, 42), font=f_bold)
+            if not has_all30 or s % 10 == 0:
+                draw.text((cx + 2, hy), f"{short_i}", fill=(15, 23, 42), font=f_cell)
+            draw.text((cx + 2, hy + 16), f"{s % 100:02d}" if has_all30 else f"{s}", fill=(51, 65, 85), font=f_cell)
+            if has_all30 and idx in (10, 20):
+                draw.line([(cx - 2, hy), (cx - 2, hy + 42 + len(col_specs) * 36)], fill=(148, 163, 184), width=2)
 
-        ry = hy + 44
+        ry = hy + 38
         for key, disp in col_specs:
             draw.text((26, ry + 7), disp, fill=(30, 41, 59), font=f_bold)
             for idx, (_, _, mdict) in enumerate(seed_matrix):
                 st_str = mdict.get(key, "–")
-                cx = x0 + idx * cw + 4
+                cx = x0 + idx * cw + 2
                 if st_str == "PASS":
-                    fill_c, txt_c, short_s = (22, 163, 74), (255, 255, 255), "PASS"
+                    fill_c, txt_c, short_s = (22, 163, 74), (255, 255, 255), "OK" if has_all30 else "PASS"
                 elif "EVAL_FAILED" in st_str:
-                    fill_c, txt_c, short_s = (245, 158, 11), (15, 23, 42), "EVAL"
+                    fill_c, txt_c, short_s = (245, 158, 11), (15, 23, 42), "EV" if has_all30 else "EVAL"
                 elif "RELEASED" in st_str:
-                    fill_c, txt_c, short_s = (234, 88, 12), (255, 255, 255), "REL"
+                    fill_c, txt_c, short_s = (234, 88, 12), (255, 255, 255), "RL" if has_all30 else "REL"
                 elif "PLAN_FAILED" in st_str:
-                    fill_c, txt_c, short_s = (220, 38, 38), (255, 255, 255), "PLAN"
+                    fill_c, txt_c, short_s = (220, 38, 38), (255, 255, 255), "PL" if has_all30 else "PLAN"
                 elif "ABORT" in st_str:
-                    fill_c, txt_c, short_s = (185, 28, 28), (255, 255, 255), "ABORT"
+                    fill_c, txt_c, short_s = (185, 28, 28), (255, 255, 255), "AB" if has_all30 else "ABORT"
                 elif "IndexError" in st_str:
-                    fill_c, txt_c, short_s = (153, 27, 27), (255, 255, 255), "ERR"
+                    fill_c, txt_c, short_s = (153, 27, 27), (255, 255, 255), "ER" if has_all30 else "ERR"
                 elif st_str == "–":
                     fill_c, txt_c, short_s = (203, 213, 225), (71, 85, 105), "–"
                 else:
-                    fill_c, txt_c, short_s = (220, 38, 38), (255, 255, 255), "FAIL"
-                draw.rectangle([cx, ry + 2, cx + cw - 10, ry + 30], fill=fill_c)
-                draw.text((cx + 12, ry + 8), short_s, fill=txt_c, font=f_cell)
-            ry += 38
+                    fill_c, txt_c, short_s = (220, 38, 38), (255, 255, 255), "FL" if has_all30 else "FAIL"
+                draw.rectangle([cx, ry + 2, cx + cw - 5, ry + 28], fill=fill_c)
+                draw.text((cx + (7 if has_all30 else 12), ry + 7), short_s, fill=txt_c, font=f_cell)
+            ry += 36
 
         img.save(out_png)
     except Exception:
