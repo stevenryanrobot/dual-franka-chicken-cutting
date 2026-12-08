@@ -181,9 +181,16 @@ def _median_iqr(vals: list[float]) -> str:
     return f"{med:.2f}"
 
 
-def generate_comparison_report(out_md: Path, out_png: Path) -> None:
+def generate_comparison_report(
+    out_md: Path,
+    out_png: Path,
+    *,
+    formal_s3: Path | None = None,
+    extra_root: Path | None = None,
+) -> None:
     """Compare SM, DP, GPT-6-Astra, Gemini-4-Hydrogen (medium), and Gemini-3.5-Flash-Lite on matched S3 seeds."""
-    formal_s3 = REPO / "evidence/v4/formal/S3"
+    formal_s3 = formal_s3 or (REPO / "evidence/v4/formal/S3")
+    extra_root = extra_root or DEFAULT_RUNS_ROOT
     matched_seeds = {72110, 72111, 72112, 72210, 72211, 72212, 72310, 72311, 72312}
 
     sources: list[tuple[str, Path, set[int]]] = [
@@ -194,7 +201,7 @@ def generate_comparison_report(out_md: Path, out_png: Path) -> None:
         ("gpt-6-astra (all-30)", formal_s3 / "AG", set(range(72110, 72320))),
     ]
 
-    for extra_dir in sorted(DEFAULT_RUNS_ROOT.glob("gemini_*")):
+    for extra_dir in sorted(extra_root.glob("gemini_*")):
         s3_ag = extra_dir / "S3" / "AG"
         if not s3_ag.is_dir():
             continue
@@ -215,8 +222,8 @@ def generate_comparison_report(out_md: Path, out_png: Path) -> None:
         "",
         "## 1. Overall & Per-Instruction Success",
         "",
-        "| Method / Model | Total Success | Wilson 95% CI | I1 (3 pcs) | I2 (1/3) | I3 (trim+halve) | Median Err (mm) | Illegal | Calls/ep (med) | Thought Tok | Total Cost (USD) |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| Method / Model | Total Success | Wilson 95% CI | I1 (3 pcs) | I2 (1/3) | I3 (trim+halve) | All-Cut Med Err (mm) | I1+I2 Med Err (mm) | Illegal | Calls (med) | Planner API Lat (med s/ep) | Thought Tok | Total Cost (USD) |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
 
     for label, root, sfilter in sources:
@@ -239,18 +246,28 @@ def generate_comparison_report(out_md: Path, out_png: Path) -> None:
             for c in (r.get("eval", {}).get("cuts") or [])
             if isinstance(c.get("error_m"), (int, float))
         ]
+        errs_i12_mm = [
+            c["error_m"] * 1000.0
+            for r in rows
+            if r.get("instruction_id") in ("I1_three_pieces", "I2_cut_at_third")
+            for c in (r.get("eval", {}).get("cuts") or [])
+            if isinstance(c.get("error_m"), (int, float))
+        ]
         ill = sum(int((r.get("gpt") or {}).get("illegal_choices") or 0) for r in rows)
         calls_list = [float((r.get("gpt") or {}).get("calls") or 0) for r in rows if r.get("gpt")]
+        lat_list = [float((r.get("gpt") or {}).get("latency_s_total") or 0) for r in rows if r.get("gpt")]
         thought_tot = sum(int((r.get("gpt") or {}).get("thought_tokens") or 0) for r in rows)
         usd_tot = sum(float((r.get("gpt") or {}).get("cost_usd_est") or 0.0) for r in rows)
         med_calls = _median_iqr(calls_list) if calls_list else "–"
+        med_lat = _median_iqr(lat_list) if lat_list else "–"
         usd_str = f"${usd_tot:.4f}" if any((r.get("gpt") or {}).get("cost_usd_est") is not None for r in rows) else "–"
-        med_err = _median_iqr(errs_mm)
+        med_err = f"{_median_iqr(errs_mm)} (n={len(errs_mm)})" if errs_mm else "–"
+        med_i12 = _median_iqr(errs_i12_mm) if errs_i12_mm else "–"
 
         lines.append(
             f"| {label} | **{k_ok}/{n}** ({100*k_ok/n:.0f}%) | [{ci_lo}%, {ci_hi}%] | "
             f"{_by_i('I1_three_pieces')} | {_by_i('I2_cut_at_third')} | {_by_i('I3_trim_tip_then_halve')} | "
-            f"{med_err} | {ill} | {med_calls} | {thought_tot:,} | {usd_str} |"
+            f"{med_err} | {med_i12} | {ill} | {med_calls} | {med_lat} | {thought_tot:,} | {usd_str} |"
         )
         stats_list.append(
             {
@@ -259,12 +276,13 @@ def generate_comparison_report(out_md: Path, out_png: Path) -> None:
                 "n": n,
                 "rate": k_ok / n if n else 0.0,
                 "usd_per_ep": (usd_tot / n) if (n and usd_tot > 0) else 0.0,
-                "med_err": float(med_err) if med_err != "–" else 0.0,
+                "med_err_i12": float(med_i12) if med_i12 != "–" else 0.0,
             }
         )
 
     lines.extend(["", "## 2. Per-Seed Outcomes (Matched 9 Seeds: `72110..72312`)", "", "| Instruction | Seed | SM | DP-state | gpt-6-astra | Gemini runs |", "|---|---|---|---|---|---|"])
-    gemini_dirs = [(d.name, d / "S3" / "AG") for d in sorted(DEFAULT_RUNS_ROOT.glob("gemini_*")) if (d / "S3" / "AG").is_dir()]
+    gemini_dirs = [(d.name, d / "S3" / "AG") for d in sorted(extra_root.glob("gemini_*")) if (d / "S3" / "AG").is_dir()]
+    seed_matrix: list[tuple[str, int, dict[str, str]]] = []
     for iid, s0 in [("I1_three_pieces", 72110), ("I2_cut_at_third", 72210), ("I3_trim_tip_then_halve", 72310)]:
         for s in range(s0, s0 + 3):
             def _st(pth: Path) -> str:
@@ -275,45 +293,110 @@ def generate_comparison_report(out_md: Path, out_png: Path) -> None:
 
             sm_s = _st(formal_s3 / "SM" / iid / f"seed_{s}" / "result.json")
             dps_s = _st(formal_s3 / "DPstate" / iid / f"seed_{s}" / "result.json")
+            dpi_s = _st(formal_s3 / "DPimage" / iid / f"seed_{s}" / "result.json")
             gpt_s = _st(formal_s3 / "AG" / iid / f"seed_{s}" / "result.json")
-            g_parts = [f"{gname.replace('gemini_', '')}: {_st(gpath / iid / f'seed_{s}' / 'result.json')}" for gname, gpath in gemini_dirs]
+            g_map = {gname: _st(gpath / iid / f"seed_{s}" / "result.json") for gname, gpath in gemini_dirs}
+            g_parts = [f"{gname.replace('gemini_', '')}: {st}" for gname, st in g_map.items()]
             lines.append(f"| {iid} | `{s}` | {sm_s} | {dps_s} | {gpt_s} | {' ; '.join(g_parts) or '–'} |")
+            seed_matrix.append((iid, s, {"SM": sm_s, "DP-state": dps_s, "DP-image": dpi_s, "gpt-6-astra": gpt_s, **g_map}))
+
+    lines.extend(
+        [
+            "",
+            "## 3. Tier Takeaways & Failure Modes",
+            "",
+            "- **Equal headline success (6/9 = 67% each) across all three LLM tiers, vs 0/9 SM, 1/9 DP-state, 0/9 DP-image**, spanning a ~25x per-episode cost spread (`$0.010` Flash-Lite -> `$0.088` Hydrogen medium -> `$0.254` GPT-6-Astra).",
+            "- **`gemini-3.5-flash-lite` (fast / non-thinking):** Clean **6/6** on `I1` + `I2` (`cut_position` 0.33/0.67 and 0.3333), **0/3** on `I3` where all three attempts aligned at `0.25` (thick left end) instead of inferring the thin right end (`0.75`) from `meat_geometry` thickness, triggering alignment collisions (`PAUSED -> abort`). Also logged 5 rejected FSM skips (`OBSERVED -> align`) recovered cleanly by the validator.",
+            "- **`gemini-4-hydrogen` (`thinking_level=\"medium\"`):** **0** illegal FSM choices, solved the `I3` thin-end thickness inference on **3/3** seeds (`0.75` then `0.377`–`0.380`), achieving `3/3` valid piece separation on `I3` (`1/3` within the 8.0 mm cut-position tolerance; `72310` and `72312` finished `cut_2` at `8.94 mm` and `8.83 mm`, `<1 mm` outside tolerance).",
+            "- **`gpt-6-astra` (Round-2 frontier baseline):** **0** illegal transitions and **2/3** on `I3` (`72310` cut 2 at `0.383` gave `0.82 mm` error vs `72312` hitting a frozen `vision_probe` `IndexError`), while losing 1 `I1` (`72110`) and 1 `I2` (`72211`) seed after 3 failed verify retries (`$0.47/ep`).",
+        ]
+    )
 
     out_md.parent.mkdir(parents=True, exist_ok=True)
     out_md.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
-    # Crisp matplotlib / PIL comparison chart
+    # Crisp 2-panel PIL figure: Top = Success & Unit Cost bars; Bottom = Per-Seed Instruction Matrix
     try:
         from PIL import Image, ImageDraw, ImageFont
 
-        W, H = 1400, 760
-        img = Image.new("RGB", (W, H), (244, 246, 250))
+        W, H = 1400, 770
+        img = Image.new("RGB", (W, H), (246, 248, 252))
         draw = ImageDraw.Draw(img)
         bold_p = "/usr/share/fonts/truetype/ubuntu/Ubuntu-B.ttf"
         reg_p = "/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf"
         f_title = ImageFont.truetype(bold_p, 24) if Path(bold_p).is_file() else ImageFont.load_default()
-        f_body = ImageFont.truetype(reg_p, 16) if Path(reg_p).is_file() else ImageFont.load_default()
-        f_bold = ImageFont.truetype(bold_p, 17) if Path(bold_p).is_file() else ImageFont.load_default()
+        f_sub = ImageFont.truetype(reg_p, 15) if Path(reg_p).is_file() else ImageFont.load_default()
+        f_bold = ImageFont.truetype(bold_p, 16) if Path(bold_p).is_file() else ImageFont.load_default()
+        f_cell = ImageFont.truetype(bold_p, 13) if Path(bold_p).is_file() else ImageFont.load_default()
 
-        draw.rectangle([0, 0, W, 68], fill=(22, 28, 38))
-        draw.text((22, 12), "Dual-Franka Chicken Cutting S3: 3-Tier LLM Planner vs Baselines", fill=(255, 255, 255), font=f_title)
-        draw.text((22, 42), "MuJoCo Tetrahedral Fillet + Force Admittance + RGB-D Vision Probe (Matched Formal Seeds)", fill=(160, 174, 192), font=f_body)
+        draw.rectangle([0, 0, W, 68], fill=(20, 26, 36))
+        draw.text((24, 12), "Dual-Franka Chicken Cutting S3: 3-Tier LLM Planner vs Baselines", fill=(255, 255, 255), font=f_title)
+        draw.text((24, 42), "MuJoCo Tetrahedral Fillet + Force Admittance + RGB-D Vision Probe (9 Matched Round-2 Seeds: 72110..72312)", fill=(160, 174, 192), font=f_sub)
 
         matched_stats = [st for st in stats_list if "(all-30)" not in st["label"]]
-        y = 104
+        draw.text((24, 82), "A. Headline Success Rate, I1+I2 Error & Episode API Cost", fill=(15, 23, 42), font=f_bold)
+        y = 112
         for st in matched_stats:
             lbl = st["label"]
             rate = st["rate"]
             col = (14, 116, 144) if "gpt-6-astra" in lbl else ((9, 146, 104) if "hydrogen" in lbl else ((217, 119, 6) if "flash_lite" in lbl else (100, 116, 139)))
-            draw.text((26, y + 8), lbl, fill=(30, 41, 59), font=f_bold)
-            bx0 = 360
-            max_bw = 620
-            draw.rectangle([bx0, y, bx0 + max_bw, y + 36], fill=(226, 232, 240))
+            draw.text((26, y + 6), lbl, fill=(30, 41, 59), font=f_bold)
+            bx0, max_bw = 360, 560
+            draw.rectangle([bx0, y, bx0 + max_bw, y + 30], fill=(226, 232, 240))
             bw = max(8, int(round(rate * max_bw)))
-            draw.rectangle([bx0, y, bx0 + bw, y + 36], fill=col)
-            cost_note = f"  |  ${st['usd_per_ep']:.3f}/ep" if st["usd_per_ep"] > 0 else "  |  $0 (local)"
-            draw.text((bx0 + max_bw + 16, y + 8), f"{st['k']}/{st['n']} ({100*rate:.0f}%)  |  err={st['med_err']:.1f} mm{cost_note}", fill=(30, 41, 59), font=f_bold)
-            y += 66
+            draw.rectangle([bx0, y, bx0 + bw, y + 30], fill=col)
+            cost_note = f"${st['usd_per_ep']:.3f}/ep" if st["usd_per_ep"] > 0 else "$0 (local)"
+            err_note = f" | I1+I2 err={st['med_err_i12']:.1f} mm" if st["med_err_i12"] > 0 else ""
+            draw.text((bx0 + max_bw + 16, y + 6), f"{st['k']}/{st['n']} ({100*rate:.0f}%){err_note} | {cost_note}", fill=(30, 41, 59), font=f_bold)
+            y += 46
+
+        # Panel B: Per-Seed Matrix across I1, I2, I3
+        y_b = y + 18
+        draw.line([(24, y_b), (W - 24, y_b)], fill=(203, 213, 225), width=2)
+        draw.text((24, y_b + 12), "B. Per-Seed Breakdown Across Instructions (Green=PASS, Amber=EVAL_FAIL >8mm, Red=Abort/Plan/Error)", fill=(15, 23, 42), font=f_bold)
+
+        col_specs = [
+            ("SM", "SM"),
+            ("DP-state", "DP-state"),
+            ("DP-image", "DP-image"),
+            ("gpt-6-astra", "gpt-6-astra"),
+        ] + [(gname, gname.replace("gemini_", "gem-")) for gname, _ in gemini_dirs]
+
+        x0 = 260
+        cw = int((W - x0 - 28) / max(1, len(seed_matrix)))
+        hy = y_b + 46
+        for idx, (iid, s, _) in enumerate(seed_matrix):
+            cx = x0 + idx * cw
+            short_i = iid.split("_")[0]
+            draw.text((cx + 8, hy), f"{short_i}", fill=(71, 85, 105), font=f_cell)
+            draw.text((cx + 8, hy + 16), f"{s}", fill=(15, 23, 42), font=f_bold)
+
+        ry = hy + 44
+        for key, disp in col_specs:
+            draw.text((26, ry + 7), disp, fill=(30, 41, 59), font=f_bold)
+            for idx, (_, _, mdict) in enumerate(seed_matrix):
+                st_str = mdict.get(key, "–")
+                cx = x0 + idx * cw + 4
+                if st_str == "PASS":
+                    fill_c, txt_c, short_s = (22, 163, 74), (255, 255, 255), "PASS"
+                elif "EVAL_FAILED" in st_str:
+                    fill_c, txt_c, short_s = (245, 158, 11), (15, 23, 42), "EVAL"
+                elif "RELEASED" in st_str:
+                    fill_c, txt_c, short_s = (234, 88, 12), (255, 255, 255), "REL"
+                elif "PLAN_FAILED" in st_str:
+                    fill_c, txt_c, short_s = (220, 38, 38), (255, 255, 255), "PLAN"
+                elif "ABORT" in st_str:
+                    fill_c, txt_c, short_s = (185, 28, 28), (255, 255, 255), "ABORT"
+                elif "IndexError" in st_str:
+                    fill_c, txt_c, short_s = (153, 27, 27), (255, 255, 255), "ERR"
+                elif st_str == "–":
+                    fill_c, txt_c, short_s = (203, 213, 225), (71, 85, 105), "–"
+                else:
+                    fill_c, txt_c, short_s = (220, 38, 38), (255, 255, 255), "FAIL"
+                draw.rectangle([cx, ry + 2, cx + cw - 10, ry + 30], fill=fill_c)
+                draw.text((cx + 12, ry + 8), short_s, fill=txt_c, font=f_cell)
+            ry += 38
+
         img.save(out_png)
     except Exception:
         pass

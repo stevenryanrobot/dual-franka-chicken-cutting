@@ -1,0 +1,188 @@
+{
+  "method": "AG_GEMINI",
+  "planner": "gemini",
+  "suite": "S3",
+  "scenario_kind": "I3_trim_tip_then_halve",
+  "instruction_id": "I3_trim_tip_then_halve",
+  "goal": "先把薄的那头修掉（从薄的一端切掉全长的 1/4），再把剩下的部分从长度正中间切成两段",
+  "seed": 72310,
+  "overrides": {
+    "seed": 72310,
+    "position_jitter": 0.01,
+    "yaw_jitter": 0.15,
+    "knife_contact_always": 1,
+    "fl_mesh": "fillet_v1",
+    "fl_scale_x": 0.9985880871079176,
+    "fl_scale_y": 1.0999506491886861,
+    "fl_scale_z": 1.119888693848205,
+    "tissue_friction": 0.9696530092897514,
+    "fl_k": 21.80910111729677,
+    "max_agent_steps": 48,
+    "max_episode_time": 240.0
+  },
+  "config_sha256": "396169b6477b64a1c856dcaaca033a22422b2f669b245e19da13113e08ad2d16",
+  "git_commit": "f7bdd63fa4f3d099bc80c6cbf5df9c79abd3a0ff",
+  "vision": "rgbd",
+  "controller": "force",
+  "success": false,
+  "eval": {
+    "task": "I3_trim_tip_then_halve",
+    "success": false,
+    "graph_components": 1,
+    "mass_fractions": [
+      0.9999999999999999
+    ],
+    "valid_pieces": 1,
+    "target_pieces": 3,
+    "extra_strips": 0,
+    "cuts": [
+      {
+        "target_y_m": 0.0548515246200334,
+        "broken_links": 0,
+        "median_y_m": null,
+        "error_m": null
+      },
+      {
+        "target_y_m": -0.013207921798516556,
+        "broken_links": 0,
+        "median_y_m": null,
+        "error_m": null
+      }
+    ],
+    "cut_position_ok": false,
+    "cut_pos_tol_m": 0.008,
+    "broken_links_total": 0,
+    "graph_separated_2x15": false
+  },
+  "failure_reason": "PLAN_FAILED",
+  "error": null,
+  "method_final_state": "ABORTED",
+  "method_verified": false,
+  "verify_log": [],
+  "recover_log": [],
+  "sim_seconds": 17.260000000005125,
+  "wall_seconds": 91.03089814299892,
+  "peak_knife_force_N": 0.43714424139256647,
+  "peak_knife_force_norm_N_physics": 1.763135159516484,
+  "peak_hold_force_norm_N": 2.0177224879130717,
+  "hold_force_std_N": null,
+  "hold_force_mean_N": null,
+  "force_metrics": {
+    "peak_knife_force_norm_N_100Hz": 0.43714424139256647,
+    "contact_samples": 0
+  },
+  "recoveries": 0,
+  "skills": [
+    {
+      "skill": "observe",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 1.3136182660018676,
+      "status": "OK",
+      "detail": "localized using rgbd",
+      "sim_time": 0.4000000000000003,
+      "state": "OBSERVED",
+      "reason": "Observe the meat to plan the first cut at 1/4 length.",
+      "response_id": "v1_Chc3NE1YYTZQOUFkakR4ZElQNUtMcTBBcxIXNzRNWGE2UDlBZGpEeGRJUDVLTHEwQXM"
+    },
+    {
+      "skill": "stabilize",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 4.224444910993043,
+      "status": "OK",
+      "detail": "support force 0.53 N",
+      "sim_time": 7.679999999998463,
+      "state": "STABILIZED",
+      "reason": "Stabilize the meat before aligning the first cut.",
+      "response_id": "v1_Chc3NE1YYTZQOUFkakR4ZElQNUtMcTBBcxIXODRNWGE2UDdELW1zd2JVUHpZS1JzQW8"
+    },
+    {
+      "skill": "align",
+      "cut_position": 0.25,
+      "sim_time_start": 7.679999999998463,
+      "decision_wall_s": 1.936052262004523,
+      "status": "FAILED",
+      "detail": "PLAN_FAILED: collision ('left_arm_1', 'knife_blade', -0.003394750222323966)",
+      "sim_time": 17.260000000005125,
+      "state": "PAUSED",
+      "reason": "Align knife at 1/4 length from the left end to trim the thin end.",
+      "response_id": "v1_Chc3NE1YYTZQOUFkakR4ZElQNUtMcTBBcxIWR1lRWGE3QjEzLURLMHctTTdwX3hDQQ"
+    },
+    {
+      "skill": "abort",
+      "cut_position": null,
+      "sim_time_start": 17.260000000005125,
+      "decision_wall_s": 2.025371030002134,
+      "status": "OK",
+      "detail": "episode halted",
+      "sim_time": 17.260000000005125,
+      "state": "ABORTED",
+      "reason": "Abort due to collision during alignment.",
+      "response_id": "v1_Chc3NE1YYTZQOUFkakR4ZElQNUtMcTBBcxIXUllRWGEtV2lCOEw2eXRNUC1kYWh3UXM"
+    }
+  ],
+  "cuts_log": [],
+  "cuts_started": 1,
+  "video": {
+    "file": "/home/vagiz/Documents/chicken_cutting/data_v4/formal_videos_extra/gemini_3.5_flash_lite/S3/AG/I3_trim_tip_then_halve/seed_72310/overview.mp4",
+    "frames": 169,
+    "fps": 10,
+    "overlay": false,
+    "sha256": "88c4dbaf08e747753e00f82d5da077b4ba869de485eb2f0ef71c3de0c5b11238"
+  },
+  "trial_path": "S3/AG/I3_trim_tip_then_halve/seed_72310",
+  "test_round": 2,
+  "extra_suite_run": "gemini_3.5_flash_lite",
+  "posthoc_pre": {
+    "status": "OK",
+    "t": 0.4000000000000003,
+    "observation": {
+      "center": [
+        0.44367771088844365,
+        0.00428362340361467
+      ],
+      "surface_z": 0.1465419360597505,
+      "direction": [
+        0.9905408702936771,
+        0.13721801732223274,
+        0.0
+      ],
+      "confidence": 1.0,
+      "mode": "rgbd",
+      "timestamp": 0.4000000000000003,
+      "support_offset": 0.04,
+      "support_z": 0.14837902052695578
+    },
+    "visible_centroid_xy": [
+      0.4461810667132602,
+      0.004630409218551862
+    ],
+    "visible_points": 7487
+  },
+  "posthoc_probe": {
+    "status": "SKIPPED",
+    "vision_separated": null,
+    "reason": "task I3_trim_tip_then_halve: probe only for single-cut halves"
+  },
+  "gpt": {
+    "calls": 6,
+    "decisions_with_response": 5,
+    "input_tokens": 17189,
+    "output_tokens": 212,
+    "thought_tokens": 0,
+    "cached_tokens": 2005,
+    "latency_s_total": 8.452095082997403,
+    "illegal_choices": 1,
+    "api_errors": 1,
+    "model": "gemini-3.5-flash-lite",
+    "thinking_level": null,
+    "cost_usd_est": 0.005145349999999999,
+    "price_source": "aistudio.google.com/docs/latest-model.md + caching.md",
+    "price_verified": true,
+    "budget_warning_ge_3000": false,
+    "prompt_variant": "r2",
+    "latency_frac_of_task": 0.3287205906680402
+  },
+  "task_seconds": 25.712095083002527
+}

@@ -1,0 +1,248 @@
+{
+  "method": "AG_GEMINI",
+  "planner": "gemini",
+  "suite": "S3",
+  "scenario_kind": "I2_cut_at_third",
+  "instruction_id": "I2_cut_at_third",
+  "goal": "在离左端 1/3 处切一刀",
+  "seed": 72210,
+  "overrides": {
+    "seed": 72210,
+    "position_jitter": 0.01,
+    "yaw_jitter": 0.15,
+    "knife_contact_always": 1,
+    "fl_mesh": "fillet_s2",
+    "fl_scale_x": 1.0613575557439028,
+    "fl_scale_y": 0.9875728235633043,
+    "fl_scale_z": 0.9601681009615904,
+    "tissue_friction": 0.9908909921467769,
+    "fl_k": 27.502677025984127,
+    "max_agent_steps": 48,
+    "max_episode_time": 240.0
+  },
+  "config_sha256": "628dc49c0bba95aa5c9c2b48f318107e91193ce245651cafd14b86e55821e828",
+  "git_commit": "f7bdd63fa4f3d099bc80c6cbf5df9c79abd3a0ff",
+  "vision": "rgbd",
+  "controller": "force",
+  "success": true,
+  "eval": {
+    "task": "I2_cut_at_third",
+    "success": true,
+    "graph_components": 2,
+    "mass_fractions": [
+      0.5609364784947377,
+      0.43906352150526207
+    ],
+    "valid_pieces": 2,
+    "target_pieces": 2,
+    "extra_strips": 0,
+    "cuts": [
+      {
+        "target_y_m": -0.018648081208771268,
+        "broken_links": 145,
+        "median_y_m": -0.011933259473791794,
+        "error_m": 0.006714821734979474
+      }
+    ],
+    "cut_position_ok": true,
+    "cut_pos_tol_m": 0.008,
+    "broken_links_total": 145,
+    "graph_separated_2x15": true
+  },
+  "failure_reason": null,
+  "error": null,
+  "method_final_state": "COMPLETE",
+  "method_verified": true,
+  "verify_log": [
+    {
+      "t": 35.919999999989486,
+      "mode": "vision_probe",
+      "decision": true,
+      "pad_dy_m": -0.01990704797506024,
+      "marker_dy_m": 4.946777217723283e-05,
+      "follow_ratio": 0.00248493760798721,
+      "segment_follow_ratios": [
+        -0.0,
+        -0.00248493760798721,
+        -0.0
+      ],
+      "segment_shift_m": [
+        0.0,
+        4.946777217723283e-05,
+        0.0
+      ],
+      "segment_kerf_m": [
+        0.0029281972465360863,
+        0.00370529651194484,
+        0.004254568622035307
+      ],
+      "min_kerf_m": 0.0029281972465360863,
+      "graph_truth_separated": true,
+      "graph_truth_broken_fraction": 1.0
+    }
+  ],
+  "recover_log": [],
+  "sim_seconds": 38.11999999999999,
+  "wall_seconds": 188.8736885649996,
+  "peak_knife_force_N": 2.6385268298772755,
+  "peak_knife_force_norm_N_physics": 2.6385268298772755,
+  "peak_hold_force_norm_N": 2.9224176982921564,
+  "hold_force_std_N": 0.026157019912076324,
+  "hold_force_mean_N": 0.9972358363485148,
+  "force_metrics": {
+    "peak_knife_force_norm_N_100Hz": 2.6385268298772755,
+    "contact_samples": 665,
+    "hold_force_mean_N": 0.9972358363485148,
+    "hold_force_std_N": 0.026157019912076324
+  },
+  "recoveries": 0,
+  "skills": [
+    {
+      "skill": "observe",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 2.331611214998702,
+      "status": "OK",
+      "detail": "localized using rgbd",
+      "sim_time": 0.4000000000000003,
+      "state": "OBSERVED",
+      "reason": "Observe the meat pose and geometry before planning the cut at 1/3 from the left end.",
+      "response_id": "v1_ChdFNE1YYS1ycUp1dmR5dE1QazVxby1BRRIXRTRNWGEtcnFKdXZkeXRNUGs1cW8tQUU"
+    },
+    {
+      "skill": "stabilize",
+      "cut_position": null,
+      "sim_time_start": 0.4000000000000003,
+      "decision_wall_s": 2.2118890150013613,
+      "status": "OK",
+      "detail": "support force 0.66 N",
+      "sim_time": 7.64999999999848,
+      "state": "STABILIZED",
+      "reason": "Stabilize the meat with the support pad before aligning the knife.",
+      "response_id": "v1_ChdFNE1YYS1ycUp1dmR5dE1QazVxby1BRRIXRm9NWGFfR3NESTJBMXNnUGw4WDE2UTg"
+    },
+    {
+      "skill": "align",
+      "cut_position": 0.3333,
+      "sim_time_start": 7.64999999999848,
+      "decision_wall_s": 2.8458647939987713,
+      "status": "OK",
+      "detail": "knife aligned at cut_position 0.333 of the observed long axis (from the left end); support pad on the left side (re-placed)",
+      "sim_time": 18.290000000002724,
+      "state": "ALIGNED",
+      "reason": "Align the knife at 1/3 of the meat length from the left end as requested.",
+      "response_id": "v1_ChdFNE1YYS1ycUp1dmR5dE1QazVxby1BRRIXTklNWGFfM3FLOE91eGRJUGtyaUJnQWM"
+    },
+    {
+      "skill": "cut",
+      "cut_position": null,
+      "sim_time_start": 18.290000000002724,
+      "decision_wall_s": 3.619951899003354,
+      "status": "OK",
+      "detail": "bounded cutting stroke ended; separation still requires verification",
+      "sim_time": 30.06999999997527,
+      "state": "CUT_DONE",
+      "reason": "Execute the cutting stroke along the aligned line.",
+      "response_id": "v1_ChdFNE1YYS1ycUp1dmR5dE1QazVxby1BRRIXWW9NWGE2aXVCZW1zd2JVUHFvT1JzQW8"
+    },
+    {
+      "skill": "retract",
+      "cut_position": null,
+      "sim_time_start": 30.06999999997527,
+      "decision_wall_s": 3.08637538900075,
+      "status": "OK",
+      "detail": "knife clear",
+      "sim_time": 32.26999999997206,
+      "state": "RETRACTED",
+      "reason": "Retract the knife clear of the meat before verifying separation.",
+      "response_id": "v1_ChdFNE1YYS1ycUp1dmR5dE1QazVxby1BRRIXcElNWGE5R1FIb2Fnb19VUG44T2EwUVU"
+    },
+    {
+      "skill": "verify",
+      "cut_position": null,
+      "sim_time_start": 32.26999999997206,
+      "decision_wall_s": 3.4518541099969298,
+      "status": "OK",
+      "detail": "vision_probe: pad dragged 19.9 mm, free half followed 0.0 mm (|ratio| 0.00 < 0.03?), narrowest open kerf 2.9 mm (>= 2.5?) -> free half independent and kerf open: separated",
+      "sim_time": 35.919999999989486,
+      "state": "VERIFIED",
+      "reason": "Verify whether the cut at 1/3 from the left end is separated.",
+      "response_id": "v1_ChdFNE1YYS1ycUp1dmR5dE1QazVxby1BRRIXc1lNWGE3cXhCcHVzNU5vUGxkdUV3QWM"
+    },
+    {
+      "skill": "release",
+      "cut_position": null,
+      "sim_time_start": 35.919999999989486,
+      "decision_wall_s": 3.4163519789944985,
+      "status": "OK",
+      "detail": "support released",
+      "sim_time": 38.11999999999999,
+      "state": "COMPLETE",
+      "reason": "The cut at 1/3 from the left end is verified separated, so release the support pad and finish.",
+      "response_id": "v1_ChdFNE1YYS1ycUp1dmR5dE1QazVxby1BRRIXd29NWGE3cXJQTTZleXRNUHVmbXZpUU0"
+    }
+  ],
+  "cuts_log": [],
+  "cuts_started": 1,
+  "video": {
+    "file": "/home/vagiz/Documents/chicken_cutting/data_v4/formal_videos_extra/gemini_4_hydrogen_medium/S3/AG/I2_cut_at_third/seed_72210/overview.mp4",
+    "frames": 378,
+    "fps": 10,
+    "overlay": false,
+    "sha256": "81e130831335a68f18e811d2176683239666681e3d966d293d5062e333c35aa4"
+  },
+  "trial_path": "S3/AG/I2_cut_at_third/seed_72210",
+  "test_round": 2,
+  "extra_suite_run": "gemini_4_hydrogen_medium",
+  "posthoc_pre": {
+    "status": "OK",
+    "t": 0.4000000000000003,
+    "observation": {
+      "center": [
+        0.45582819296825927,
+        -0.0002457564865580747
+      ],
+      "surface_z": 0.14555574455923745,
+      "direction": [
+        0.9971913797770643,
+        -0.0748956080041745,
+        0.0
+      ],
+      "confidence": 1.0,
+      "mode": "rgbd",
+      "timestamp": 0.4000000000000003,
+      "support_offset": 0.04,
+      "support_z": 0.14694091583137558
+    },
+    "visible_centroid_xy": [
+      0.4575315956435042,
+      -0.0003736931912124311
+    ],
+    "visible_points": 6883
+  },
+  "posthoc_probe": {
+    "status": "SKIPPED",
+    "vision_separated": null,
+    "reason": "task I2_cut_at_third: probe only for single-cut halves"
+  },
+  "gpt": {
+    "calls": 7,
+    "decisions_with_response": 7,
+    "input_tokens": 33710,
+    "output_tokens": 329,
+    "thought_tokens": 401,
+    "cached_tokens": 14345,
+    "latency_s_total": 20.887263313990843,
+    "illegal_choices": 0,
+    "api_errors": 0,
+    "model": "gemini-4-hydrogen",
+    "thinking_level": "medium",
+    "cost_usd_est": 0.03667425,
+    "price_source": "aistudio.google.com/docs/latest-model.md + caching.md",
+    "price_verified": true,
+    "budget_warning_ge_3000": false,
+    "prompt_variant": "r2",
+    "latency_frac_of_task": 0.35397783494626833
+  },
+  "task_seconds": 59.00726331399083
+}

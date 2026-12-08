@@ -198,3 +198,59 @@ def test_retry_503_then_ok_and_no_secret_in_ledger(tmp_path: Path, monkeypatch: 
 
 def test_agentic_module_still_matches_v3_frozen_sha() -> None:
     assert "cut_position" in agentic.TOOL_R2["parameters"]["properties"]
+
+
+def test_generate_comparison_report_and_wilson_ci(tmp_path):
+    """Offline check for Wilson CI and S3 comparison report + figure generation."""
+    import importlib.util
+
+    repo_root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location(
+        "v4_gemini_compare", repo_root / "scripts" / "v4_gemini_compare.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(mod)
+
+    lo, hi = mod.wilson_ci(6, 9)
+    assert lo == 35 and hi == 88
+
+    formal_s3 = tmp_path / "formal_s3"
+    extra_root = tmp_path / "formal_extra"
+    seeds = [
+        ("I1_three_pieces", 72110), ("I1_three_pieces", 72111), ("I1_three_pieces", 72112),
+        ("I2_cut_at_third", 72210), ("I2_cut_at_third", 72211), ("I2_cut_at_third", 72212),
+        ("I3_trim_tip_then_halve", 72310), ("I3_trim_tip_then_halve", 72311), ("I3_trim_tip_then_halve", 72312),
+    ]
+    for method_dir in [formal_s3 / "SM", formal_s3 / "DPstate", formal_s3 / "DPimage", formal_s3 / "AG", extra_root / "gemini_3.5_flash_lite" / "S3" / "AG"]:
+        for iid, s in seeds:
+            p = method_dir / iid / f"seed_{s}" / "result.json"
+            p.parent.mkdir(parents=True, exist_ok=True)
+            ok = ("AG" in method_dir.parts and s != 72310)
+            p.write_text(
+                json.dumps(
+                    {
+                        "seed": s,
+                        "instruction_id": iid,
+                        "success": ok,
+                        "failure_reason": None if ok else "PLAN_FAILED",
+                        "eval": {"cuts": [{"error_m": 0.002}]},
+                        "gpt": {
+                            "illegal_choices": 0,
+                            "calls": 8,
+                            "latency_s_total": 10.0,
+                            "thought_tokens": 0,
+                            "cost_usd_est": 0.01,
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+    out_md = extra_root / "GEMINI_COMPARISON.md"
+    out_png = extra_root / "s3_3tier_comparison.png"
+    mod.generate_comparison_report(out_md, out_png, formal_s3=formal_s3, extra_root=extra_root)
+    txt = out_md.read_text(encoding="utf-8")
+    assert "gemini_3.5_flash_lite (matched-9)" in txt
+    assert "I1+I2 Med Err (mm)" in txt
+    assert out_png.is_file() and out_png.stat().st_size > 1000
