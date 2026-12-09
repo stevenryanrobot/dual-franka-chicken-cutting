@@ -1,8 +1,11 @@
 # Multi-Model S3 Comparison (Post-Round-2 Add-On)
 
-Compares OpenAI **`gpt-6-astra`** (`evidence/v4/formal/S3/AG`) against Gemini tiers (**`gemini-4-hydrogen`** `medium` thinking and **`gemini-3.5-flash-lite`**) plus non-agentic **`SM`** / **`DP`** on identical frozen Round-2 MuJoCo physics (`tag v4-prereg-r2`).
+Compares OpenAI **`gpt-6-astra`** (`evidence/v4/formal/S3/AG`) against Gemini tiers (**`gemini-4-hydrogen`** `medium` thinking and **`gemini-3.5-flash-lite`**) plus non-agentic **`SM`** / **`DP`** baselines on identical frozen Round-2 MuJoCo physics (`tag v4-prereg-r2`).
 
-- **Provenance boundary:** Runs in `evidence/v4/formal_extra/` are post-Round-2 comparisons and do not alter frozen Round-2 records in `evidence/v4/formal/`.
+- **Provenance boundary:** Runs in `evidence/v4/formal_extra/` are post-Round-2 comparisons addressing Section 10 Limitation #1 of `evidence/v4/RESULTS_v4.md` (single-model `AG`), and do not alter frozen Round-2 records in `evidence/v4/formal/`.
+- **Why `SM`, `DP-state`, and `DP-image` use `matched-9` (`72110..72112`, `72210..72212`, `72310..72312`):** Per `evidence/v4/PREREGISTRATION_r2.md` §3.1, these non-language baselines cannot read text instructions (always cutting once near center) and were preregistered on 3 seeds per instruction purely as negative controls (`0/9`, `1/9`, `0/9`), whereas `AG` ran all 30 seeds (`72110..72319`).
+
+![Dual-Franka Chicken Cutting S3: 3-Tier LLM Planner vs Baselines](s3_3tier_comparison.png)
 
 ## 1. Overall & Per-Instruction Success
 
@@ -59,3 +62,25 @@ Compares OpenAI **`gpt-6-astra`** (`evidence/v4/formal/S3/AG`) against Gemini ti
 - **`gemini-3.5-flash-lite` (fast / non-thinking):** Strong on explicit fractions (**9/10** `I1`, **10/10** `I2`), but **0/10** on `I3` (trimmed-tip + halve): 9/10 aligned at `0.25` (thick left end) instead of inferring the thin right end (`0.75`), colliding during alignment (`PLAN_FAILED`); the 10th (`72315`) corrected `0.75` after a `stabilize` rejection, then passed `cut_position=null` for cut #2 (`9.9 mm` off). Logged 16 rejected FSM transitions recovered cleanly.
 - **`gemini-4-hydrogen` (`thinking_level="medium"`):** **0** illegal transitions and **0** tool/runtime crashes; **9/10** `I1`, **9/10** `I2`, **6/10** `I3`, using explicit chain-of-thought over `meat_geometry` thickness and `perception_r2` piece fractions (`0.75` then `~0.38`). Five `I1`/`I3` misses were minor placement tolerance overruns (`EVAL_FAILED_AFTER_METHOD_COMPLETE`, typically ~`8.5–12 mm` vs `8.0 mm` tol) and one `I2` seed (`72211`) exited via `RELEASED_UNVERIFIED`.
 - **`gpt-6-astra` (Round-2 frontier baseline):** **7/10** `I1`, **9/10** `I2`, **6/10** `I3` (**0** illegal choices), losing `72110` and `72211` to verify aborts and `72312` to an uncaught frozen `vision_probe` `IndexError`.
+
+## 4. Token, Cache & Cost Breakdown (`all-30`)
+
+| Model | Calls | Input Tok | Cached Tok | Cache Hit | Output Tok | Thought Tok | Total Cost (USD) | Cost / Episode |
+|---|---|---|---|---|---|---|---|---|
+| gemini_3.5_flash_lite (all-30) | 318 | 2,617,359 | 1,592,045 | 60.8% | 12,938 | 0 | $0.3877 | $0.0129 |
+| gemini_4_hydrogen_medium (all-30) | 370 | 3,263,196 | 2,033,953 | 62.3% | 17,012 | 26,570 | $2.4758 | $0.0825 |
+| gpt-6-astra (all-30) | 382 | 2,799,302 | 2,416,435 | 86.3% | 18,251 | 0 | $7.1577 | $0.2386 |
+
+## 5. Reproducibility
+
+```bash
+# Regenerate this report and figure strictly from saved evidence JSONs (no API calls):
+python scripts/v4_gemini_compare.py --report-only
+
+# Run full 30-seed S3 evaluation with Gemini (skips completed seeds; atomic .tmp writes):
+export GEMINI_API_KEY=...
+python scripts/v4_gemini_compare.py --model gemini-3.5-flash-lite --thinking-level none --seeds-mode all30 --max-usd 0.80
+python scripts/v4_gemini_compare.py --model gemini-4-hydrogen --thinking-level medium --seeds-mode all30 --max-usd 3.80
+```
+
+- Simulation MP4 videos generated during these runs are written outside Git under `~/Documents/chicken_cutting/data_v4/formal_videos_extra/`.

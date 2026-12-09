@@ -219,9 +219,12 @@ def generate_comparison_report(
     lines: list[str] = [
         "# Multi-Model S3 Comparison (Post-Round-2 Add-On)",
         "",
-        "Compares OpenAI **`gpt-6-astra`** (`evidence/v4/formal/S3/AG`) against Gemini tiers (**`gemini-4-hydrogen`** `medium` thinking and **`gemini-3.5-flash-lite`**) plus non-agentic **`SM`** / **`DP`** on identical frozen Round-2 MuJoCo physics (`tag v4-prereg-r2`).",
+        "Compares OpenAI **`gpt-6-astra`** (`evidence/v4/formal/S3/AG`) against Gemini tiers (**`gemini-4-hydrogen`** `medium` thinking and **`gemini-3.5-flash-lite`**) plus non-agentic **`SM`** / **`DP`** baselines on identical frozen Round-2 MuJoCo physics (`tag v4-prereg-r2`).",
         "",
-        "- **Provenance boundary:** Runs in `evidence/v4/formal_extra/` are post-Round-2 comparisons and do not alter frozen Round-2 records in `evidence/v4/formal/`.",
+        "- **Provenance boundary:** Runs in `evidence/v4/formal_extra/` are post-Round-2 comparisons addressing Section 10 Limitation #1 of `evidence/v4/RESULTS_v4.md` (single-model `AG`), and do not alter frozen Round-2 records in `evidence/v4/formal/`.",
+        "- **Why `SM`, `DP-state`, and `DP-image` use `matched-9` (`72110..72112`, `72210..72212`, `72310..72312`):** Per `evidence/v4/PREREGISTRATION_r2.md` §3.1, these non-language baselines cannot read text instructions (always cutting once near center) and were preregistered on 3 seeds per instruction purely as negative controls (`0/9`, `1/9`, `0/9`), whereas `AG` ran all 30 seeds (`72110..72319`).",
+        "",
+        "![Dual-Franka Chicken Cutting S3: 3-Tier LLM Planner vs Baselines](s3_3tier_comparison.png)",
         "",
         "## 1. Overall & Per-Instruction Success",
         "",
@@ -259,6 +262,9 @@ def generate_comparison_report(
         ill = sum(int((r.get("gpt") or {}).get("illegal_choices") or 0) for r in rows)
         calls_list = [float((r.get("gpt") or {}).get("calls") or 0) for r in rows if r.get("gpt")]
         lat_list = [float((r.get("gpt") or {}).get("latency_s_total") or 0) for r in rows if r.get("gpt")]
+        inp_tot = sum(int((r.get("gpt") or {}).get("input_tokens") or 0) for r in rows)
+        cac_tot = sum(int((r.get("gpt") or {}).get("cached_tokens") or 0) for r in rows)
+        out_tot = sum(int((r.get("gpt") or {}).get("output_tokens") or 0) for r in rows)
         thought_tot = sum(int((r.get("gpt") or {}).get("thought_tokens") or 0) for r in rows)
         usd_tot = sum(float((r.get("gpt") or {}).get("cost_usd_est") or 0.0) for r in rows)
         med_calls = _median_iqr(calls_list) if calls_list else "–"
@@ -281,6 +287,11 @@ def generate_comparison_report(
                 "usd_tot": usd_tot,
                 "usd_per_ep": (usd_tot / n) if (n and usd_tot > 0) else 0.0,
                 "med_err_i12": float(med_i12) if med_i12 != "–" else 0.0,
+                "calls_tot": int(sum(calls_list)),
+                "inp_tot": inp_tot,
+                "cac_tot": cac_tot,
+                "out_tot": out_tot,
+                "thought_tot": thought_tot,
                 "by_i": {
                     "I1": _by_i("I1_three_pieces"),
                     "I2": _by_i("I2_cut_at_third"),
@@ -328,8 +339,42 @@ def generate_comparison_report(
                     f"- **`gpt-6-astra` (Round-2 frontier baseline):** **{gp['by_i']['I1']}** `I1`, **{gp['by_i']['I2']}** `I2`, **{gp['by_i']['I3']}** `I3` (**0** illegal choices), losing `72110` and `72211` to verify aborts and `72312` to an uncaught frozen `vision_probe` `IndexError`.",
                 ]
             )
+            lines.extend(
+                [
+                    "",
+                    "## 4. Token, Cache & Cost Breakdown (`all-30`)",
+                    "",
+                    "| Model | Calls | Input Tok | Cached Tok | Cache Hit | Output Tok | Thought Tok | Total Cost (USD) | Cost / Episode |",
+                    "|---|---|---|---|---|---|---|---|---|",
+                ]
+            )
+            for row in (fl, hy, gp):
+                hit = (100.0 * row["cac_tot"] / row["inp_tot"]) if row["inp_tot"] else 0.0
+                lines.append(
+                    f"| {row['label']} | {row['calls_tot']:,} | {row['inp_tot']:,} | {row['cac_tot']:,} | {hit:.1f}% | "
+                    f"{row['out_tot']:,} | {row['thought_tot']:,} | ${row['usd_tot']:.4f} | ${row['usd_per_ep']:.4f} |"
+                )
     else:
         lines.append("- Compare `matched-9` rows above; run `--seeds-mode all30` to unlock full 30-seed tier statistics.")
+
+    lines.extend(
+        [
+            "",
+            "## 5. Reproducibility",
+            "",
+            "```bash",
+            "# Regenerate this report and figure strictly from saved evidence JSONs (no API calls):",
+            "python scripts/v4_gemini_compare.py --report-only",
+            "",
+            "# Run full 30-seed S3 evaluation with Gemini (skips completed seeds; atomic .tmp writes):",
+            "export GEMINI_API_KEY=...",
+            "python scripts/v4_gemini_compare.py --model gemini-3.5-flash-lite --thinking-level none --seeds-mode all30 --max-usd 0.80",
+            "python scripts/v4_gemini_compare.py --model gemini-4-hydrogen --thinking-level medium --seeds-mode all30 --max-usd 3.80",
+            "```",
+            "",
+            "- Simulation MP4 videos generated during these runs are written outside Git under `~/Documents/chicken_cutting/data_v4/formal_videos_extra/`.",
+        ]
+    )
 
     out_md.parent.mkdir(parents=True, exist_ok=True)
     out_md.write_text("\n".join(lines) + "\n", encoding="utf-8")

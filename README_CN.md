@@ -1,5 +1,7 @@
 # Dual Franka Cutting — 明天直接运行
 
+> **版本导航：** 英文主文档见 [README.md](README.md)；第 2 轮正式实验结果见 [evidence/v4/RESULTS_v4.md](evidence/v4/RESULTS_v4.md)；轮后补充的 Gemini vs GPT-6-Astra 三档多模型 `S3` 对比（含全部 30 种子结果与对比图）见 [evidence/v4/formal_extra/GEMINI_COMPARISON.md](evidence/v4/formal_extra/GEMINI_COMPARISON.md)。
+
 这是已经编写并在本地 MuJoCo 中测试的独立源码工程。最终测试结果见 [VALIDATION.md](VALIDATION.md)，完整方案见 [技术方案](docs/TECHNICAL_PLAN_CN.md)。请保留整个目录，`assets/` 是运行必需资源。
 
 ## 选定方案

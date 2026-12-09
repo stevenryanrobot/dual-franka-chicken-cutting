@@ -232,3 +232,17 @@ SM 的 S2 分类（r1 → r2）：bump_after_cut 1/5 → 3/5，lateral_offset 4/
 - 判定依赖 oracle 断裂图真值；评估器版事后探测与 oracle 的一致率：SM/AG 97–100 %，DP 68–76 %（主要是假阴性），不用于判成功。
 - 峰值力在 v2 步长收敛检查中未通过，小的峰值差异不作结论（消融 G 用过载中止次数与平均接触力）。
 - DP 推理延迟受共享 GPU 影响（第 7 节），不代表方法速度。
+
+## 11. 轮后补充：多模型 S3 对比（Post-Round-2 Add-On）
+
+为直接回应第 10 节第一条局限（"AG 只用一个模型 `gpt-6-astra`"），我们在**完全冻结的同一第 2 轮 S3 全部 30 个种子**（`72110..72319`，`src/dualcut/v3/agentic.py` 与 `evidence/v4/formal/` 未作任何修改）上使用 `src/dualcut/v3/gemini_agentic.py` 与 `scripts/v4_gemini_compare.py` 补充评估了两个 Gemini 规划器档位。完整逐种子表、token 缓存统计与对比图见 [`evidence/v4/formal_extra/GEMINI_COMPARISON.md`](formal_extra/GEMINI_COMPARISON.md) 与 [`s3_3tier_comparison.png`](formal_extra/s3_3tier_comparison.png)。
+
+| 模型 / 方法 | S3 合计成功 | Wilson 95% CI | I1 (3段) | I2 (1/3) | I3 (修薄+中分) | 非法选择 | 思考 token | 估算总花费 | 单次成本 |
+|---|---|---|---|---|---|---|---|---|---|
+| `SM` / `DP-state` / `DP-image`（matched-9 阴性对照） | `0/9` / `1/9` / `0/9` | – | – | – | – | 0 | 0 | $0 (本地) | $0 |
+| `gemini-3.5-flash-lite`（无思考 `none`） | **19/30** (63%) | [46%, 78%] | 9/10 | **10/10** | 0/10 | 16 *(已拦截重选)* | 0 | **$0.3877** | $0.0129 |
+| `gemini-4-hydrogen`（中等思考 `medium`） | **24/30** (80%) | [63%, 90%] | **9/10** | 9/10 | **6/10** | **0** | 26,570 | **$2.4758** | $0.0825 |
+| `gpt-6-astra`（第 2 轮冻结基线 `AG`） | **22/30** (73%) | [56%, 86%] | 7/10 | 9/10 | **6/10** | **0** | 0 | $7.1577 | $0.2386 |
+
+- **`gemini-3.5-flash-lite`**：显式分数指令（`I1+I2`）达 19/20、花费仅约 GPT-6-Astra 的 1/18.5，但在需要结合几何厚度判断薄端再规划第二刀中点（`0.75 → ~0.38`）的 `I3` 上为 0/10（9 次在厚端 `0.25` 对刀碰撞，1 次对第二刀误用 `cut_position=null`）。
+- **`gemini-4-hydrogen`（`medium`）**：零非法选择、零运行时异常，在全部 30 个种子上取得最高总成功率 **24/30（80%）**，花费仅为 `gpt-6-astra` 的约 1/2.9（`$2.48` vs `$7.16`）。

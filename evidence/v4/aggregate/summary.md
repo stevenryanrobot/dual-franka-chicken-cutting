@@ -165,3 +165,17 @@
 
 Code commits of round-2 trials: `8a8323f`×509
 
+---
+
+## Post-Round-2 Add-On: Multi-Tier `S3` LLM Comparison (`evidence/v4/formal_extra/`)
+
+Addressing the single-model (`gpt-6-astra`) limitation on `S3`, post-Round-2 runs on all **30** identical frozen Round-2 `S3` seeds (`72110..72319`) compare two Gemini tiers alongside frozen Round-2 `gpt-6-astra` (`evidence/v4/formal/` unmodified):
+
+| Method / Model | Total Success (`S3`) | Wilson 95% CI | `I1` | `I2` | `I3` | Total Cost (USD) | Cost / Ep |
+|---|---|---|---|---|---|---|---|
+| `gemini-3.5-flash-lite` (`thinking=none`) | **19/30** (63%) | [46%, 78%] | 9/10 | **10/10** | 0/10 | $0.3877 | $0.0129 |
+| `gemini-4-hydrogen` (`thinking=medium`) | **24/30** (80%) | [63%, 90%] | **9/10** | 9/10 | **6/10** | $2.4758 | $0.0825 |
+| `gpt-6-astra` (frozen Round-2 `AG`) | **22/30** (73%) | [56%, 86%] | 7/10 | 9/10 | **6/10** | $7.1577 | $0.2386 |
+
+Full tables, `matched-9` baseline controls (`SM 0/9`, `DP-state 1/9`, `DP-image 0/9`), token/cache stats, and visualization: [`../formal_extra/GEMINI_COMPARISON.md`](../formal_extra/GEMINI_COMPARISON.md) and [`../formal_extra/s3_3tier_comparison.png`](../formal_extra/s3_3tier_comparison.png).
+
