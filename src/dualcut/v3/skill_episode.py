@@ -19,9 +19,10 @@ from ..skills import SkillExecutor
 from ..agent import RulePlanner,validate_choice
 from .evaluator import evaluate,force_metrics
 from .agentic import GPTPlannerV3,PlannerFailure,GOAL_HALVES,INSTRUCTIONS,TOOL
+from .gemini_agentic import GeminiPlannerV3
 
 REPO=Path(__file__).resolve().parents[3]
-METHOD={'rule':'SM','gpt':'AG'}
+METHOD={'rule':'SM','gpt':'AG','gemini':'AG_GEMINI'}
 
 def _json(path,obj):Path(path).write_text(json.dumps(obj,indent=2,ensure_ascii=False,allow_nan=False,default=_conv)+'\n')
 def _conv(o):
@@ -65,19 +66,21 @@ def run_skill_episode(overrides,out,planner='rule',suite='preview',scenario_kind
     try:
         if writer:frame(sim)
         executor=SkillExecutor(sim,'rgbd','force',frame if writer else None)
-        provider=GPTPlannerV3(goal,tag=gpt_tag or f'{suite}/{out.name}') if planner=='gpt' else RulePlanner(cfg.max_recoveries)
+        provider=(GPTPlannerV3(goal,tag=gpt_tag or f'{suite}/{out.name}') if planner=='gpt'
+                  else GeminiPlannerV3(goal,tag=gpt_tag or f'{suite}/{out.name}') if planner=='gemini'
+                  else RulePlanner(cfg.max_recoveries))
         if hasattr(provider,'attach'):provider.attach(executor)     # v4: read access for the r2 prompt variant only
         for _ in range(cfg.max_agent_steps):
             snap=executor.snapshot();st=float(sim.data.time);t=time.perf_counter()
             cp=None
-            if planner=='gpt':
+            if planner in ('gpt','gemini'):
                 choice=provider.choose(snap,sim_time=st,last_result=last_result);cp=(provider.last_choice or {}).get('cut_position')
             else:choice=provider.choose(snap)
             dec=time.perf_counter()-t
             validate_choice({'skill':choice,'cut_position':cp},snap['allowed_skills'])
             r=executor.execute(choice) if cp is None else executor.execute(choice,cut_position=cp);last_result=r.dump()
             ev={'skill':choice,'cut_position':cp,'sim_time_start':st,'decision_wall_s':dec,**{k:v for k,v in last_result.items() if k!='skill'}}
-            if planner=='gpt':
+            if planner in ('gpt','gemini'):
                 d=[x for x in provider.trace if x['kind']=='decision'][-1];ev['reason']=d['reason'];ev['response_id']=d['response_id']
             events.append(ev)
             print(f"{r.sim_time:6.2f}s {choice:10s}{'' if cp is None else f'({cp:.3f})'} {r.status:8s} {r.detail}",flush=True)
@@ -125,11 +128,11 @@ def run_skill_episode(overrides,out,planner='rule',suite='preview',scenario_kind
         res['posthoc_pre']=pre
         try:res['posthoc_probe']=ph.probe_after(sim,pre,instruction_id)
         except Exception as e:res['posthoc_probe']={'status':'UNDETERMINED','vision_separated':None,'reason':f'runner: {type(e).__name__}: {e}'}
-    if planner=='gpt' and isinstance(provider,GPTPlannerV3):
+    if planner in ('gpt','gemini') and isinstance(provider,(GPTPlannerV3,GeminiPlannerV3)):
         g=provider.summary(sim_s);res['gpt']=g;res['task_seconds']=sim_s+g['latency_s_total']
         _json(out/'gpt_trace.json',{'model':provider.model,'goal':goal,'instructions_sha256':hashlib.sha256(getattr(provider,'instructions',INSTRUCTIONS).encode()).hexdigest(),'instructions':getattr(provider,'instructions',INSTRUCTIONS),'tool':getattr(provider,'tool',TOOL),
                                     'calls':provider.trace,'summary':g})
-    elif planner=='gpt':
+    elif planner in ('gpt','gemini'):
         res['gpt']={'calls':0,'model':None,'note':'planner could not be constructed'}
     else:res['task_seconds']=sim_s
     _json(out/'result.json',res);sim.close()
